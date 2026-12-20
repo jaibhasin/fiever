@@ -1,0 +1,64 @@
+# Privacy
+
+What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
+
+## What it sees
+
+- Fiever takes a snapshot as you finish each mark, and one when you let go of the keys.
+  During a guided walkthrough it also looks once after each step. To place the circle, your Mac
+  itself reads the screen for the button's words. That picture is never sent or saved. At no other time.
+- Your question goes to OpenAI or Anthropic with at most five snapshots. They are never saved on your Mac.
+- Fiever's own windows are left out too, except the drawing panel, so you can ask about a drawing.
+- Apps under **Never show these apps** in Settings are left out of every snapshot. Password managers
+  are on that list from the start.
+- The menu bar is never in a snapshot, because it names the app in front. While an app on that list
+  is running, the Dock and notifications are left out too.
+- To stop all snapshots, switch off **Let Fiever see my screen** in Settings.
+
+## What it sends when it looks things up
+
+- A web or news search sends the search words and your Mac's region, such as "IN", to Brave. Brave's
+  results go to OpenAI or Anthropic with your question.
+- A weather question sends the name of the place to [Open-Meteo](https://open-meteo.com), which needs no key.
+- A question about places uses Apple Maps, inside the app. Your exact position goes only to Apple. The AI gets
+  names, addresses, distances and minutes, which do show roughly where you are.
+- Photos of sights come from Wikipedia, which gets only the sight's name.
+- A video search goes to Brave. The video itself comes from YouTube, which then knows that it was played. Its
+  cookies are gone when Fiever quits.
+- Clicking a place opens Google Maps with the places you chose. Google then works out the way from where you are.
+- Your city, if you saved one, the date and your region go to OpenAI or Anthropic with every question.
+- The AI never sees the links. A page opens only when you click its card.
+- Results are kept only in memory, and are gone when Fiever quits.
+
+## What it remembers
+
+- What Fiever learns about you and your work is kept in plain files on your Mac, in
+  `~/Library/Application Support/Fiever/memory`, which you can read and correct. Settings > Memory shows the folder.
+- To learn, it sends the conversation since it last learned to OpenAI (GPT-6 Luna) after 30 seconds of quiet,
+  and writes down what it found. Switch off learning in Settings > Memory to stop that. "Remember …" and "forget …" still work.
+- It leaves out anything that looks like a password, a code or a key.
+- Your last 1,000 questions, with the words Fiever really spoke, are saved in
+  `~/Library/Application Support/Fiever/conversations`, so the notch can show them. Only your Mac account can read that
+  file, and it is never sent anywhere. **Clear** in the notch's home deletes it.
+
+## What robots can do
+
+- A coding robot hands the task to [Claude Code](https://code.claude.com), signed in with your own plan. It works
+  on a copy of your project, or in a new folder, never in the original.
+- It may run terminal commands, use the network and install packages, as in a normal Claude Code session, so it can
+  build and test. Its Bash sandbox is available but off, because it breaks ordinary tasks.
+- Pushing, publishing, pull requests, `sudo`, `osascript` and reading key folders such as `~/.ssh` are blocked by a
+  list of rules (`NEVER` in `helper/src/robots/coding.ts`). That list is a guard rail, not a wall: a command written
+  in a roundabout way, such as through `bash -c`, can get past it. Give robots only tasks you would give a helper
+  sitting at your Mac.
+- You merge a robot's work yourself, from the dock. Nothing reaches your project until you do.
+
+## How it keeps you in charge
+
+- AppleScripts the AI writes are compiled and read back first. Scripts that run shell commands, press keys, click,
+  run JavaScript or ask for a password are refused, and every other script waits for your click on a card.
+- Terminal commands run by program name with their arguments, never as a shell line. A few read-only commands
+  (`git status`, `df -h`, …) run at once; `sudo`, `rm` and shells never run; anything else waits for your click.
+- The drawing panel can't load anything from the internet or navigate away from its own page.
+- Gmail is read-only plus drafts. Fiever refuses any request that would send mail, even though Google's draft
+  permission would allow it.

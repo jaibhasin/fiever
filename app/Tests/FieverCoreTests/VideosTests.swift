@@ -1,0 +1,100 @@
+import Foundation
+import Testing
+
+@testable import FieverCore
+
+private let id = VideoID("abc_DEF-123")!
+
+@Test func onlyElevenSafeCharactersAreAVideo() {
+  for bad in ["", "short", "abc_DEF-1234", "abc\"DEF-123", "abc_DEF-12\n", "абв_DEF-123"] { #expect(VideoID(bad) == nil) }
+  #expect(id.page.absoluteString == "https://www.youtube.com/watch?v=abc_DEF-123")
+  #expect(throws: (any Error).self) { try JSONDecoder().decode([VideoID].self, from: Data(#"["<script>"]"#.utf8)) }
+}
+
+@Test func aCardIsAVideoOnlyWithAnExactYouTubeLink() throws {
+  func video(_ link: String) throws -> VideoID? { VideoID(link: try #require(URL(string: link))) }
+  #expect(try video("https://www.youtube.com/watch?v=abc_DEF-123") == id)
+  #expect(try video("https://www.youtube.com/watch?t=5&v=abc_DEF-123") == id)
+  #expect(try video("https://m.youtube.com/watch?v=abc_DEF-123") == id)
+  for other in [
+    "http://www.youtube.com/watch?v=abc_DEF-123", "https://www.youtube.com.example.com/watch?v=abc_DEF-123",
+    "https://www.youtube.com/@someone", "https://www.youtube.com/watch?v=abc", "https://example.com/watch?v=abc_DEF-123",
+  ] { #expect(try video(other) == nil) }
+}
+
+@Test func itPausesForFieverAndThenCarriesOn() {
+  var rules = VideoRules()
+  rules.fiever(isBusy: true)
+  rules.opened()
+  #expect(!rules.shouldPlay)  // Fiever is still speaking
+  rules.fiever(isBusy: false)
+  #expect(rules.shouldPlay)
+  rules.playerChanged(isPlaying: true)
+  rules.fiever(isBusy: true)  // the keys went down
+  #expect(!rules.shouldPlay)
+  rules.playerChanged(isPlaying: false)  // the player reports our own pause
+  rules.fiever(isBusy: false)
+  #expect(rules.shouldPlay)
+}
+
+@Test func aVideoTheUserPausedStaysPaused() {
+  var byHand = VideoRules()
+  byHand.opened()
+  byHand.playerChanged(isPlaying: false)
+  byHand.fiever(isBusy: true)
+  byHand.fiever(isBusy: false)
+  #expect(!byHand.shouldPlay)
+
+  var byVoice = VideoRules()
+  byVoice.opened()
+  byVoice.fiever(isBusy: true)
+  byVoice.asked(for: .pause)
+  byVoice.fiever(isBusy: false)
+  #expect(!byVoice.shouldPlay)
+  byVoice.asked(for: .resume)
+  #expect(byVoice.shouldPlay)
+}
+
+@Test func videosThatMayOnlyPlayOnYouTubeAreToldApart() {
+  for code in [101, 150, 153] { #expect(VideoProblem(code: code) == .onlyOnYouTube) }
+  for code in [2, 5, 100, 999] { #expect(VideoProblem(code: code) == .cannotPlay) }
+}
+
+// ---- together with the turn ----
+
+private func thinking() -> TurnMachine {
+  var m = TurnMachine(makeId: { "t1" })
+  _ = m.handle(.hotkey(.start))
+  _ = m.handle(.hotkey(.commit))
+  return m
+}
+
+@Test func aVideoStartsWhenTheAnswerHasBeenHeard() {
+  var m = thinking()
+  #expect(m.handle(.helper(.videoPlay(turnId: "t1", VideoID("zzzzzzzzzzz")!, title: "First"))).isEmpty)
+  #expect(m.handle(.helper(.videoPlay(turnId: "t1", id, title: "Second"))).isEmpty)  // replaces the first
+  _ = m.handle(.helper(.turnSpeech(turnId: "t1", line: 0, pcm: Data([1, 2]))))
+  _ = m.handle(.playbackStarted)
+  #expect(m.handle(.helper(.turnDone(turnId: "t1"))).isEmpty)
+  #expect(m.handle(.playbackFinished) == [.playVideo(id, title: "Second")])
+  #expect(m.handle(.playbackFinished).isEmpty)  // only once
+}
+
+@Test func anInterruptedAnswerPlaysNothing() {
+  for interruption in [TurnEvent.escape, .hotkey(.start), .helper(.turnFailed(turnId: "t1", message: "x")), .helperStopped] {
+    var m = thinking()
+    _ = m.handle(.helper(.videoPlay(turnId: "t1", id, title: "")))
+    var effects = m.handle(interruption)
+    effects += m.handle(.helper(.turnDone(turnId: "t1")))
+    effects += m.handle(.playbackFinished)
+    #expect(!effects.contains(.playVideo(id, title: "")))
+  }
+}
+
+@Test func oldTurnsCannotPlayOrControlAVideo() {
+  var m = thinking()
+  _ = m.handle(.helper(.videoPlay(turnId: "old", id, title: "")))
+  #expect(m.handle(.helper(.videoControl(turnId: "old", .close))).isEmpty)
+  #expect(m.handle(.helper(.videoControl(turnId: "t1", .close))) == [.controlVideo(.close)])
+  #expect(m.handle(.helper(.turnDone(turnId: "t1"))).isEmpty)
+}

@@ -1,0 +1,109 @@
+# Runs Fiever's checks on every push: the helper and the panel on Linux (cheap), and the Mac app on a
+# Mac (its minutes count about ten times, so it runs only when the app or the shared protocol changes).
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# A newer push stops the older run of the same branch, so no minutes go to a stale build.
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  helper:
+    name: Helper tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: helper
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: helper/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      # The app runs `node src/main.ts` with Node's own type stripping, not through vitest, so start
+      # it that way once: it must say ready, then quit cleanly when its input closes.
+      - name: Start the helper the way the app does
+        run: |
+          out=$(timeout 30 node src/main.ts < /dev/null)
+          echo "$out"
+          echo "$out" | grep -q '"type":"ready"'
+
+  panel:
+    name: Panel tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: panel/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  changes:
+    name: Did the Mac app change?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      app: ${{ steps.check.outputs.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Run on a manual start, a pull request, a new branch, or a push that touches the app or protocol.
+          if [ "$EVENT" != "push" ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          elif git diff --name-only "$BEFORE" HEAD | grep -qE '^(app/|protocol/|\.github/workflows/)'; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  app:
+    name: Mac app build and tests
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: macos-26
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show the Swift version
+        run: swift --version
+      - uses: actions/cache@v4
+        with:
+          path: app/.build
+          key: swiftpm-${{ runner.os }}-${{ hashFiles('app/Package.swift', 'app/Package.resolved') }}
+      - run: swift build
+      - run: swift test
+      - name: Draw the notch, the dock and a build card
+        run: FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever
+        timeout-minutes: 3

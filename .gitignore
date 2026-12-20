@@ -1,0 +1,14 @@
+.DS_Store
+node_modules/
+dist/
+build/
+DerivedData/
+.build/
+.env
+.env.*
+!.env.example
+xcuserdata/
+panel/screens/
+.superpowers/
+AGENTS.md
+CLAUDE.md

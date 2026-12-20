@@ -1,0 +1,46 @@
+# Takes pictures of the saved replies in a real browser, so the widgets' look can be judged without
+# the Mac app. Linux only, so it costs few minutes. The pictures are kept for 7 days as "screens".
+name: Widget screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["panel/**", "helper/dev/screenhelp.jpg", ".github/workflows/screens.yml"]
+
+concurrency:
+  group: screens-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  screens:
+    runs-on: ubuntu-24.04  # Playwright's browsers don't support the newest Ubuntu yet
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: panel/package-lock.json
+      - run: npm ci
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Take the pictures
+        run: |
+          node dev/serve.mjs &
+          sleep 2
+          PRINT_SCREENS=1 node dev/screens.mjs screens
+          # Every saved use case on a pretend Mac screen (dev/desktop.html).
+          if ls dev/replies/case-*.txt >/dev/null 2>&1; then PRINT_SCREENS=1 node dev/cases.mjs screens/cases; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: panel/screens/
+          retention-days: 7

@@ -1,0 +1,42 @@
+# Things to try
+
+New to Fiever? Hold **Control + Option**, say one of these, then let go.
+
+## Start here
+
+| Say | What you'll see |
+|---|---|
+| "How does a jet engine work?" | A 3D model that builds up while Fiever explains it. Drag it to turn it |
+| "Plan four days in Kyoto" | A map of the sights, and photos for each day |
+| "Do I need an umbrella tomorrow?" | The answer, and a card with the week's weather |
+
+## Show it what you mean
+
+Keep holding the keys, then press and drag on the trackpad to circle something on your screen.
+
+- Circle part of a chart and ask, "What does this mean?"
+- Circle a word and ask, "Explain this simply."
+
+## Let it guide you
+
+Open the page or app first, then ask. Fiever circles each step, and you do the clicks. When the next button is
+further down the page, an arrow asks you to scroll.
+
+- On a pull request: "Teach me how to merge this PR."
+- On a Wikipedia article: "How do I download this page as a PDF?"
+
+Press **Esc** to stop at any time.
+
+## Send a robot
+
+Robots work in the background and wait in the notch. Click one to follow along. Up to three work at once.
+
+- "Create a landing page for an imaginary coffee company on my desktop."
+- "Research the best cars to buy in India and save a Word document on my desktop."
+- "Clean up my Downloads folder." It shows you its plan before it moves anything.
+
+## If something doesn't work
+
+- **Nothing happens when you hold the keys:** allow Fiever under Accessibility in System Settings, then reopen it.
+- **It can't see your screen:** allow Screen Recording too, then reopen it.
+- **The landing page doesn't start:** that robot needs Claude Code, signed in on your Mac.
