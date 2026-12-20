@@ -1,6 +1,16 @@
 # Fiever
 
-A voice assistant that lives in my Mac's notch and draws while it talks.
+> A voice assistant that lives in my Mac's notch and draws while it talks.
+
+[![macOS](https://img.shields.io/badge/macOS-26%2B-000000?logo=apple&logoColor=white)](#try-it)
+[![Apple silicon](https://img.shields.io/badge/Apple_silicon-M1%2B-555555)](#try-it)
+[![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)](app)
+[![Built with OpenUI](https://img.shields.io/badge/built_with-OpenUI-6E56CF)](https://www.openui.com)
+[![Renderer](https://img.shields.io/npm/v/openui-threejs?label=openui-threejs&color=2B8A3E)](https://www.npmjs.com/package/openui-threejs)
+[![Burn the Chat](https://img.shields.io/badge/Burn_the_Chat-Application_track-E8590C)](https://www.openui.com)
+[![Checks](https://github.com/jaibhasin/fiever/actions/workflows/checks.yml/badge.svg)](https://github.com/jaibhasin/fiever/actions/workflows/checks.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1F6FEB)](LICENSE)
+[![Demo](https://img.shields.io/badge/demo-YouTube-FF0000?logo=youtube&logoColor=white)](https://youtu.be/C1jlng919O8)
 
 [![Watch the Fiever demo](https://img.youtube.com/vi/C1jlng919O8/hqdefault.jpg)](https://youtu.be/C1jlng919O8)
 
