@@ -1,133 +1,108 @@
 # Fiever
 
-A voice agent that lives around your Mac's notch. Hold **Control + Option**, ask something, let go, and it
-answers out loud.
+A voice assistant that lives in my Mac's notch and draws while it talks.
 
 [![Watch the Fiever demo](https://img.youtube.com/vi/C1jlng919O8/hqdefault.jpg)](https://youtu.be/C1jlng919O8)
 
-[Watch the demo on YouTube](https://youtu.be/C1jlng919O8)
+I wanted my Mac to answer the way a friend sitting next to me would: talk it through and grab a pen. Not a
+chat box with a wall of text. You hold Control + Option, ask, let go, and it talks back while a 3D model, a
+map or a few cards build up on the screen, one piece per sentence.
 
-- **Shows while it talks:** 3D models, sketches and cards appear as it explains.
-- **Sees what you mean:** draw on the screen while you talk to point at "this".
-- **Works on your Mac:** it types, opens apps, sets reminders and guides you step by step.
-- **Sends robots:** they build, research and tidy up in the background.
+I built it in a few days for Burn the Chat, OpenUI's buildathon. HeyClicky got me started on the idea, but
+Fiever is my own take, written from scratch, and it's the thing I use on my own Mac.
 
-Made for Burn the Chat, the [OpenUI](https://www.openui.com) buildathon. The AI writes OpenUI Lang while it
-talks, and [openui-threejs](https://www.npmjs.com/package/openui-threejs)
-([site](https://openui-threejs-site.vercel.app/)) draws it.
+## A few things it does
 
-## Run it
+![A 3D Starship booster built beside a YouTube video](docs/images/explain.jpg)
 
-You need an Apple silicon Mac with macOS 26, Xcode, and Node 24 or newer.
+I paused a SpaceX video and asked how the booster catch works. It built the tower and the booster next to the
+video and labelled the catch points as it got to them.
 
-1. Copy `.env.example` to `.env` and fill in your keys, or type them in the app's Settings.
+![A four-day Tokyo plan with a map and photo cards](docs/images/trip.jpg)
 
-   | Key | Used for |
-   |---|---|
-   | `SARVAM_API_KEY` | Hearing you, and its voice. **Always needed** |
-   | `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` | The AI. **One is needed**; GPT is the default |
-   | `BRAVE_API_KEY` | Web, news and video search. Optional |
-   | `FISH_API_KEY` | Another voice, Ethan. Optional |
-   | `GITHUB_TOKEN` | Builds, pull requests and issues. Optional if `gh` is signed in |
-   | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Gmail. Optional, see [Gmail setup](docs/gmail-setup.md) |
+"Plan four days in Tokyo" gives a map and a card for each day, with photos from Wikipedia.
 
-2. Build and open the app:
+![Fiever circling the Merge button on GitHub](docs/images/walkthrough.jpg)
 
-   ```bash
-   (cd helper && npm ci)
-   scripts/make-app.sh
-   open build/Fiever.app
-   ```
+It never clicks for you. When I asked it to help me merge a pull request, it circled each button in turn and
+waited for me to press it.
 
-3. Allow **Microphone**, **Accessibility** and **Screen Recording** when macOS asks, then reopen the app.
+![A robot in the notch building a landing page](docs/images/robot.jpg)
 
-Quit HeyClicky first if you use it, because it listens for the same keys.
+Longer jobs go to robots. Here Mochi is building a landing page with Claude Code while I keep working.
 
-### See the drawings without a Mac app or keys
+It can also see what you scribble on the screen while you talk ("what's this?"), type a reply where your
+cursor is, set reminders, play a song, and read your Gmail and GitHub.
 
-The drawing panel can replay saved AI replies in any browser, with a timer standing in for the voice:
+## Where OpenUI comes in
+
+Everything on the screen is OpenUI Lang. The model writes one stream: a sentence to say, then the few lines of
+OpenUI Lang that go with it, then the next sentence. Fiever splits them as they arrive. The words go to the
+voice, the code goes to the panel, and each part shows up right when the voice reaches it.
+
+```
+A rocket engine burns propellants inside a chamber connected to a widening nozzle.
+root = Stack([engine])
+engine = Figure("Rocket engine", [shell, shellLabel, fuelLine, flame])
+shell = Lathe([[0.46, -1.15], [0.2, -0.25], [0.2, 0.3], [0.38, 0.65]], [0, 0, 0], "paint:#6689A8")
+shellLabel = Label(shell, "Combustion chamber and nozzle", {side: "left", tone: "sky"})
+Propellant lines feed fuel and oxidizer into the chamber, where ignition starts combustion.
+fuelLine = Tube([[-0.9, 0.45, 0], [-0.48, 0.45, 0], [-0.25, 0.3, 0]], 0.07, [0, 0, 0], "paint:#45A7D4")
+```
+
+The 3D part is [openui-threejs](https://www.npmjs.com/package/openui-threejs), my other entry, in the
+Renderer track ([site](https://openui-threejs-site.vercel.app/)). It turns OpenUI Lang into three.js with
+`@openuidev/lang-core`. Fiever adds its own components on top: cards for news, videos, places, maps, weather
+and trip days, plus a hand-drawn pen for circles, arrows and sticky notes
+([`panel/src/library.ts`](panel/src/library.ts)). Since half-written programs still render, a model grows
+while it streams, and "make the nozzle red" only repaints the nozzle.
+
+## What's still rough
+
+- It only runs on Apple silicon Macs with macOS 26.
+- You bring your own keys: Sarvam for hearing and speaking, and OpenAI or Anthropic for thinking.
+- Gmail needs your own Google app for now ([setup](docs/gmail-setup.md)).
+- Some answers take a few seconds longer than I'd like, and I'm still tuning how the cards look.
+
+## Try it
+
+You need Xcode and Node 24 or newer.
+
+```bash
+cp .env.example .env          # add your keys, or type them in Settings later
+(cd helper && npm ci)
+scripts/make-app.sh
+open build/Fiever.app
+```
+
+Allow Microphone, Accessibility and Screen Recording when macOS asks, then reopen the app.
+
+No Mac or no keys? You can replay saved answers in a browser:
 
 ```bash
 (cd panel && npm ci && node dev/serve.mjs)
 ```
 
-Then open <http://127.0.0.1:5211/?reply=rocket>. Other replies: `heart`, `lock`, `car-engine-hinglish`,
-`cards-news`, `cards-weather`, `cards-places` and `cards-videos`.
+Then open <http://127.0.0.1:5211/?reply=rocket>. Also try `heart`, `lock`, `cards-weather` and `cards-places`.
 
-## Use it
-
-| Do this | What happens | Notch |
-|---|---|---|
-| Hold Control + Option and talk | It listens | Silver |
-| Also press and drag on the trackpad | A red mark shows what you mean | Silver |
-| Let go | It thinks, then answers | Gold, then orange |
-| Press Esc | It stops | Fades out |
-| Point at the notch, or click it | Your robots and past conversations | |
-
-Choose the model and voice in Settings, from the waveform icon in the menu bar.
-
-### Things to try
-
-| Say | What you get |
-|---|---|
-| "How does a rocket engine work?" | A 3D model, built while it explains. Then try "make the nozzle red" |
-| "Plan four days in Kyoto" | A map of the sights, and photos for each day |
-| "What's the latest news about AI?" | The main points, with cards to open |
-| "How do I download this page as a PDF?" | It circles each step, and you do the clicks |
-| "Write a polite reply saying I'll be late" | The text, pasted where your cursor is. It never presses Send |
-| "Remind me at 6 to call mum" | A reminder, with Undo |
-| "Make a landing page for my coffee company on the Desktop" | A robot builds it in a new folder, using Claude Code on your own plan |
-| "Research cars to buy in India and save a document on my Desktop" | A robot saves a Word document with its sources |
-| "Clean up my desktop" | A robot shows its plan first. It never deletes, and has Undo |
-
-## Safe by design
-
-- **Risky actions need your click**, never just a spoken yes: quitting apps, closing tabs, merging code, moving
-  files and running scripts.
-- **It looks at your screen only when you ask something**, and after each step of a walkthrough. Snapshots are
-  never saved on your Mac.
-- **You can hide apps from it**, or switch snapshots off, in Settings. Password managers are hidden from the start.
-- **Memory and conversations are files on your Mac.** To answer and to learn, it sends what you say to the AI service.
-
-All the details: [what it sees, sends and remembers](docs/privacy.md).
-
-## How it works
+## How it fits together
 
 ```
- Fiever.app (Swift)                               helper (TypeScript, run by Node)
- ┌──────────────────────────────┐   JSON lines   ┌─────────────────────────────────┐
- │ keys, microphone, speaker,   │ ─── stdin ───▶ │ Sarvam (hearing)                │
- │ screen, notch, Settings      │                │   ▶ GPT or Claude (thinking)    │
- │  ┌ drawing panel ─────────┐  │ ◀── stdout ─── │       ▶ Sarvam (speaking)       │
- │  │ web page with three.js │  │                │       ▶ drawing lines           │
- │  └────────────────────────┘  │                │       ▶ abilities and robots    │
- └──────────────────────────────┘                └─────────────────────────────────┘
+ Fiever.app (Swift)                              helper (TypeScript, Node)
+ ┌─────────────────────────────┐   JSON lines   ┌────────────────────────────────┐
+ │ hotkey, mic, speaker,       │ ─── stdin ───▶ │ Sarvam: hearing                │
+ │ screen, notch, Settings     │                │  ▶ GPT or Claude: thinking     │
+ │  ┌ drawing panel ────────┐  │ ◀── stdout ─── │  ▶ Sarvam: speaking            │
+ │  │ OpenUI Lang ▶ three.js│  │                │  ▶ OpenUI Lang, line by line   │
+ │  └───────────────────────┘  │                │  ▶ abilities and robots        │
+ └─────────────────────────────┘                └────────────────────────────────┘
 ```
 
-The AI writes its words and its drawing in one reply. The helper separates them, and each part appears when the
-voice reaches the sentence about it.
+Anything risky, like quitting an app, merging code, moving files or running a script, waits for your click.
+It only looks at your screen when you ask something, and memory is plain files on your Mac
+([privacy](docs/privacy.md)).
 
-| Folder | What's in it | Start with |
-|---|---|---|
-| `app/Sources/Fiever` | Everything that touches the Mac | `AppController.swift` |
-| `app/Sources/FieverCore` | The app's rules, with no hardware, so they can be tested | `TurnMachine.swift` |
-| `helper/src` | Hearing, thinking, speaking, abilities and robots | `turn.ts` |
-| `panel` | The page that draws | `src/pacer.ts` |
-| `protocol` | Example messages and replies for the tests | `examples.json` |
+More: [things to try](docs/things-to-try.md) · [design notes](docs/design.md) · [speed](docs/speed.md) ·
+run the tests with `scripts/check.sh`
 
-More: [design](docs/design.md) · [things to try](docs/things-to-try.md) · [the pen](docs/canvas.md) ·
-[speed](docs/speed.md)
-
-## Work on it
-
-```bash
-scripts/check.sh
-```
-
-This runs every test.
-
-- **Add a model:** `helper/src/models/catalog.ts`, and `ModelChoice` in `app/Sources/Fiever/SettingsView.swift`.
-- **Add an ability:** start with `helper/src/abilities/index.ts`.
-- **Update the 3D renderer:** build your checkout of openui-threejs, then run `scripts/update-renderer.sh <its folder>`. Don't edit
-  `panel/vendor` by hand.
-- **Something went wrong?** Look in `~/Library/Logs/Fiever/helper.log`. It never holds your keys, words or answers.
+MIT licensed.
