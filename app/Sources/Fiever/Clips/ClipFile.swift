@@ -143,8 +143,10 @@ final class ClipFile {
 
   /// The file takes a little of each at a time. Wait until it wants more of this one.
   private func ready(_ input: AVAssetWriterInput) async throws {
+    var waits = 0
     while !input.isReadyForMoreMediaData {
-      guard writer.status == .writing else { throw writer.error ?? Failed() }
+      waits += 1
+      guard writer.status == .writing, waits < 5000 else { throw writer.error ?? Failed() }  // about 20 s
       try await Task.sleep(for: .milliseconds(4))
     }
   }

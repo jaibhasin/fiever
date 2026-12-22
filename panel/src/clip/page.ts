@@ -21,6 +21,8 @@ import { INTRO, onlyFigures, OUTRO, plan, titleOf, type Take, type Timeline } fr
 
 export const FPS = 30;
 const FRAME_MS = 1000 / FPS;
+/** How many pictures may wait to be turned into video. */
+const MOST_WAITING = 6;
 /** How long the finished model takes to give way to the building up. */
 const FADE = 0.35;
 
@@ -321,7 +323,9 @@ window.clip = {
     encoder ??= startEncoder();
     const frames = Math.ceil(time.seconds * FPS);
     const began = realNow();
-    while (next < frames && realNow() - began < budget && !failure) {
+    // Never far ahead of the coder: each picture that waits for it takes 5 MB, and a slow Mac that
+    // piled up hundreds of them would grind to a halt.
+    while (next < frames && encoder.encodeQueueSize < MOST_WAITING && realNow() - began < budget && !failure) {
       await drawFrame(next);
       const picture = new VideoFrame(canvas, { timestamp: Math.round((next / FPS) * 1e6), duration: Math.round(1e6 / FPS) });
       encoder.encode(picture, { keyFrame: next % (FPS * 2) === 0 });

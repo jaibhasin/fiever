@@ -182,8 +182,20 @@ final class ClipLibrary {
     item.thumbnail = NSImage(data: jpeg)
   }
 
+  /// If making a clip goes wrong, a second try with a fresh page usually works. Only then is it a failure.
   private func make(_ item: ClipItem) async {
     defer { item.progress = nil }
+    for _ in 0..<2 {
+      if await tryToMake(item) || items[item.id] == nil { return }
+      studio.close()
+      item.progress = 0
+    }
+    item.isWanted = false
+    item.failed = true
+  }
+
+  /// True when it is made, or no longer wanted.
+  private func tryToMake(_ item: ClipItem) async -> Bool {
     do {
       guard let take = store.take(item.id) else { throw ClipStudio.Broken() }
       let sound = store.voice(of: item.id)
@@ -201,7 +213,10 @@ final class ClipLibrary {
       while !done {
         while !item.isWanted, isBusy() { try await Task.sleep(for: .milliseconds(250)) }
         // Cleared while it was being made.
-        guard items[item.id] != nil else { return file.cancel() }
+        guard items[item.id] != nil else {
+          file.cancel()
+          return true
+        }
         let batch = try await studio.next()
         try await file.add(batch)
         item.progress = batch.progress
@@ -212,10 +227,9 @@ final class ClipLibrary {
       item.file = url
       forgetOldest(adding: item.id)
       if item.isWanted { export(item) }
+      return true
     } catch {
-      item.isWanted = false
-      item.failed = true
-      studio.close()
+      return false
     }
   }
 

@@ -29,8 +29,8 @@ final class ClipStudio: NSObject {
   }
 
   /// Some finished pictures. The clip is done when `done` is true.
-  struct Batch: Decodable {
-    struct Piece: Decodable {
+  struct Batch: Decodable, Sendable {
+    struct Piece: Decodable, Sendable {
       let frame: Int
       let key: Bool
       let data: Data
@@ -68,9 +68,12 @@ final class ClipStudio: NSObject {
     return try decode(try await ask("return JSON.stringify(window.clip.load(JSON.parse(take)))", ["take": json]))
   }
 
-  /// Draw for about a quarter of a second and hand over what is ready.
+  /// Draw for about a quarter of a second and hand over what is ready. Usually that is something, but the
+  /// batch is empty while the coder catches up.
   func next() async throws -> Batch {
-    try decode(try await ask("return JSON.stringify(await window.clip.encode(250))"))
+    let batch: Batch = try decode(try await ask("return JSON.stringify(await window.clip.encode(250))"))
+    if batch.pieces.isEmpty { try await Task.sleep(for: .milliseconds(8)) }
+    return batch
   }
 
   /// Nothing more to make for now: give the memory back.
@@ -110,11 +113,38 @@ final class ClipStudio: NSObject {
     if let problem { waiting.resume(throwing: problem) } else { waiting.resume() }
   }
 
-  /// Every answer from the page is text, so nothing else can come out of it.
+  /// Every answer from the page is text, so nothing else can come out of it. A page that doesn't answer
+  /// within half a minute is stuck, and is thrown away.
   private func ask(_ script: String, _ values: [String: Any] = [:]) async throws -> String {
-    guard let web, let answer = try await web.callAsyncJavaScript(script, arguments: values, in: nil, contentWorld: .page) as? String
-    else { throw Broken() }
-    return answer
+    guard let web else { throw Broken() }
+    return try await withCheckedThrowingContinuation { continuation in
+      let answer = OnlyOnce(continuation)
+      web.callAsyncJavaScript(script, arguments: values, in: nil, in: .page) { result in
+        switch result {
+        case .success(let value): answer.give((value as? String).map { .success($0) } ?? .failure(Broken()))
+        case .failure(let problem): answer.give(.failure(problem))
+        }
+      }
+      Task { [weak self] in
+        try? await Task.sleep(for: .seconds(30))
+        if answer.give(.failure(Broken())) { self?.close() }
+      }
+    }
+  }
+
+  /// The page's answer or the end of the wait, whichever comes first.
+  @MainActor
+  private final class OnlyOnce {
+    private var waiting: CheckedContinuation<String, any Error>?
+    init(_ continuation: CheckedContinuation<String, any Error>) { waiting = continuation }
+
+    @discardableResult
+    func give(_ result: Result<String, any Error>) -> Bool {
+      guard let waiting else { return false }
+      self.waiting = nil
+      waiting.resume(with: result)
+      return true
+    }
   }
 
   private func decode<Answer: Decodable>(_ json: String) throws -> Answer {

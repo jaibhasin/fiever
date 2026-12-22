@@ -21,7 +21,7 @@ enum ClipSample {
       let reply = URL(filePath: String(path))
       let name = reply.deletingPathExtension().lastPathComponent
       do {
-        try await make(name, from: String(contentsOf: reply, encoding: .utf8), dark: index % 2 == 0, whole: index == 0, page: page, into: folder)
+        try await make(name, from: String(contentsOf: reply, encoding: .utf8), dark: index % 2 == 0, whole: index < (Int(env["FIEVER_WHOLE"] ?? "") ?? 1), page: page, into: folder)
       } catch {
         print("CLIP-FAILED \(name): \(error)")
         good = false
@@ -43,7 +43,15 @@ enum ClipSample {
     let clock = ContinuousClock()
     let began = clock.now
     library.prepare(item)
-    try await wait("the clip", 300) { item.file != nil || item.failed }
+    var told = -1
+    try await wait("the clip", 150) {
+      let tenth = Int((item.progress ?? 0) * 10)
+      if tenth != told {
+        told = tenth
+        print("CLIP \(name): \(tenth * 10)% after \(String(format: "%.0f", began.duration(to: clock.now) / .seconds(1))) s")
+      }
+      return item.file != nil || item.failed
+    }
     guard let file = item.file else { throw ClipFile.Failed() }
     let took = began.duration(to: clock.now) / .seconds(1)
 
