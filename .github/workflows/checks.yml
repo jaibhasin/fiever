@@ -115,8 +115,8 @@ jobs:
         run: |
           (cd ../panel && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
           FIEVER_CLIP="$RUNNER_TEMP/clips" FIEVER_PANEL=../panel/dist \
-            FIEVER_REPLIES=../protocol/replies/rocket.txt:../protocol/replies/heart.txt swift run Fiever
-        timeout-minutes: 8
+            FIEVER_REPLIES=../protocol/replies/rocket.txt:../protocol/replies/heart.txt:../protocol/replies/lock.txt swift run Fiever
+        timeout-minutes: 10
       - name: Draw the notch, the dock and a build card
         run: FIEVER_CLIP_PICTURES="$RUNNER_TEMP/clips" FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever
         timeout-minutes: 3

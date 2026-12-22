@@ -113,7 +113,24 @@ struct HomeView: View {
 
   // ---- the robots ----
 
+  /// A clip is open in the list. It needs the room, so the robots step back to one line until it closes.
+  private var clipIsOpen: Bool { model.openEntry.map { model.clips?.items[$0] != nil } ?? false }
+
   @ViewBuilder private var robots: some View {
+    if clipIsOpen {
+      if !model.jobs.isEmpty {
+        HStack {
+          SectionTitle("Robots")
+          Spacer()
+          MoreButton("Show \(model.jobs.count)") { model.openEntry = nil }
+        }
+      }
+    } else {
+      robotList
+    }
+  }
+
+  private var robotList: some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionTitle("Robots")
       if model.jobs.isEmpty {
@@ -182,7 +199,7 @@ struct HomeView: View {
   // ---- what was said ----
 
   /// Fewer while a robot's card or a question needs the room.
-  private var fewEntries: Int { model.focus == nil && model.question == nil ? 4 : 2 }
+  private var fewEntries: Int { (model.focus == nil || clipIsOpen) && model.question == nil ? 4 : 2 }
 
   @ViewBuilder private var conversation: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -205,7 +222,7 @@ struct HomeView: View {
         Text("What you say and what Fiever answers will show up here. It stays on this Mac.")
           .font(.system(size: 12)).foregroundStyle(.white.opacity(0.5)).padding(.top, 2)
       } else if showsAllEntries {
-        ScrollView { entryRows(model.entries) }.frame(height: 300).scrollIndicators(.automatic)
+        ScrollView { entryRows(model.entries) }.frame(height: clipIsOpen ? 420 : 300).scrollIndicators(.automatic)
       } else {
         entryRows(Array(model.entries.prefix(fewEntries)))
       }

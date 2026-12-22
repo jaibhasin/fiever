@@ -131,16 +131,20 @@ enum Snapshots {
       $0.entries = entries
     }
     card("home-empty", .home) { $0.jobs = [] }
-    renderClips(to: folder, said: said) { card($0, .home, $1) }
+    renderClips(to: folder) { card($0, .home, $1) }
   }
 
   /// 3D answers in the list: quiet, with the pointer on one, being saved, saved, and opened. The little
   /// pictures come from FIEVER_CLIP's run, if the build did that first. Without it they are cubes.
-  private static func renderClips(to folder: URL, said: [(String, String)], card: (String, (DockModel) -> Void) -> Void) {
+  private static func renderClips(to folder: URL, card: (String, (DockModel) -> Void) -> Void) {
     let made = ProcessInfo.processInfo.environment["FIEVER_CLIP_PICTURES"].map { URL(filePath: $0) }
     let picture = { (name: String) in made.flatMap { NSImage(contentsOf: $0.appending(path: "clip-\(name)-thumb.jpg")) } }
+    let rocketWords =
+      "A rocket engine burns propellants inside a chamber connected to a widening nozzle. Propellant lines feed fuel and "
+      + "oxidizer into the chamber, where ignition starts combustion. Hot, high-pressure gas forms and accelerates as it "
+      + "squeezes through the nozzle throat. Exhaust rushes backward out the nozzle, pushing the rocket forward by equal reaction."
     let answers: [(String, String, String?, Double)] = [
-      ("How does a rocket engine work?", "A rocket engine burns propellants inside a chamber connected to a widening nozzle.", "rocket", 2),
+      ("How does a rocket engine work?", rocketWords, "rocket", 2),
       ("What's the weather like tonight?", "Clear and cool, about 12 degrees. Take a light jacket.", nil, 20),
       ("Show me how the heart pumps blood.", "The heart has four chambers, with upper atria receiving blood and lower ventricles pumping it onward.", "heart", 64),
       ("How does a key open a lock?", "In a common pin tumbler lock, the key slides into a round plug.", "lock", 130),
@@ -163,6 +167,7 @@ enum Snapshots {
       library.showForSnapshot(items)
       card(name) {
         $0.entries = entries
+        $0.jobs = [sampleRobots[1]]
         $0.clips = library
         change($0, items[0])
       }
@@ -183,6 +188,18 @@ enum Snapshots {
     shot("home-clip-ready") { model, item in
       model.openEntry = "0"
       (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    // The fullest the home gets with a clip open. It must stay under DockPanel's 860 points.
+    shot("home-clip-full") { model, item in
+      model.jobs = sampleRobots
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    shot("home-clip-light") { model, _ in
+      guard let heart = model.clips?.items["2"] else { return }
+      model.openEntry = "2"
+      let poster = NSImage(contentsOf: made?.appending(path: "clip-heart-poster.jpg") ?? file)
+      (heart.file, heart.poster, heart.seconds) = (file, poster, 26)
     }
     shot("home-clip-saved") { model, item in
       model.openEntry = "0"

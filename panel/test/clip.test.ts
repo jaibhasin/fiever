@@ -4,7 +4,7 @@
 // pictures (dev/clip.mjs), because it needs a real browser.
 import { describe, expect, it } from "vitest";
 import { ClipClock } from "../src/clip/clock.ts";
-import { spread } from "../src/clip/paint.ts";
+import { closeUp, spread } from "../src/clip/paint.ts";
 import { captionsOf, hasFigure, INTRO, LONGEST, onlyFigures, OUTRO, plan, titleOf, type Take } from "../src/clip/timeline.ts";
 
 const line = (n: number, text: string, seconds: number) => ({ line: n, text, seconds });
@@ -100,6 +100,15 @@ describe("labels", () => {
     const [up, down] = spread([{ top: 0, height: 40 }, { top: 25, height: 20 }], 5);
     expect(up).toBeCloseTo(-10, 0);
     expect(down).toBeCloseTo(10, 0);
+  });
+});
+
+describe("the little picture", () => {
+  it("shows a tall model and a long one whole, in the middle", () => {
+    const tall = closeUp({ x: 400, y: 100, width: 100, height: 600 }, 4 / 3, 0);
+    expect(tall).toEqual({ x: 50, y: 100, width: 800, height: 600 });
+    const long = closeUp({ x: 0, y: 300, width: 800, height: 100 }, 4 / 3, 0);
+    expect(long).toEqual({ x: 0, y: 50, width: 800, height: 600 });
   });
 });
 

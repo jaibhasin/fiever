@@ -20,6 +20,20 @@ export const SIZE = LAYOUT * DENSITY;
 /** The part of the layout that holds the model (style in clip.css). */
 export const STAGE = { top: 56, height: 298 };
 
+export interface Frame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The smallest view of the shape `aspect` (width / height) that shows all of `box` with some air around it. */
+export function closeUp(box: Frame, aspect: number, air = 0.09): Frame {
+  const height = Math.max(box.height, box.width / aspect) * (1 + 2 * air);
+  const width = height * aspect;
+  return { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2, width, height };
+}
+
 const FONT = `-apple-system, "SF Pro Display", "SF Pro Text", Inter, system-ui, sans-serif`;
 
 export interface Look {

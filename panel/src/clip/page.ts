@@ -16,7 +16,7 @@ import { library } from "../library.ts";
 import { Pacer } from "../pacer.ts";
 import { cleanStatement } from "../sanitize.ts";
 import { ClipClock, installClock } from "./clock.ts";
-import { DARK, DENSITY, LIGHT, paintBackground, paintCaption, paintGuide, paintLabels, paintModel, paintTitle, SIZE, STAGE } from "./paint.ts";
+import { closeUp, DARK, DENSITY, LIGHT, paintBackground, paintCaption, paintGuide, paintLabels, paintModel, paintTitle, SIZE, STAGE, type Frame } from "./paint.ts";
 import { INTRO, onlyFigures, OUTRO, plan, titleOf, type Take, type Timeline } from "./timeline.ts";
 
 export const FPS = 30;
@@ -137,6 +137,27 @@ function keepTurning(speed: number): void {
   turned -= (speed / FPS / (2 * Math.PI)) * (views[0]?.clientHeight ?? 0);
 }
 
+/** Where there is something to see on this canvas. Looked for on a small copy, which is quick and close enough. */
+function boundsOf(picture: HTMLCanvasElement): Frame {
+  const n = 120;
+  const copy = document.createElement("canvas");
+  copy.width = copy.height = n;
+  const c = copy.getContext("2d")!;
+  c.drawImage(picture, 0, 0, n, n);
+  const { data } = c.getImageData(0, 0, n, n);
+  let [left, top, right, bottom] = [n, n, -1, -1];
+  for (let i = 0; i < n * n; i++) {
+    if (data[i * 4 + 3]! < 110) continue; // nothing, or only the soft shadow under the model
+    left = Math.min(left, i % n);
+    right = Math.max(right, i % n);
+    top = Math.min(top, Math.floor(i / n));
+    bottom = Math.max(bottom, Math.floor(i / n));
+  }
+  const unit = SIZE / n;
+  if (right < 0) return { x: 0, y: STAGE.top * DENSITY, width: SIZE, height: STAGE.height * DENSITY };
+  return { x: left * unit, y: top * unit, width: (right - left + 1) * unit, height: (bottom - top + 1) * unit };
+}
+
 const look = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? DARK : LIGHT);
 
 function compose(at: number): void {
@@ -189,7 +210,7 @@ async function drawFrame(index: number): Promise<void> {
   if (index === 0) await settleFinished();
   if (!built && at >= time.introEnds) await beginBuilding();
   // Slowly, and never further than the front of the model.
-  if (!built) keepTurning(Math.min(0.16, 0.4 / time.introEnds));
+  if (!built) keepTurning(Math.min(0.14, 0.26 / time.introEnds));
   if (built) {
     // Sentences that began during the opening are simply counted: they drew nothing.
     while (spoken < time.voice.length && at >= time.voice[spoken]!.at) {
@@ -203,7 +224,7 @@ async function drawFrame(index: number): Promise<void> {
     }
     // Once everything is said, the model turns slowly, faster at first and then coming to rest.
     const since = at - time.voiceEnds - 0.3;
-    if (since > 0) keepTurning(0.34 * Math.sin(Math.PI * Math.min(1, since / (OUTRO - 0.3))));
+    if (since > 0) keepTurning(0.17 * Math.sin(Math.PI * Math.min(1, since / (OUTRO - 0.3))));
   }
   await clock.advance(FRAME_MS);
   compose(at);
@@ -281,11 +302,10 @@ window.clip = {
     const model = document.createElement("canvas");
     model.width = model.height = SIZE;
     paintModel(model.getContext("2d")!, stage);
-    // The part of the page that holds the model, as big as it goes.
-    const tall = STAGE.height * DENSITY;
-    const wide = (tall * width) / height;
+    // As big as it goes: a tall rocket and a long lock both fill the little picture.
+    const view = closeUp(boundsOf(model), width / height);
     p.imageSmoothingQuality = "high";
-    p.drawImage(model, (SIZE - wide) / 2, STAGE.top * DENSITY, wide, tall, 0, 0, width, height);
+    p.drawImage(model, view.x, view.y, view.width, view.height, 0, 0, width, height);
     clear();
     return small.toDataURL("image/jpeg", 0.9);
   },
