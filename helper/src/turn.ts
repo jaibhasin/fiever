@@ -22,6 +22,9 @@
  *      marked with the sentence they belong to. Pen lines (Spot, Connect, Circle...) go out the
  *      same way as canvas.draw, and a Place line as widget.place.
  *
+ *      for a question that will be drawn in 3D, a second, quick request writes an opening line that
+ *      is spoken as line 0 while the model is still planning. See opening.ts.
+ *
  *      the model may also stop to look something up ("Let me check." then a search). We run the
  *      ability, give the model what it found, and it goes on writing. See writeLines().
  *                                      │
@@ -54,6 +57,8 @@ import { systemPrompt } from "./prompt.ts";
 import type { ApiKeys, HelperMessage } from "./protocol.ts";
 import { describeScreen } from "./screen.ts";
 import type { ScreenInfo } from "./screen.ts";
+import { mayNeedOpening, NOTE_FOR_THE_ANSWER, Opening } from "./opening.ts";
+import type { OpeningAsk } from "./opening.ts";
 import { ReplySplitter } from "./reply.ts";
 import { guardAfterReading, heldKey, READS_OUTSIDE } from "./abilities/outside.ts";
 import type { ReplyPart } from "./reply.ts";
@@ -93,6 +98,8 @@ export interface TurnDeps {
   model(): ChatModel;
   /** Who runs the current model, so "Can't reach OpenAI" names the right company. */
   modelService(): Service;
+  /** Writes the line that is spoken while a 3D answer is planned. Left out, there never is one. */
+  opening?(ask: OpeningAsk, signal: AbortSignal): Promise<string | undefined>;
   /** What the agent can look up in the middle of an answer. */
   abilities: Ability<any>[];
   /** Download the picture for a card. Gives undefined if that doesn't work, and never throws. */
@@ -145,6 +152,8 @@ interface Exchange {
   readOutside?: boolean;
   /** Fiever spoke by itself after a card ran: the question isn't the user's own words. */
   card?: boolean;
+  /** Its first line is an opening line, written apart from the answer itself. */
+  opened?: boolean;
 }
 
 interface Turn {
@@ -173,6 +182,8 @@ interface Turn {
   typed?: boolean;
   /** A clicked card finished, and this turn says what came of it. Nobody asked anything. */
   card?: boolean;
+  /** The line to speak while the answer is planned, if this question gets one. See opening.ts. */
+  opening?: Opening;
   /** An ability read words other people wrote (a mail, a page). See abilities/outside.ts. */
   readOutside?: boolean;
   /** The turn before read such words, and they are still in the conversation. */
@@ -437,6 +448,7 @@ export class TurnRunner {
       penLines: turn.penLines,
       readOutside: turn.readOutside === true,
       ...(turn.card ? { card: true } : {}),
+      ...(turn.opening?.text ? { opened: true } : {}),
     });
   }
 
@@ -482,6 +494,7 @@ export class TurnRunner {
     // "The words were heard" closes an open question in the notch. After a card nobody said anything.
     if (!turn.card) this.send(turn, { type: "turn.transcribed", turnId: turn.id });
 
+    this.startOpening(turn);
     if (!turn.typed) await this.waitForScreen(turn);
     this.logTime(turn, "screen");
 
@@ -490,10 +503,20 @@ export class TurnRunner {
     const lines = this.writeLines(turn, this.deps.model(), this.deps.modelService());
     await this.speakLines(turn, voice, lines);
 
-    if (turn.lines.length === 0) throw new Error("the model wrote nothing");
+    // The opening line was written apart, so it alone is no answer.
+    if (turn.lines.length === (turn.opening?.text ? 1 : 0)) throw new Error("the model wrote nothing");
     const asks = closingQuestion(turn.lines);
     if (asks) this.send(turn, { type: "turn.question", turnId: turn.id, text: asks, options: turn.choices });
     return { type: "turn.done", turnId: turn.id };
+  }
+
+  /** Ask for an opening line if this answer is likely to be drawn. It must never hold the turn up. */
+  private startOpening(turn: Turn): void {
+    const write = this.deps.opening;
+    if (!write || turn.card || !mayNeedOpening(turn.question)) return;
+    const past = this.history.slice(-2).flatMap(pastExchange);
+    const used = this.history.filter(({ opened }) => opened).slice(-3).map(({ lines }) => lines[0]!);
+    turn.opening = new Opening((signal) => write({ question: turn.question, past, used }, signal), turn.stop.signal);
   }
 
   /** One walkthrough step: always a fresh picture first, then the model circles what is there now. */
@@ -560,10 +583,7 @@ export class TurnRunner {
     // think it only ever talks, and copy that.
     // A walkthrough step needs only its own note and the new picture: no old talk, so it is quick.
     const past = turn.walk ? [] : this.history;
-    const messages: ChatMessage[] = past.flatMap(({ question, lines, drew, penLines }) => [
-      { role: "user" as const, content: question },
-      { role: "assistant" as const, content: lines.join(" ") + drewNote(drew, lines.length, penLines) },
-    ]);
+    const messages: ChatMessage[] = past.flatMap(pastExchange);
     // Only the newest question carries the screen and the drawing as it looks now, so old
     // snapshots and drawings are neither sent nor paid for again.
     const { content, images } = turn.card ? { content: AFTER_CARD, images: [] } : turn.typed ? { content: `The user replied: ${turn.question}`, images: [] } : describeScreen(turn.screen, turn.question);
@@ -576,7 +596,7 @@ export class TurnRunner {
       const walk = this.deps.walk?.noteForQuestion(app) ?? "";
       messages.push({
         role: "user",
-        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${content}`.trimStart(),
+        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${turn.opening ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
         images,
       });
     }
@@ -613,7 +633,10 @@ export class TurnRunner {
     };
 
     const logTime = () => this.logTime(turn, "first_text");
-    const draw = ({ code, line }: Placed) => {
+    // The model counts its own sentences from 0. With an opening line in front, they are all one later.
+    let before = 0;
+    const draw = ({ code, line: own }: Placed) => {
+      const line = own + before;
       // The drawing is sent the moment it is written, while the voice for earlier sentences may
       // still be loading. readAhead() below keeps reading the model at full speed, so nothing here
       // waits for the sentence queue. If the turn was cancelled, send() throws and the rest of the
@@ -637,7 +660,8 @@ export class TurnRunner {
     // The pen across the screen (docs/canvas.md). It is for the app, never for the panel, and it
     // keeps the line it was written after: it points at what that sentence talks about.
     let unnamed = 0;
-    const pen = (code: string, line: number) => {
+    const pen = (code: string, own: number) => {
+      const line = own + before;
       const item = readCanvas(code, `_pen${++unnamed}`);
       if (!item) {
         this.deps.log("canvas_dropped", 0);
@@ -674,6 +698,8 @@ export class TurnRunner {
             asked = piece; // Always the last piece.
             continue;
           }
+          // The answer has begun, so an opening line that isn't ready by now is dropped.
+          before = turn.opening?.close() ?? 0;
           yield* sort(splitter.push(piece));
         }
         // Also before a lookup, so "Let me check" is spoken while we are searching.
@@ -685,7 +711,14 @@ export class TurnRunner {
         if (said > 0 && asked.calls.every(({ name }) => finalAbility(name))) return;
       }
     }
-    return readAhead(cutIntoLines());
+    async function* answer(): AsyncGenerator<string> {
+      try {
+        yield* cutIntoLines();
+      } finally {
+        turn.opening?.close(); // The model failed or wrote no words: say no opening for that.
+      }
+    }
+    return withOpening(turn.opening, readAhead(answer()));
   }
 
   /** Run everything the model asked for, at the same time. Every call gets an answer, in order. */
@@ -783,6 +816,8 @@ export class TurnRunner {
       if (turn.lines.length === line) {
         turn.lines.push(text);
         if (line === 0) this.logTime(turn, "first_audio");
+        // After an opening line, also when the answer itself starts.
+        if (line === 1 && turn.opening?.text) this.logTime(turn, "answer_audio");
       }
       const pcm = Buffer.from(next.value).toString("base64");
       this.send(turn, { type: "turn.speech", turnId: turn.id, line, pcm });
@@ -802,6 +837,34 @@ export class TurnRunner {
   private logTime(turn: Turn, event: string): void {
     this.deps.log(event, performance.now() - turn.endedAt);
   }
+}
+
+/**
+ * One remembered exchange as the model gets it back. The opening line is left out: the model didn't
+ * write it, and would start copying it into its own answers. It stays only if nothing else was heard.
+ */
+function pastExchange({ question, lines, drew, penLines, opened }: Exchange): ChatMessage[] {
+  const own = opened && lines.length > 1 ? lines.slice(1) : lines;
+  return [
+    { role: "user", content: question },
+    { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) },
+  ];
+}
+
+/** The opening line first, if there is one, then the lines of the answer. */
+function withOpening(opening: Opening | undefined, lines: AsyncIterator<string>): AsyncIterator<string> {
+  if (!opening) return lines;
+  let started = false;
+  return {
+    async next() {
+      if (!started) {
+        started = true;
+        const line = await opening.line;
+        if (line !== undefined) return { done: false, value: line };
+      }
+      return lines.next();
+    },
+  };
 }
 
 /**

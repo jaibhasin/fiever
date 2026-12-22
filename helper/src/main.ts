@@ -43,6 +43,7 @@ import { createSarvam } from "./speech/sarvam.ts";
 import { VoiceBackup } from "./speech/backup.ts";
 import { createMacVoice } from "./speech/macVoice.ts";
 import { createVoice } from "./speech/voices.ts";
+import { writeOpening } from "./opening.ts";
 import { mergeKeys, TurnRunner } from "./turn.ts";
 import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
@@ -245,6 +246,8 @@ const runner = new TurnRunner({
   stt: () => createSarvam({ key: keys.sarvam }),
   tts: () => backup.behind(createVoice(voiceId, keys)),
   model: () => createModel(modelId, keys, { waiting: true }),
+  // The same model as the answer, so it needs no other key.
+  opening: (ask, signal) => writeOpening(createModel(modelId, keys, { waiting: true }), ask, signal),
   modelService: () => {
     // createModel uses the default model for an ID it doesn't know, so we do the same here.
     const id = MODELS.some((m) => m.id === modelId) ? modelId : DEFAULT_MODEL;
