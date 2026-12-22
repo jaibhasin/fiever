@@ -229,6 +229,8 @@ async function drawFrame(index: number): Promise<void> {
     if (since > 0) keepTurning(0.17 * Math.sin(Math.PI * Math.min(1, since / (OUTRO - 0.3))));
   }
   await clock.advance(FRAME_MS);
+  // The cursor's sparkles are the panel's own. Here they would only pile up, unseen.
+  for (const spark of document.querySelectorAll(".guide-spark")) spark.remove();
   compose(at);
 }
 

@@ -114,7 +114,7 @@ jobs:
       - name: Make a clip from a saved 3D answer
         run: |
           (cd ../panel && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
-          FIEVER_WHOLE=3 FIEVER_CLIP="$RUNNER_TEMP/clips" FIEVER_PANEL=../panel/dist \
+          FIEVER_WHOLE=2 FIEVER_CLIP="$RUNNER_TEMP/clips" FIEVER_PANEL=../panel/dist \
             FIEVER_REPLIES=../protocol/replies/rocket.txt:../protocol/replies/heart.txt:../protocol/replies/lock.txt swift run Fiever
         timeout-minutes: 10
       - name: Draw the notch, the dock and a build card

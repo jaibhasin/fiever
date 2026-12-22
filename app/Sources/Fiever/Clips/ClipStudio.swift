@@ -46,6 +46,8 @@ final class ClipStudio: NSObject {
 
   private let page: URL?
   private var web: WKWebView?
+  private var corner: NSPanel?
+  private var hurry: (any NSObjectProtocol)?
   private var loading: CheckedContinuation<Void, any Error>?
 
   init(page: URL? = Bundle.main.resourceURL?.appending(path: "panel/clip.html")) {
@@ -81,6 +83,10 @@ final class ClipStudio: NSObject {
     web?.navigationDelegate = nil
     web?.stopLoading()
     web = nil
+    corner?.orderOut(nil)
+    corner = nil
+    if let hurry { ProcessInfo.processInfo.endActivity(hurry) }
+    hurry = nil
     finishLoading(throwing: Broken())
   }
 
@@ -101,10 +107,43 @@ final class ClipStudio: NSObject {
     new.appearance = look
     new.navigationDelegate = self
     web = new
+    keepAwake(new)
     try await withCheckedThrowingContinuation { continuation in
       loading = continuation
       new.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
     }
+  }
+
+  /// macOS slows a page down to a crawl five seconds after nobody can see it, and a clip then takes minutes.
+  /// So the page sits in a window that counts as on the screen: all of it is past the bottom left corner but
+  /// for one point, it is see-through, and clicks go through it.
+  private func keepAwake(_ web: WKWebView) {
+    hurry = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Making a clip")
+    let screen = NSScreen.screens.first?.frame ?? .zero
+    let size = web.frame.size
+    let window = CornerWindow(
+      contentRect: CGRect(x: screen.minX + 1 - size.width, y: screen.minY + 1 - size.height, width: size.width, height: size.height),
+      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    window.level = .screenSaver  // nothing covers it, so it always counts as seen
+    window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    window.isOpaque = false
+    window.backgroundColor = .clear
+    window.hasShadow = false
+    window.alphaValue = 0.01
+    window.ignoresMouseEvents = true
+    window.hidesOnDeactivate = false
+    window.isReleasedWhenClosed = false
+    window.isExcludedFromWindowsMenu = true
+    window.contentView = web
+    window.orderFrontRegardless()
+    corner = window
+  }
+
+  /// Windows are normally pushed back onto the screen. This one belongs outside it.
+  private final class CornerWindow: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
   }
 
   private func finishLoading(throwing problem: (any Error)? = nil) {
