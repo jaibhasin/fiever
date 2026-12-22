@@ -21,6 +21,23 @@ An answer with a drawing takes longer, because the AI plans the model first. In 
 The wait varies a lot, and most likely not because of Fiever: the same question about a snapshot took
 12.0 s in one test and 2.6 s in the next.
 
+## The opening line
+
+Since 22 December 2026 a 3D answer starts with an opening line. While the AI plans the model, a second,
+small request writes one sentence that sets the scene, such as "Picture a jet engine sliced open from front
+to back." It is spoken first, and the answer follows. If the answer is ready sooner, the opening is dropped.
+The planning itself takes as long as before, so after a slow start there can still be a pause between the
+opening and the answer. The notch shows "Thinking" during that pause.
+
+This hasn't been timed with the real AI yet, so there are no numbers here. To measure it, with and without
+the opening on the same four questions (it needs the keys in `.env` and costs a cent or two):
+
+```
+cd helper && node dev/try-start.ts --save=/tmp/fiever-start
+```
+
+## Looking things up
+
 Looking something up, measured once each on 19 December 2026 with GPT-6 Luna:
 
 | Question | First words | First words about what it found |
