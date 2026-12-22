@@ -111,6 +111,19 @@ One black card grows out of the notch. `NotchStage` in FieverCore decides which 
   Fiever really spoke.
 - While you talk, every card steps aside for the listening island.
 
+### Saving a 3D answer as a clip (added 22 December 2026)
+
+Nothing about sharing shows on the screen or on the 3D panel. It waits in the home:
+
+- The first time you open the home after a new 3D answer, the trackpad taps once.
+- That answer has a small picture of the model in **Recent**, with a download button beside it. One click saves the
+  clip in Downloads. The answer opened, it shows the clip playing, with **Copy** and **Share**, and it can be dragged
+  straight into a post.
+- The clip is a square mp4 (1080 x 1080, 30 pictures a second). It opens on the finished model, then builds it up again
+  as it did live, with Fiever's voice and with captions, because most people watch without sound.
+- It is not a recording of the screen. The answer is played again on a hidden page with a pretend clock
+  (`panel/src/clip`), so it takes seconds, drops no picture, and can't show anything private.
+
 ### The robot list in the home
 
 ```

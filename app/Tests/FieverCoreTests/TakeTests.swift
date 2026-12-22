@@ -28,17 +28,20 @@ private func recorder(_ messages: [HelperMessage], started: Int) -> TakeRecorder
 
 @Test func aWhole3DAnswerBecomesATake() throws {
   var r = recorder(answer(), started: 1)
-  let (take, voice) = try #require(r.finish(dark: true))
+  let kept = r.finish(dark: true)
+  let (take, voice) = try #require(kept)
   #expect(take.id == "t1" && take.dark)
   #expect(take.lines == [.init(line: 0, text: "This is a rocket engine.", seconds: 2), .init(line: 1, text: "It has a shell.", seconds: 1)])
   #expect(take.draws.count == 3)
   #expect(voice.count == 3 * 48_000)
-  #expect(r.finish(dark: true) == nil)  // only once
+  let rKept = r.finish(dark: true)  // only once
+  #expect(rKept == nil)
 }
 
 @Test func whatWasNeverSpokenIsLeftOut() throws {
   var r = recorder(answer(), started: 0)
-  let (take, voice) = try #require(r.finish(dark: false))
+  let kept = r.finish(dark: false)
+  let (take, voice) = try #require(kept)
   #expect(take.lines.map(\.line) == [0])
   #expect(take.draws.count == 2)
   #expect(voice.count == 2 * 48_000)
@@ -46,24 +49,28 @@ private func recorder(_ messages: [HelperMessage], started: Int) -> TakeRecorder
 
 @Test func anAnswerStoppedBeforeItsFirstWordIsNoTake() {
   var r = recorder(answer(), started: -1)
-  #expect(r.finish(dark: false) == nil)
+  let rKept = r.finish(dark: false)
+  #expect(rKept == nil)
 }
 
 @Test func aSentenceCutOffInTheMiddleIsLeftOut() throws {
   var r = recorder(Array(answer().dropLast()), started: 1)
-  let (take, _) = try #require(r.finish(dark: false))
+  let kept = r.finish(dark: false)
+  let (take, _) = try #require(kept)
   #expect(take.lines.map(\.line) == [0])
 }
 
 @Test func cardsAndPlainTalkAreNoTake() {
   var talk = recorder([.turnSpeech(turnId: "a", line: 0, pcm: second), .turnSpeechEnd(turnId: "a", line: 0, text: "Hi.")], started: 0)
-  #expect(talk.finish(dark: false) == nil)
+  let talkKept = talk.finish(dark: false)
+  #expect(talkKept == nil)
   var cards = recorder(
     [
       .turnDrawing(turnId: "b", line: 0, code: "root = Stack([n])"), .turnDrawing(turnId: "b", line: 0, code: #"n = News(1, "Figure(", "x")"#),
       .turnSpeech(turnId: "b", line: 0, pcm: second), .turnSpeechEnd(turnId: "b", line: 0, text: "News."),
     ], started: 0)
-  #expect(cards.finish(dark: false) == nil)
+  let cardsKept = cards.finish(dark: false)
+  #expect(cardsKept == nil)
 }
 
 @Test func aChangeCarriesTheDrawingItChanged() throws {
@@ -73,13 +80,15 @@ private func recorder(_ messages: [HelperMessage], started: Int) -> TakeRecorder
   r.hear(.turnSpeech(turnId: "t2", line: 0, pcm: second))
   r.hear(.turnSpeechEnd(turnId: "t2", line: 0, text: "Sure."))
   r.lineStarted(0)
-  #expect(r.finish(dark: false) == nil)
+  let rKept = r.finish(dark: false)
+  #expect(rKept == nil)
 
   r.hear(.turnDrawing(turnId: "t3", line: 0, code: "shell = Box([2,2,2])"))
   r.hear(.turnSpeech(turnId: "t3", line: 0, pcm: second))
   r.hear(.turnSpeechEnd(turnId: "t3", line: 0, text: "Bigger now."))
   r.lineStarted(0)
-  let (take, _) = try #require(r.finish(dark: false))
+  let kept = r.finish(dark: false)
+  let (take, _) = try #require(kept)
   #expect(take.before == ["root = Stack([engine])", figure, "shell = Box([1,1,1])"])
   #expect(take.draws.map(\.code) == ["shell = Box([2,2,2])"])
 }
@@ -89,17 +98,19 @@ private func recorder(_ messages: [HelperMessage], started: Int) -> TakeRecorder
   for message in answer("new") { r.hear(message) }
   r.lineStarted(0)
   r.lineStarted(1)
-  let (take, voice) = try #require(r.finish(dark: false))
+  let kept = r.finish(dark: false)
+  let (take, voice) = try #require(kept)
   #expect(take.id == "new" && voice.count == 3 * 48_000)
 }
 
-@Test func whatStillComesOfAnOldAnswerIsIgnored() throws {
+@Test func whatStillComesOfAnOldAnswerIsIgnored() {
   var r = TakeRecorder()
   for message in answer("new") { r.hear(message, during: "new") }
   r.hear(.turnSpeech(turnId: "old", line: 5, pcm: second), during: "new")
   r.lineStarted(1)
   #expect(r.listeningTo == "new")
-  #expect(try #require(r.finish(dark: false)).take.lines.count == 2)
+  let kept = r.finish(dark: false)
+  #expect(kept?.take.lines.count == 2)
 }
 
 @Test func takesAreKeptPrunedAndCleared() throws {
