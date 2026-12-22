@@ -3,6 +3,7 @@
 //
 //   FIEVER_CLIP=out FIEVER_PANEL=../panel/dist FIEVER_REPLIES=../protocol/replies/rocket.txt swift run Fiever
 //
+// The first reply becomes a whole clip. The others only get their little picture, to keep the build short.
 // The voice is macOS's own `say`, standing in for Sarvam. Several replies can be given with ":" between.
 
 import AVFoundation
@@ -20,7 +21,7 @@ enum ClipSample {
       let reply = URL(filePath: String(path))
       let name = reply.deletingPathExtension().lastPathComponent
       do {
-        try await make(name, from: String(contentsOf: reply, encoding: .utf8), dark: index % 2 == 0, page: page, into: folder)
+        try await make(name, from: String(contentsOf: reply, encoding: .utf8), dark: index % 2 == 0, whole: index == 0, page: page, into: folder)
       } catch {
         print("CLIP-FAILED \(name): \(error)")
         good = false
@@ -29,7 +30,7 @@ enum ClipSample {
     return good
   }
 
-  private static func make(_ name: String, from text: String, dark: Bool, page: URL, into folder: URL) async throws {
+  private static func make(_ name: String, from text: String, dark: Bool, whole: Bool, page: URL, into folder: URL) async throws {
     let (take, voice) = try parse(text, id: name, dark: dark)
     let store = TakeStore(folder: folder.appending(path: "takes"))
     let library = ClipLibrary(store: store, studio: ClipStudio(page: page), made: folder.appending(path: "made"))
@@ -37,6 +38,7 @@ enum ClipSample {
     let item = library.items[name]!
     try await wait("a thumbnail", 60) { item.thumbnail != nil }
     Snapshots.write(try Data(contentsOf: store.thumbnail(of: name)), "clip-\(name)-thumb.jpg", in: folder)
+    guard whole else { return }
 
     let clock = ContinuousClock()
     let began = clock.now

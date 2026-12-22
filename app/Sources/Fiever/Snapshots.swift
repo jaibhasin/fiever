@@ -195,12 +195,6 @@ enum Snapshots {
       model.openEntry = "0"
       (item.file, item.poster, item.seconds) = (file, poster, 25)
     }
-    shot("home-clip-light") { model, _ in
-      guard let heart = model.clips?.items["2"] else { return }
-      model.openEntry = "2"
-      let poster = NSImage(contentsOf: made?.appending(path: "clip-heart-poster.jpg") ?? file)
-      (heart.file, heart.poster, heart.seconds) = (file, poster, 26)
-    }
     shot("home-clip-saved") { model, item in
       model.openEntry = "0"
       (item.file, item.poster, item.seconds, item.saved) = (file, poster, 25, file)

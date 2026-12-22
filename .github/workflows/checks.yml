@@ -110,7 +110,7 @@ jobs:
         run: node ../helper/dev/try-mac-voice.ts
       - run: swift build
       - run: swift test
-      # Two saved 3D answers become real mp4 files, with macOS's own voice standing in for Fiever's.
+      # A saved 3D answer becomes a real mp4 file, with macOS's own voice standing in for Fiever's.
       - name: Make a clip from a saved 3D answer
         run: |
           (cd ../panel && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
