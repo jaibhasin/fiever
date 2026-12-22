@@ -415,6 +415,9 @@ public enum HelperMessage: Equatable, Sendable {
   case walkLook(turnId: String, walkId: String)
   /// The walkthrough is over. It belongs to no turn, because it can end after its turn did.
   case walkEnd(walkId: String, reason: WalkEndReason)
+  /// One short sentence for the notch, such as "Can't reach Sarvam. Using your Mac's voice." It
+  /// belongs to no turn, and an answer that is going on just carries on.
+  case notice(message: String)
   case turnDone(turnId: String)
   /// Nothing was said.
   case turnEmpty(turnId: String)
@@ -447,6 +450,7 @@ extension HelperMessage: Codable {
     case walkStep = "walk.step"
     case walkLook = "walk.look"
     case walkEnd = "walk.end"
+    case notice
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
     case turnFailed = "turn.failed"
@@ -458,6 +462,9 @@ extension HelperMessage: Codable {
     switch kind {  // These don't belong to a turn, so they have no turnId.
     case .ready:
       self = .ready
+      return
+    case .notice:
+      self = .notice(message: try box.decode(String.self, forKey: .message))
       return
     case .placesFind:
       self = .placesFind(
@@ -495,7 +502,7 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -560,6 +567,9 @@ extension HelperMessage: Codable {
     }
     switch self {
     case .ready: try start(.ready, nil)
+    case .notice(let message):
+      try start(.notice, nil)
+      try box.encode(message, forKey: .message)
     case .turnTranscribed(let turnId): try start(.turnTranscribed, turnId)
     case .turnSpeech(let turnId, let line, let pcm):
       try start(.turnSpeech, turnId)

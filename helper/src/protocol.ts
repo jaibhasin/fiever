@@ -420,6 +420,11 @@ export const HelperMessage = z.discriminatedUnion("type", [
       .array(z.object({ id: z.string(), at: z.string().max(40), question: z.string().max(2000), reply: z.string().max(4000) }))
       .max(100),
   }),
+  /**
+   * One short sentence for the notch that belongs to no turn, such as "Can't reach Sarvam. Using your
+   * Mac's voice." It is ready to show as it is, and an answer that is going on just carries on.
+   */
+  z.object({ type: z.literal("notice"), message: z.string().min(1).max(200) }),
   z.object({ type: z.literal("turn.done"), turnId }),
   z.object({ type: z.literal("turn.empty"), turnId }),
   /** message is ready to show to the user as it is. */

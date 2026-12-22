@@ -102,6 +102,12 @@ jobs:
         with:
           path: app/.build
           key: swiftpm-${{ runner.os }}-${{ hashFiles('app/Package.swift', 'app/Package.resolved') }}
+      # The helper's backup voice is the Mac's own, so only a Mac can check it. It needs no packages.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Say two sentences with the backup voice
+        run: node ../helper/dev/try-mac-voice.ts
       - run: swift build
       - run: swift test
       - name: Draw the notch, the dock and a build card

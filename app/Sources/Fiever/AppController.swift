@@ -12,8 +12,11 @@ import Observation
 
 @MainActor @Observable
 final class AppController {
-  /// The notch watches these three.
+  /// The notch watches these four.
   private(set) var state: AgentState = .idle
+  /// The state as the notch draws it. The same, except that a long pause in the middle of an answer
+  /// looks like thinking, because voice bars that move with no voice look broken.
+  private(set) var shownState: AgentState = .idle
   private(set) var message: String?
   private(set) var micLevel: Float = 0
   /// The robot that waits for the user, if any. The notch glows for it while Fiever is idle.
@@ -198,6 +201,7 @@ final class AppController {
     state: AgentState, message: String? = nil, waiting: JobView? = nil, busy: [JobView] = [], canClear: Bool = false
   ) {
     self.state = state
+    shownState = state
     self.message = message
     waitingRobot = waiting
     busyRobots = busy
@@ -300,6 +304,7 @@ final class AppController {
         self?.helper.send(.placesFound(id: id, answer: answer))
       }
     case .placesCancel(let id): places.cancel(id: id)
+    case .notice(let text): show(text)
     case .appDo(let id, _, let action):
       Task { [weak self] in
         guard let self else { return }
@@ -386,9 +391,29 @@ final class AppController {
       for effect in effects { perform(effect) }
     }
     working = false
+    refreshShownState()
     refreshClear()
     refreshStage()
     watchForStall()
+  }
+
+  @ObservationIgnored private var pauseClock: Task<Void, Never>?
+
+  /// Between two sentences the speaker is often empty for a moment. Only a pause of half a second
+  /// changes the look, so the notch doesn't flicker.
+  private func refreshShownState() {
+    guard machine.isPausedMidAnswer else {
+      pauseClock?.cancel()
+      pauseClock = nil
+      if shownState != machine.state { shownState = machine.state }
+      return
+    }
+    guard pauseClock == nil else { return }  // already counting, or already showing it
+    pauseClock = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(500))
+      guard let self, !Task.isCancelled else { return }
+      self.shownState = .thinking
+    }
   }
 
   @ObservationIgnored private var stallWatch: Task<Void, Never>?

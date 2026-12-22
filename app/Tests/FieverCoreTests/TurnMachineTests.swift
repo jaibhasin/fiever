@@ -67,6 +67,25 @@ private func speaking() -> TurnMachine {
   #expect(m.state == .idle)
 }
 
+@Test func aPauseInTheMiddleOfAnAnswerIsKnownUntilMoreSoundComes() {
+  var m = speaking()
+  #expect(!m.isPausedMidAnswer)  // line 0 is playing
+  _ = m.handle(.playbackFinished)
+  #expect(m.isPausedMidAnswer)  // the opening line is over, and the answer is still being planned
+  _ = m.handle(.helper(.turnSpeech(turnId: "t1", line: 1, pcm: pcm)))
+  #expect(!m.isPausedMidAnswer)
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  _ = m.handle(.playbackFinished)
+  #expect(!m.isPausedMidAnswer)  // over, not paused
+  #expect(m.state == .idle)
+}
+
+@Test func aNoticeFromTheHelperNeverChangesTheTurn() {
+  var m = speaking()
+  #expect(m.handle(.helper(.notice(message: "Can't reach Sarvam. Using your Mac's voice."))).isEmpty)
+  #expect(m.state == .speaking)
+}
+
 @Test func theSpeakerRunningDryBetweenTwoLinesDoesNotEndTheTurn() {
   var m = speaking()
   _ = m.handle(.playbackFinished)  // ran dry after line 0

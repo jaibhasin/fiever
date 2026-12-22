@@ -15,6 +15,7 @@ import type { HelperMessage } from "../src/protocol.ts";
 import type { ScreenInfo } from "../src/screen.ts";
 import type { SpeechToText, TextToSpeech } from "../src/speech/types.ts";
 import { systemPrompt } from "../src/prompt.ts";
+import { VoiceBackup } from "../src/speech/backup.ts";
 import { mergeKeys, SCREEN_WAIT_MS, TurnRunner } from "../src/turn.ts";
 
 /** A stream the test controls by hand: push items, then end it or make it fail. */
@@ -837,6 +838,33 @@ describe("drawings", () => {
     call.reply.push("x\n").end();
     await over;
     expect(t.voiceCalls.map((c) => c.text)).toEqual(["One.", "a = Box"]);
+  });
+});
+
+describe("the backup voice in an answer", () => {
+  it("reads the rest when the voice fails halfway, with the drawings still on their lines", async () => {
+    const t = setup();
+    t.script.autoVoice = false;
+    const chosen = t.deps.tts();
+    const macSaid: string[] = [];
+    const backup = new VoiceBackup({
+      mac: { async *speak(text) { macSaid.push(text); yield new Uint8Array([9, 9]); } },
+      tell: (message) => t.deps.send({ type: "notice", message }),
+    });
+    t.deps.tts = () => backup.behind(chosen);
+    const { over, call } = await t.ask("a");
+    call.reply.push("One.\na = Box([1])\nTwo.\nb = Box([2])\nThree.\nc = Box([3])\n").end();
+    await t.until(() => t.voiceCalls.length === 2);
+    t.voiceCalls[0]!.sound.push(new Uint8Array([1, 1])).end();
+    t.voiceCalls[1]!.sound.push(new Uint8Array([1, 1])).fail(new ServiceError("Sarvam", "limit"));
+    await over;
+    expect(macSaid).toEqual(["Two.", "Three."]);
+    expect(t.voiceCalls).toHaveLength(2);
+    // Every line is there once, in order, and the turn ends well.
+    expect(t.order().filter((m) => m.startsWith("speechEnd"))).toEqual(["speechEnd 0", "speechEnd 1", "speechEnd 2"]);
+    expect(t.sent.flatMap((m) => (m.type === "turn.drawing" ? [m.line] : []))).toEqual([0, 1, 2]);
+    expect(t.sent.filter((m) => m.type === "notice")).toEqual([{ type: "notice", message: "Sarvam limit reached. Using your Mac's voice." }]);
+    expect(t.order().at(-1)).toBe("done");
   });
 });
 

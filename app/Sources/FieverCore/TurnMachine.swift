@@ -166,6 +166,9 @@ public struct TurnMachine: Sendable {
   public private(set) var state: AgentState = .idle
   /// The live turn's ID, empty before the first. For the app's watchdog.
   public var liveTurnId: String { turnId }
+  /// Fiever has spoken, nothing is playing now, and more is coming: it is still planning the 3D model
+  /// after its opening line, say, or looking something up.
+  public var isPausedMidAnswer: Bool { state == .speaking && speakerIdle && !helperDone }
 
   private let makeId: @Sendable () -> String
 
@@ -466,7 +469,7 @@ public struct TurnMachine: Sendable {
     case .widgetPlace(let id, let anchor, let besideVideo, let size):
       guard id == turnId, !panelClosed else { return [] }
       return [.placeWidgets(anchor, besideVideo: besideVideo, size)]
-    case .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
+    case .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
       return []  // AppController handles these itself. They don't change the turn.
     case .walkStep(let id, let step):
       guard id == turnId else { return [] }

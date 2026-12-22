@@ -22,6 +22,7 @@ enum Snapshots {
       ("notch-listening", .listening, nil, nil, []),
       ("notch-thinking", .thinking, nil, nil, []),
       ("notch-speaking", .speaking, nil, nil, []),
+      ("notch-backup-voice", .speaking, "Can't reach Sarvam. Using your Mac's voice.", nil, []),
       ("notch-message", .idle, "No microphone yet. Allow it in System Settings.", nil, []),
       ("notch-robot-waiting", .idle, nil, robots[0], []),
       ("notch-robots-working", .idle, nil, nil, working),
