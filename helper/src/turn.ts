@@ -824,7 +824,7 @@ export class TurnRunner {
     }
     // A line that made no sound still counts, so that line numbers stay in step with the app.
     if (turn.lines.length === line) turn.lines.push(text);
-    this.send(turn, { type: "turn.speechEnd", turnId: turn.id, line });
+    this.send(turn, { type: "turn.speechEnd", turnId: turn.id, line, text: text.slice(0, 4000) });
     turn.linesSent = line + 1;
   }
 

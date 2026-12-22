@@ -376,7 +376,8 @@ public enum HelperMessage: Equatable, Sendable {
   case turnTranscribed(turnId: String)
   /// A piece of one spoken line at 24 kHz. A line usually arrives in many pieces.
   case turnSpeech(turnId: String, line: Int, pcm: Data)
-  case turnSpeechEnd(turnId: String, line: Int)
+  /// No more sound for this line. `text` is its words, for the captions of a clip (Take.swift).
+  case turnSpeechEnd(turnId: String, line: Int, text: String? = nil)
   /// One statement of the 3D drawing, such as a part or a label. It appears while `line` is spoken.
   case turnDrawing(turnId: String, line: Int, code: String)
   /// Where card `number` leads. Opened only when the user clicks that card.
@@ -525,7 +526,9 @@ extension HelperMessage: Codable {
     case .turnSpeech:
       self = .turnSpeech(
         turnId: turnId, line: try box.decode(Int.self, forKey: .line), pcm: try box.decode(Data.self, forKey: .pcm))
-    case .turnSpeechEnd: self = .turnSpeechEnd(turnId: turnId, line: try box.decode(Int.self, forKey: .line))
+    case .turnSpeechEnd:
+      self = .turnSpeechEnd(
+        turnId: turnId, line: try box.decode(Int.self, forKey: .line), text: try box.decodeIfPresent(String.self, forKey: .text))
     case .turnDrawing:
       self = .turnDrawing(
         turnId: turnId, line: try box.decode(Int.self, forKey: .line), code: try box.decode(String.self, forKey: .code))
@@ -575,9 +578,10 @@ extension HelperMessage: Codable {
       try start(.turnSpeech, turnId)
       try box.encode(line, forKey: .line)
       try box.encode(pcm, forKey: .pcm)
-    case .turnSpeechEnd(let turnId, let line):
+    case .turnSpeechEnd(let turnId, let line, let text):
       try start(.turnSpeechEnd, turnId)
       try box.encode(line, forKey: .line)
+      try box.encodeIfPresent(text, forKey: .text)
     case .turnDrawing(let turnId, let line, let code):
       try start(.turnDrawing, turnId)
       try box.encode(line, forKey: .line)

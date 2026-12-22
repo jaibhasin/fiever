@@ -9,6 +9,7 @@
 //   │ RECENT                                  Clear │
 //   │ 14:05  Make a landing page on my desktop      │   what the user said,
 //   │        Mochi is building it on your desktop.  │   and the words Fiever really spoke
+//   │ 14:02  How does a rocket work?      [3D] (⤓) │   a 3D answer can be saved as a clip (Clips/ClipViews.swift)
 //   ╰───────────────────────────────────────────────╯
 //
 // Where it fits: StageView shows this for NotchStage.home. The robots come from the helper's "jobs"
@@ -21,7 +22,6 @@ struct HomeView: View {
   let model: DockModel
   let actions: DockActions
 
-  @State private var openEntry: String?
   @State private var showsAllEntries = false
   @State private var showsAllRobots = false
   /// The first press on Clear asks, the second one deletes.
@@ -45,7 +45,7 @@ struct HomeView: View {
     }
     .frame(width: Self.width)
     .fixedSize(horizontal: false, vertical: true)
-    .animation(.spring(response: 0.35, dampingFraction: 0.86), value: openEntry)
+    .animation(.spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
     .animation(.spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
   }
 
@@ -218,20 +218,43 @@ struct HomeView: View {
   private func entryRows(_ entries: [ConversationEntry]) -> some View {
     LazyVStack(spacing: 2) {
       ForEach(entries) { entry in
-        EntryRow(entry: entry, isOpen: openEntry == entry.id) { openEntry = openEntry == entry.id ? nil : entry.id }
+        EntryRow(
+          entry: entry, isOpen: model.openEntry == entry.id, clip: model.clips?.items[entry.id], library: model.clips,
+          hovering: model.pointedEntry == entry.id
+        ) {
+          model.openEntry = model.openEntry == entry.id ? nil : entry.id
+        }
       }
     }
   }
 }
 
-/// One exchange. Closed, it is two lines. Open, it holds every word.
+/// One exchange. Closed, it is two lines. Open, it holds every word, and the clip of a 3D answer.
 private struct EntryRow: View {
   let entry: ConversationEntry
   let isOpen: Bool
+  /// Set when this answer was drawn in 3D.
+  let clip: ClipItem?
+  let library: ClipLibrary?
+  @State var hovering: Bool
   let toggle: () -> Void
-  @State private var hovering = false
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      HStack(alignment: clip == nil || isOpen ? .top : .center, spacing: 10) {
+        words
+        if let clip, let library, !isOpen { ClipChip(item: clip, library: library, isPointedAt: hovering, open: toggle) }
+      }
+      if let clip, let library, isOpen { ClipCard(item: clip, library: library).transition(.opacity) }
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
+    .background(.white.opacity(isOpen ? 0.08 : hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: clip == nil ? 12 : 16, style: .continuous))
+    .contentShape(Rectangle())
+    .onHover { hovering = $0 }
+  }
+
+  private var words: some View {
     Button(action: toggle) {
       HStack(alignment: .top, spacing: 12) {
         Text(Self.time(entry.date)).font(.system(size: 11).monospacedDigit()).foregroundStyle(.white.opacity(0.4))
@@ -241,22 +264,22 @@ private struct EntryRow: View {
             .lineLimit(isOpen ? nil : 1)
           HStack(alignment: .top, spacing: 7) {
             FieverMark(size: 9).padding(.top, 3.5)
-            Text(entry.reply.isEmpty ? "Stopped before it spoke" : entry.reply)
-              .font(.system(size: 12.5)).foregroundStyle(.white.opacity(entry.reply.isEmpty ? 0.35 : 0.6))
-              .lineLimit(isOpen ? nil : 1)
+            if clip?.saved != nil, !isOpen {
+              Text("Saved in Downloads").font(.system(size: 12.5)).foregroundStyle(Color(red: 0.36, green: 0.86, blue: 0.5))
+            } else {
+              Text(entry.reply.isEmpty ? "Stopped before it spoke" : entry.reply)
+                .font(.system(size: 12.5)).foregroundStyle(.white.opacity(entry.reply.isEmpty ? 0.35 : 0.6))
+                .lineLimit(isOpen ? nil : 1)
+            }
           }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
       }
-      .padding(.horizontal, 10)
-      .padding(.vertical, 8)
-      .background(.white.opacity(isOpen ? 0.08 : hovering ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .onHover { hovering = $0 }
     .accessibilityLabel("You said: \(entry.question). Fiever said: \(entry.reply)")
   }
 

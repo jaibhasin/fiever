@@ -91,7 +91,8 @@ enum Snapshots {
       model.stage = stage
       change(model)
       save(
-        Desktop { StageView(model: model, actions: DockActions(), still: true).frame(width: 640, height: height) }, name, in: folder)
+        Desktop { StageView(model: model, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640, height: height) },
+        name, in: folder)
     }
     let mochi = JobView(
       id: "n", robot: "Mochi", name: "Toothbrush landing page", kind: .coding, state: .running, color: 0, line: "Planning it",
@@ -130,6 +131,63 @@ enum Snapshots {
       $0.entries = entries
     }
     card("home-empty", .home) { $0.jobs = [] }
+    renderClips(to: folder, said: said) { card($0, .home, $1) }
+  }
+
+  /// 3D answers in the list: quiet, with the pointer on one, being saved, saved, and opened. The little
+  /// pictures come from FIEVER_CLIP's run, if the build did that first. Without it they are cubes.
+  private static func renderClips(to folder: URL, said: [(String, String)], card: (String, (DockModel) -> Void) -> Void) {
+    let made = ProcessInfo.processInfo.environment["FIEVER_CLIP_PICTURES"].map { URL(filePath: $0) }
+    let picture = { (name: String) in made.flatMap { NSImage(contentsOf: $0.appending(path: "clip-\(name)-thumb.jpg")) } }
+    let answers: [(String, String, String?, Double)] = [
+      ("How does a rocket engine work?", "A rocket engine burns propellants inside a chamber connected to a widening nozzle.", "rocket", 2),
+      ("What's the weather like tonight?", "Clear and cool, about 12 degrees. Take a light jacket.", nil, 20),
+      ("Show me how the heart pumps blood.", "The heart has four chambers, with upper atria receiving blood and lower ventricles pumping it onward.", "heart", 64),
+      ("How does a key open a lock?", "In a common pin tumbler lock, the key slides into a round plug.", "lock", 130),
+      ("Find me a good monitor.", "Nova is looking into it. Which size do you want?", nil, 1500),
+    ]
+    let entries = answers.enumerated().map { i, words in
+      ConversationEntry(
+        id: "\(i)", at: Date().addingTimeInterval(-60 * words.3).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
+        question: words.0, reply: words.1)
+    }
+    func shot(_ name: String, _ change: @escaping (DockModel, ClipItem) -> Void) {
+      let items = answers.enumerated().compactMap { i, words in
+        words.2.map { clip in
+          let item = ClipItem(id: "\(i)", thumbnail: picture(clip))
+          item.title = ["rocket": "Rocket engine", "heart": "How the heart pumps blood"][clip] ?? "How a pin tumbler lock opens"
+          return item
+        }
+      }
+      let library = ClipLibrary()
+      library.showForSnapshot(items)
+      card(name) {
+        $0.entries = entries
+        $0.clips = library
+        change($0, items[0])
+      }
+    }
+    let file = made?.appending(path: "clip-rocket.mp4") ?? URL(filePath: "/tmp/clip.mp4")
+    let poster = NSImage(contentsOf: made?.appending(path: "clip-rocket-poster.jpg") ?? file)
+    shot("home-clips") { _, _ in }
+    shot("home-clips-hover") { model, _ in model.pointedEntry = "0" }
+    shot("home-clips-saving") { model, item in
+      model.pointedEntry = "0"
+      (item.isWanted, item.progress) = (true, 0.62)
+    }
+    shot("home-clips-saved") { _, item in (item.file, item.saved) = (file, file) }
+    shot("home-clip-making") { model, item in
+      model.openEntry = "0"
+      item.progress = 0.38
+    }
+    shot("home-clip-ready") { model, item in
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    shot("home-clip-saved") { model, item in
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds, item.saved) = (file, poster, 25, file)
+    }
   }
 
   /// Settings in a real window, because its switches and buttons are AppKit controls that
@@ -478,7 +536,7 @@ enum Snapshots {
   }
 
   /// Saves the picture, and prints it to the build's log too (see the top of this file).
-  private static func write(_ png: Data, _ file: String, in folder: URL) {
+  static func write(_ png: Data, _ file: String, in folder: URL) {
     try? png.write(to: folder.appending(path: file))
     print("SNAPSHOT-BEGIN \(file)")
     let text = png.base64EncodedString()

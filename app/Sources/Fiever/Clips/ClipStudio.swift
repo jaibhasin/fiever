@@ -1,0 +1,142 @@
+// Turns a take (FieverCore/Take.swift) into pictures, in a web page nobody sees.
+//
+//   take ──▶ clip.html in a hidden web view ──▶ thumbnail, or coded video pictures ──▶ ClipFile
+//
+// The page is the panel's own renderer with a pretend clock (panel/src/clip/page.ts), so 30 seconds of clip
+// are drawn as fast as the Mac can, not in 30 seconds. It is loaded from the app's own files and has no
+// network, like the drawing panel. The web view goes away when the work is done, so it costs nothing after.
+
+import AppKit
+import FieverCore
+import WebKit
+
+@MainActor
+final class ClipStudio: NSObject {
+  /// What the page says about a clip before it is made.
+  struct Plan: Decodable, Sendable {
+    struct Spoken: Decodable, Sendable {
+      let line: Int
+      /// Where in the clip this sentence starts, and how long it lasts, in seconds.
+      let at: Double
+      let seconds: Double
+    }
+    let title: String
+    let seconds: Double
+    let frames: Int
+    let fps: Int
+    let size: Int
+    let voice: [Spoken]
+  }
+
+  /// Some finished pictures. The clip is done when `done` is true.
+  struct Batch: Decodable {
+    struct Piece: Decodable {
+      let frame: Int
+      let key: Bool
+      let data: Data
+    }
+    let pieces: [Piece]
+    /// How the video is coded. It comes once, with the first pieces.
+    let config: Data?
+    let progress: Double
+    let done: Bool
+  }
+
+  struct Broken: Error {}
+
+  private let page: URL?
+  private var web: WKWebView?
+  private var loading: CheckedContinuation<Void, any Error>?
+
+  init(page: URL? = Bundle.main.resourceURL?.appending(path: "panel/clip.html")) {
+    self.page = page
+  }
+
+  /// A small picture of the finished model, as a JPEG.
+  func thumbnail(of take: Take, width: Int, height: Int) async throws -> Data {
+    _ = try await load(take)
+    let address: String = try await ask("return await window.clip.still(width, height)", ["width": width, "height": height])
+    guard let comma = address.firstIndex(of: ","), let jpeg = Data(base64Encoded: String(address[address.index(after: comma)...]))
+    else { throw Broken() }
+    return jpeg
+  }
+
+  /// Get ready to make this take's clip.
+  func load(_ take: Take) async throws -> Plan {
+    try await open(dark: take.dark)
+    let json = String(decoding: try JSONEncoder().encode(take), as: UTF8.self)
+    return try decode(try await ask("return JSON.stringify(window.clip.load(JSON.parse(take)))", ["take": json]))
+  }
+
+  /// Draw for about a quarter of a second and hand over what is ready.
+  func next() async throws -> Batch {
+    try decode(try await ask("return JSON.stringify(await window.clip.encode(250))"))
+  }
+
+  /// Nothing more to make for now: give the memory back.
+  func close() {
+    web?.navigationDelegate = nil
+    web?.stopLoading()
+    web = nil
+    finishLoading(throwing: Broken())
+  }
+
+  // ---- the hidden page ----
+
+  private func open(dark: Bool) async throws {
+    let look = NSAppearance(named: dark ? .darkAqua : .aqua)
+    if let web {
+      web.appearance = look
+      return
+    }
+    guard let page else { throw Broken() }
+    let settings = WKWebViewConfiguration()
+    settings.websiteDataStore = .nonPersistent()
+    settings.preferences.javaScriptCanOpenWindowsAutomatically = false
+    // The same size as LAYOUT in panel/src/clip/paint.ts. The page draws at 2.4 times that.
+    let new = WKWebView(frame: CGRect(x: 0, y: 0, width: 450, height: 450), configuration: settings)
+    new.appearance = look
+    new.navigationDelegate = self
+    web = new
+    try await withCheckedThrowingContinuation { continuation in
+      loading = continuation
+      new.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
+    }
+  }
+
+  private func finishLoading(throwing problem: (any Error)? = nil) {
+    guard let waiting = loading else { return }
+    loading = nil
+    if let problem { waiting.resume(throwing: problem) } else { waiting.resume() }
+  }
+
+  /// Every answer from the page is text, so nothing else can come out of it.
+  private func ask(_ script: String, _ values: [String: Any] = [:]) async throws -> String {
+    guard let web, let answer = try await web.callAsyncJavaScript(script, arguments: values, in: nil, contentWorld: .page) as? String
+    else { throw Broken() }
+    return answer
+  }
+
+  private func decode<Answer: Decodable>(_ json: String) throws -> Answer {
+    try JSONDecoder().decode(Answer.self, from: Data(json.utf8))
+  }
+}
+
+extension ClipStudio: WKNavigationDelegate {
+  func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { finishLoading() }
+
+  func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) {
+    finishLoading(throwing: error)
+  }
+
+  func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
+    finishLoading(throwing: error)
+  }
+
+  /// It stays on its own page.
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+    action.request.url?.standardizedFileURL == page?.standardizedFileURL ? .allow : .cancel
+  }
+
+  func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { close() }
+}

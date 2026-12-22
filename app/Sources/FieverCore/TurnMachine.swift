@@ -492,7 +492,7 @@ public struct TurnMachine: Sendable {
       guard id == turnId, pcm.count >= 2 else { return [] }
       speakerIdle = false  // sound is now playing or queued
       return [.play(line: line, pcm: pcm)]
-    case .turnSpeechEnd(let id, let line):
+    case .turnSpeechEnd(let id, let line, _):
       guard id == turnId else { return [] }
       return [.endLine(line)]
     case .turnDone(let id):

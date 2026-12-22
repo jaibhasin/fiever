@@ -65,6 +65,9 @@ final class AppController {
   /// Card number → link for the whole run. Cards of an earlier answer can still be on the panel while
   /// a new question is asked, so this is never cleared when a turn starts.
   @ObservationIgnored private var links = LinkBook()
+  /// Listens to each answer, and keeps the ones in 3D so they can be saved as clips from the home.
+  @ObservationIgnored private var recorder = TakeRecorder()
+  @ObservationIgnored private let clips = ClipLibrary()
 
   /// Watches what the user does while a walkthrough step is circled.
   @ObservationIgnored private let walker = WalkWatcher()
@@ -107,7 +110,10 @@ final class AppController {
     mic.onLevel = { [weak self] in self?.micLevel = $0 }
     mic.onFailed = { [weak self] in self?.handle(.micFailed($0)) }
     voice.onStarted = { [weak self] in self?.handle(.playbackStarted) }
-    voice.onLineStarted = { [weak self] in self?.handle(.lineStarted($0, seconds: $1)) }
+    voice.onLineStarted = { [weak self] in
+      self?.recorder.lineStarted($0)
+      self?.handle(.lineStarted($0, seconds: $1))
+    }
     voice.onLinePlayed = { [weak self] in self?.handle(.linePlayed($0)) }
     voice.onFinished = { [weak self] in self?.handle(.playbackFinished) }
     voice.onFailed = { [weak self] in self?.handle(.playbackFailed($0)) }
@@ -170,12 +176,22 @@ final class AppController {
       self.handle(.reply(words))
     }
     dock.actions.closeQuestion = { [weak self] in self?.closeQuestion() }
-    dock.actions.clearHistory = { [weak self] in _ = self?.helper.send(.historyClear) }
+    dock.actions.clearHistory = { [weak self] in
+      _ = self?.helper.send(.historyClear)
+      self?.clips.clear()
+    }
     dock.actions.openSettings = { [weak self] in
       self?.dock.closeHome()
       self?.onSettings()
     }
-    dock.onHomeChanged = { [weak self] in self?.refreshStage() }
+    dock.model.clips = clips
+    clips.isBusy = { [weak self] in self?.machine.state != .idle }
+    clips.start()
+    dock.onHomeChanged = { [weak self] in
+      guard let self else { return }
+      self.refreshStage()
+      if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
+    }
     dock.ignoresHover = { [weak self] in self?.machine.state == .listening }
     actions.onCardsChanged = { [weak self] in self?.refreshStage() }
     actions.onOutcome = { [weak self] summary, status, text in
@@ -317,8 +333,18 @@ final class AppController {
     case .widgetUpdate(let widget):
       // A build that just ended says so in the notch, once.
       if live.update(widget) { show("\(widget.title) \(widget.state.rawValue)") }
-    default: handle(.helper(message))
+    default:
+      // Before the machine hears it, because the last message of an answer can end it.
+      if machine.state != .idle { recorder.hear(message, during: machine.liveTurnId) }
+      handle(.helper(message))
     }
+  }
+
+  /// The answer that was being listened to is over, or a new one began: keep it if it was in 3D.
+  private func keepTake() {
+    guard let turn = recorder.listeningTo, machine.state == .idle || machine.liveTurnId != turn else { return }
+    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    if let (take, sound) = recorder.finish(dark: dark) { clips.keep(take, voice: sound) }
   }
 
   /// A card was clicked. A video plays in its own window, and anything else opens in the browser.
@@ -391,6 +417,7 @@ final class AppController {
       for effect in effects { perform(effect) }
     }
     working = false
+    keepTake()
     refreshShownState()
     refreshClear()
     refreshStage()

@@ -93,7 +93,7 @@
     { "type": "notice", "message": "Sarvam limit reached. Using your Mac's voice." },
     { "type": "turn.transcribed", "turnId": "t1" },
     { "type": "turn.speech", "turnId": "t1", "line": 0, "pcm": "AAEC/w==" },
-    { "type": "turn.speechEnd", "turnId": "t1", "line": 0 },
+    { "type": "turn.speechEnd", "turnId": "t1", "line": 0, "text": "This is a rocket engine." },
     { "type": "turn.drawing", "turnId": "t1", "line": 0, "code": "fan = Cyl(0.2, 0.5, [0, 1, 0], \"steel\")" },
     { "type": "turn.source", "turnId": "t1", "number": 3, "url": "https://example.com/story" },
     { "type": "turn.photo", "turnId": "t1", "number": 3, "mime": "image/jpeg", "data": "/9j/4A==" },

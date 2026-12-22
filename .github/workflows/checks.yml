@@ -110,6 +110,13 @@ jobs:
         run: node ../helper/dev/try-mac-voice.ts
       - run: swift build
       - run: swift test
+      # Two saved 3D answers become real mp4 files, with macOS's own voice standing in for Fiever's.
+      - name: Make a clip from a saved 3D answer
+        run: |
+          (cd ../panel && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
+          FIEVER_CLIP="$RUNNER_TEMP/clips" FIEVER_PANEL=../panel/dist \
+            FIEVER_REPLIES=../protocol/replies/rocket.txt:../protocol/replies/heart.txt swift run Fiever
+        timeout-minutes: 8
       - name: Draw the notch, the dock and a build card
-        run: FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever
+        run: FIEVER_CLIP_PICTURES="$RUNNER_TEMP/clips" FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever
         timeout-minutes: 3
