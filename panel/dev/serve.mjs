@@ -29,6 +29,10 @@ const routes = {
   "/style.css": async () => ["text/css", await readFile(`${panel}style.css`)],
   "/page.js": async () => ["text/javascript", await bundle(`${panel}src/main.ts`)],
   "/replay.js": async () => ["text/javascript", await bundle(`${panel}dev/replay.ts`)],
+  // The clip page, for dev/clip.mjs. Its policy allows scripts from files only, so it is left out here.
+  "/clip.html": async () => ["text/html", (await readFile(`${panel}clip.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
+  "/clip.css": async () => ["text/css", await readFile(`${panel}clip.css`)],
+  "/clip.js": async () => ["text/javascript", await bundle(`${panel}src/clip/page.ts`)],
   "/desktop.html": async () => ["text/html", await readFile(`${panel}dev/desktop.html`)],
   "/desktop.js": async () => ["text/javascript", await bundle(`${panel}dev/desktop.ts`, "esm")],
   "/screenhelp.jpg": async () => ["image/jpeg", await readFile(`${panel}../helper/dev/screenhelp.jpg`)],
