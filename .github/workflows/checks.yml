@@ -76,10 +76,11 @@ jobs:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          # Run on a manual start, a pull request, a new branch, or a push that touches the app or protocol.
+          # Run on a manual start, a pull request, a new branch, or a push that touches the app, the
+          # protocol or the clip page, which only a Mac can turn into a video.
           if [ "$EVENT" != "push" ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
             echo "app=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BEFORE" HEAD | grep -qE '^(app/|protocol/|\.github/workflows/)'; then
+          elif git diff --name-only "$BEFORE" HEAD | grep -qE '^(app/|protocol/|panel/(src/)?clip|\.github/workflows/)'; then
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"
