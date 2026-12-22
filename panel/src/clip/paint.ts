@@ -18,7 +18,7 @@ export const DENSITY = 2.4;
 /** The clip is a square, because X, WhatsApp and LinkedIn all show a square whole. */
 export const SIZE = LAYOUT * DENSITY;
 /** The part of the layout that holds the model (style in clip.css). */
-export const STAGE = { top: 56, height: 298 };
+export const STAGE = { top: 56, height: 314 };
 
 export interface Frame {
   x: number;
@@ -56,11 +56,30 @@ export function paintBackground(pen: Pen, look: Look, width = SIZE, height = SIZ
   pen.fillRect(0, 0, width, height);
 }
 
-/** The renderer's own canvas covers the whole page, so it goes on one to one. */
+let soft: HTMLCanvasElement | undefined;
+/** The last stretch above the stage's lower edge, where the picture fades out. */
+const FADE = 16 * DENSITY;
+
+/**
+ * The renderer's own canvas covers the whole page, so it goes on one to one. The soft shadow under a model
+ * can reach past the stage, where it would be cut off in a straight line, so the lower edge fades out.
+ */
 export function paintModel(pen: Pen, stage: HTMLElement): void {
   const canvas = [...document.body.children].find((el): el is HTMLCanvasElement => el instanceof HTMLCanvasElement);
   if (!canvas || !stage.querySelector(".oui3-figure")) return;
-  pen.drawImage(canvas, 0, 0, SIZE, SIZE);
+  soft ??= Object.assign(document.createElement("canvas"), { width: SIZE, height: SIZE });
+  const p = soft.getContext("2d")!;
+  p.globalCompositeOperation = "copy";
+  p.drawImage(canvas, 0, 0, SIZE, SIZE);
+  const edge = (STAGE.top + STAGE.height) * DENSITY;
+  const fade = p.createLinearGradient(0, edge - FADE, 0, edge);
+  fade.addColorStop(0, "rgba(0, 0, 0, 0)");
+  fade.addColorStop(0.5, "rgba(0, 0, 0, 0.3)");
+  fade.addColorStop(1, "rgba(0, 0, 0, 1)");
+  p.globalCompositeOperation = "destination-out";
+  p.fillStyle = fade;
+  p.fillRect(0, edge - FADE, SIZE, FADE);
+  pen.drawImage(soft, 0, 0);
 }
 
 /** Every label: its line, then its dot, then the tag with the words. Lines go first, under all tags. */

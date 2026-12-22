@@ -274,6 +274,8 @@ function startEncoder(): VideoEncoder {
 
 window.clip = {
   load(raw) {
+    clock.forgetTimers();
+    clear();
     const cleaned = onlyFigures({
       before: raw.before.map(cleanStatement),
       draws: raw.draws.map((d) => ({ line: d.line, code: cleanStatement(d.code) })),

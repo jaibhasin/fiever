@@ -128,5 +128,9 @@ describe("the pretend clock", () => {
     expect(seen).toEqual(["early", "frame 20", "frame 20"]);
     await clock.advance(20);
     expect(seen.at(-1)).toBe("late");
+    clock.setTimeout(() => seen.push("never"), 5);
+    clock.forgetTimers();
+    await clock.advance(20);
+    expect(seen).not.toContain("never");
   });
 });

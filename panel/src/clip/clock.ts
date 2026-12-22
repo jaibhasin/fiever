@@ -23,6 +23,11 @@ export class ClipClock implements Clock {
     this.timers.delete(id as number);
   }
 
+  /** Drop every timer, so nothing of a clip that was left half done reaches into the next one. */
+  forgetTimers(): void {
+    this.timers.clear();
+  }
+
   requestFrame(run: Frame): number {
     this.frames.set(this.nextId, run);
     return this.nextId++;
