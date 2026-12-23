@@ -74,6 +74,7 @@ body .oui3-stack {
 }
 
 body .oui3-figure {
+  position: relative; /* its zoom buttons (.fv-zoom) are placed from its corner */
   flex: 1 1 0;
   min-height: 0;
   display: flex;
@@ -1243,9 +1244,6 @@ body .openui-three-root .fv-control-icon {
 }
 
 /* ---------- + and - on a 3D figure (src/zoom.ts) ---------- */
-/* The buttons are placed in the corner of their figure, so the figure has to be the frame they
-   measure from. */
-body .oui3-figure { position: relative; }
 .fv-zoom {
   position: absolute;
   right: 10px;
