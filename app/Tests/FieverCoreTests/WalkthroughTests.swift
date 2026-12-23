@@ -107,7 +107,8 @@ private func askedHowTo() -> TurnMachine {
 
 @Test func aWaitNeverGoesPastFiveSecondsWithoutTyping() {
   var tracker = WalkTracker(waitFor: .click, startedAt: 0)
-  for second in stride(from: 1.0, through: 8.0, by: 0.5) { tracker.note(.page, at: second) }
+  tracker.note(.clickedTarget, at: 1)
+  for second in stride(from: 1.5, through: 8.0, by: 0.5) { tracker.note(.page, at: second) }
   #expect(tracker.due == 6.0)
 }
 
@@ -117,12 +118,54 @@ private func askedHowTo() -> TurnMachine {
   #expect(tracker.report(walkId: "w", step: 2, front: nil) == WalkReport(walkId: "w", step: 2, happened: [.clickedElsewhere], at: WalkPoint(x: 12, y: 980)))
 }
 
-@Test func aMinuteWithNothingDoneIsIdle() {
+@Test func onlyAMacLeftAloneForTenMinutesIsIdle() {
   var tracker = WalkTracker(waitFor: .click, startedAt: 100)
-  #expect(!tracker.isIdle(at: 159))
-  #expect(tracker.isIdle(at: 160))
-  tracker.note(.typed, at: 150)
-  #expect(!tracker.isIdle(at: 200))
+  #expect(!tracker.isIdle(at: 699))
+  #expect(tracker.isIdle(at: 700))
+  // Moving the mouse or scrolling to read counts, so a long lesson is never cut off.
+  tracker.active(at: 650)
+  #expect(!tracker.isIdle(at: 1249))
+  #expect(tracker.isIdle(at: 1250))
+}
+
+// ---- only the user can finish a step ----
+
+@Test func aWindowOrPageThatChangesByItselfIsNotTheStep() {
+  // Pointing at a link opens a small window in a browser. It used to skip the step before any click.
+  for wait in [WalkWait.click, .type, .scrollDown] {
+    var tracker = WalkTracker(waitFor: wait, startedAt: 0)
+    tracker.note(.window, at: 1)
+    tracker.note(.page, at: 2)
+    #expect(tracker.due == nil)
+  }
+}
+
+@Test func aClickAfterPointingForAWhileStillWaitsForThePage() {
+  var tracker = WalkTracker(waitFor: .click, startedAt: 0)
+  tracker.note(.window, at: 1)
+  tracker.note(.clickedTarget, at: 5.9)
+  #expect(tracker.due == 6.7)
+  #expect(tracker.report(walkId: "w", step: 1, front: nil).happened == [.clickedTarget])
+}
+
+@Test func suggestionsUnderABoxAreNotTheTyping() {
+  var tracker = WalkTracker(waitFor: .type, startedAt: 0)
+  tracker.note(.clickedTarget, at: 1)
+  tracker.note(.window, at: 1.2)
+  tracker.note(.menu, at: 1.3)
+  #expect(tracker.due == nil)
+  tracker.note(.typed, at: 30)
+  #expect(tracker.due == 31.5)
+}
+
+@Test func whileTheNextStepIsChosenOnlyClicksAndKeysCount() {
+  var tracker = WalkTracker(waitFor: .click, startedAt: 0, betweenSteps: true)
+  tracker.note(.app, at: 1)
+  tracker.note(.menu, at: 1)
+  tracker.note(.page, at: 1)
+  #expect(tracker.due == nil)
+  tracker.note(.clickedElsewhere, at: 2)
+  #expect(tracker.due == 2.8)
 }
 
 @Test func aClickNearTheLoopCountsAsOnIt() {

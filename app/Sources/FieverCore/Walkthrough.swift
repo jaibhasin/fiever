@@ -2,9 +2,13 @@
 // and reports it once the screen has settled. The helper then shows the next step.
 //
 //   walk.step ──▶ circle it, "Step 2 · Stop" under the notch, start watching
-//   a click, typing, a menu, a new window, a page change ──▶ WalkTracker waits for the screen to settle
+//   a click, typing, a menu, another app ──▶ WalkTracker waits for the screen to settle
 //   settled ──▶ walk.next (a new turn) ──▶ the helper may ask walk.look for one picture ──▶ next walk.step
-//   walk.end, Esc, the Stop pill, a minute with nothing done ──▶ circles go, watching stops
+//   a click while the helper still chooses ──▶ walk.next again, because its picture is out of date
+//   walk.end, Esc, the Stop pill, ten minutes away from the Mac ──▶ circles go, watching stops
+//
+// Only something the user does can finish a step. A window or page that changes by itself can't: a
+// browser opens a small window each time the pointer rests on a link.
 //
 // This file holds the values and the timing rules, with no windows or events, so they can be tested.
 // Fiever never clicks: it only watches that something happened. It never reads what was typed.
@@ -17,6 +21,8 @@ public enum WalkHappening: String, Codable, Equatable, Sendable, CaseIterable {
   case clickedTarget = "clicked_target"
   case clickedElsewhere = "clicked_elsewhere"
   case typed, scrolled, menu, window, page, app
+  /// Not something the user did: the step's words aren't on the screen, so it couldn't be circled.
+  case missing
 }
 
 /// What a step waits for. "type": a click into the circled box alone isn't the step, typing is.
@@ -142,6 +148,8 @@ public struct WalkReport: Equatable, Sendable {
 ///   typing        1.5 s after the last key, so a whole word or title is in
 ///   scrolling     0.8 s after the page stops moving. Only on a scroll step
 ///
+/// A new window or page only makes the wait longer after the user did something. It never starts one.
+///
 /// Each new thing starts the wait again, so a click that opens a page that then loads is seen once,
 /// after it has all happened. A wait never goes past 5 s after the first thing, unless the user is
 /// still typing or scrolling.
@@ -151,10 +159,13 @@ public struct WalkTracker: Equatable, Sendable {
     .scrolled: 0.8,
   ]
   public static let longest = 5.0
-  /// A minute with nothing done ends the walkthrough.
-  public static let idle = 60.0
+  /// The Mac left alone for this long ends the walkthrough. Reading, or moving the mouse, keeps it on.
+  public static let idle = 600.0
 
   public let waitFor: WalkWait
+  /// The step was reported and the helper is choosing the next one. Only clicks and keys count now:
+  /// the page is still changing because of the step before.
+  public let betweenSteps: Bool
   /// Points scrolled before it counts, so a finger resting on the trackpad isn't a scroll.
   public static let leastScroll = 40.0
   /// What happened, in the order it first happened.
@@ -167,15 +178,38 @@ public struct WalkTracker: Equatable, Sendable {
   private var ongoingAt: Double?
   private var ongoingWait = 0.0
   private var scrolledSoFar = 0.0
-  private let startedAt: Double
+  /// When the user last did anything at all on the Mac.
+  private var lastActive: Double
 
-  public init(waitFor: WalkWait, startedAt: Double) {
+  public init(waitFor: WalkWait, startedAt: Double, betweenSteps: Bool = false) {
     self.waitFor = waitFor
-    self.startedAt = startedAt
+    self.betweenSteps = betweenSteps
+    lastActive = startedAt
+  }
+
+  /// The user touched the mouse, trackpad or keyboard, for anything.
+  public mutating func active(at time: Double) {
+    lastActive = max(lastActive, time)
+  }
+
+  /// Whether this alone means the user did the step, or went off the path.
+  private func finishesStep(_ what: WalkHappening) -> Bool {
+    switch what {
+    case .clickedElsewhere, .typed: true
+    // Into the box they are about to type in, or the page they are about to scroll: not yet.
+    case .clickedTarget: waitFor == .click
+    // On a typing step it is the box's own list of suggestions.
+    case .menu: waitFor == .click && !betweenSteps
+    case .scrolled: waitFor.isScroll && !betweenSteps
+    case .app: !betweenSteps
+    case .window, .page, .missing: false
+    }
   }
 
   /// Something happened at `time` seconds. `at` is where a missed click landed.
   public mutating func note(_ what: WalkHappening, at time: Double, point: WalkPoint? = nil) {
+    // What came before the user did anything isn't their doing, so it is forgotten.
+    guard first != nil || finishesStep(what) else { return }
     if !seen.contains(what) { seen.append(what) }
     if what == .clickedElsewhere, let point { at = point }
     if what == .typed || what == .scrolled {
@@ -194,16 +228,12 @@ public struct WalkTracker: Equatable, Sendable {
     if scrolledSoFar >= Self.leastScroll { note(.scrolled, at: time) }
   }
 
-  /// Whether what happened is the step done (or the user going off the path), not just a click into
-  /// the box they are about to type in, or into the page they are about to scroll.
-  public var counts: Bool {
-    let others = seen.filter { $0 != .clickedTarget }
-    return waitFor == .click ? !seen.isEmpty : !others.isEmpty
-  }
+  /// Whether what happened is the step done, or the user going off the path.
+  public var counts: Bool { first != nil }
 
   /// When to report, in the same seconds as note(), or nil while nothing counts yet.
   public var due: Double? {
-    guard counts, let first, let last else { return nil }
+    guard let first, let last else { return nil }
     let wait = seen.map { Self.settle[$0] ?? 0.8 }.max() ?? 0.8
     let settled = last + wait
     if let ongoing, settled > first + Self.longest {
@@ -213,9 +243,9 @@ public struct WalkTracker: Equatable, Sendable {
     return min(settled, first + Self.longest)
   }
 
-  /// Nothing has happened for a minute: the user has left the walkthrough.
+  /// Nobody has touched the Mac for ten minutes: the user has left the walkthrough.
   public func isIdle(at time: Double) -> Bool {
-    first == nil && time - startedAt >= Self.idle
+    first == nil && time - lastActive >= Self.idle
   }
 
   public func report(walkId: String, step: Int, front: WalkFront?) -> WalkReport {
