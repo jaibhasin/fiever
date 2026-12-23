@@ -21,10 +21,14 @@ final class PanelWebView: WKWebView {
     handlePinchZoom(magnification: Double(event.magnification), at: point)
   }
 
-  /// Dispatches a synthetic wheel event onto the 3D viewport at the given view-local point.
+  /// Hands a pinch to the page as a wheel event over the 3D figure, at this point of the web view.
+  ///
+  /// `magnification` is how much the fingers spread since the last event: 0.03 means 3% bigger. The
+  /// page gets it as percent with `ctrlKey` on, which is how browsers report a pinch, and turns it
+  /// into a zoom with limits (panel/src/zoom.ts). Up is negative, as with every wheel event.
   func handlePinchZoom(magnification: Double, at point: CGPoint) {
     guard forwardPinchZoom else { return }
-    let deltaY = -magnification * 1800
+    let deltaY = -magnification * 100
     guard deltaY.isFinite, deltaY != 0 else { return }
     guard bounds.contains(point) else { return }
     let clientX = Double(point.x)
