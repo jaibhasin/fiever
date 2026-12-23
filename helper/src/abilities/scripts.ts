@@ -26,6 +26,7 @@ const commandInput = z.object({
 export function scriptAbilities(deps: { actions: AppActions; places?: string[] }): Ability<any>[] {
   const script: Ability<z.infer<typeof scriptInput>> = {
     name: "run_script",
+    group: "mac",
     description: "Run a small AppleScript on the Mac, after the user clicks Run on a card that shows it.",
     input: scriptInput,
     rules: `run_script and run_command: only when no other ability does it. Never say that it ran while a card is waiting: say the card is there to click. A script may not use do shell script, keystrokes or clicks; for terminal work use run_command, which takes the program and each argument separately, never a shell line.`,
@@ -35,6 +36,7 @@ export function scriptAbilities(deps: { actions: AppActions; places?: string[] }
   };
   const command: Ability<z.infer<typeof commandInput>> = {
     name: "run_command",
+    group: "mac",
     description: "Run a terminal command in one of the user's projects. Commands that only read run at once; any other waits for a click.",
     input: commandInput,
     rules: "",

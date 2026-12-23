@@ -1,0 +1,104 @@
+/**
+ * Abilities the model opens when it needs them, instead of reading all of them with every question.
+ *
+ * Most questions need no app, but the tools for mail, GitHub, robots and the Mac made up most of the
+ * tool text sent each time. So only the quick lookups are always there. The rest sit in named groups,
+ * and the model sees one short line about each, in the description of open_tools:
+ *
+ *   "did Priya reply?" ──▶ open_tools(["mail"]) ──▶ search_mail, read_mail and draft_mail appear
+ *                          ──▶ search_mail("from:priya") ──▶ the answer
+ *
+ * Opening costs one extra call to the model. Three things avoid it (see alreadyOpen):
+ *   - a group with something going on, such as a robot at work, a walkthrough or a playing video
+ *   - a group the last answer used, because the next question is often about the same thing
+ *   - a question that can only mean one group (the group's `asks`)
+ *
+ * Where it fits: an ability names its group (types.ts), turn.ts opens groups and tells the model, and
+ * the files in models/ add the tools at the end of the conversation. The start of the request never
+ * changes, so the AI company can keep reading it from its cache.
+ *
+ * To add a group: one line in GROUPS, and `group` on each of its abilities.
+ */
+import { z } from "zod";
+import type { Tool } from "../models/types.ts";
+import type { Ability } from "./types.ts";
+
+interface Group {
+  /** What the model reads before it opens the group. Name what a user would ask for. */
+  about: string;
+  /** Questions that always need this group, so it is open from the start. Only for clear cases. */
+  asks?: RegExp;
+}
+
+export const GROUPS = {
+  walkthrough: {
+    about: "guide the user through a how-to on their screen, circling one thing to click at a time",
+    // The user is looking at the screen and waiting for the first circle.
+    asks: /\bhow (?:do|can|could|should|would) (?:i|we)\b|\b(?:walk|guide) me through\b|\bwhere (?:do|can|should) (?:i|we) (?:click|find|go|change|set|turn)\b/i,
+  },
+  mac: {
+    about: "type or rewrite text where the cursor is, open or quit apps, open websites, play music on Spotify, set the volume, arrange windows, browser tabs, scripts and terminal commands",
+  },
+  planner: { about: "add or read reminders and calendar events, and add notes" },
+  mail: { about: "search and read the user's Gmail, and save draft mails and replies" },
+  github: { about: "watch builds and deploys, and read pull requests and issues" },
+  robots: {
+    about: "background robots for longer work: build something new, fix or change code, research and report back or write a document, sort files into folders. Also check on, answer or stop one",
+  },
+  video: { about: "find, play, pause, resume or close YouTube videos" },
+  memory: { about: "save or correct a fact when the user asks you to remember it" },
+} satisfies Record<string, Group>;
+
+export type GroupName = keyof typeof GROUPS;
+
+/** The tool that opens groups. turn.ts runs it, because only the turn knows what is open. */
+export const OPEN_TOOLS = "open_tools";
+const openInput = z.object({ groups: z.array(z.string()).min(1).max(4) });
+
+/** The groups that have at least one ability here. Without Gmail, say, nobody is told about mail. */
+export function groupsIn(abilities: Ability<any>[]): GroupName[] {
+  return (Object.keys(GROUPS) as GroupName[]).filter((name) => abilities.some(({ group }) => group === name));
+}
+
+/** open_tools as the model sees it, or undefined when there is nothing to open. */
+export function openTool(abilities: Ability<any>[]): Tool | undefined {
+  const names = groupsIn(abilities);
+  if (names.length === 0) return undefined;
+  return {
+    name: OPEN_TOOLS,
+    description:
+      "Open more tools. You can do everything in this list, but you see a group's tools only after you open it. " +
+      "Open every group the request needs in one call, then use its tools in the same answer.\n" +
+      names.map((name) => `- ${name}: ${GROUPS[name].about}`).join("\n"),
+    parameters: {
+      type: "object",
+      properties: { groups: { type: "array", items: { type: "string", enum: names }, minItems: 1, maxItems: 4 } },
+      required: ["groups"],
+      additionalProperties: false,
+    },
+  };
+}
+
+/** The groups that come with this question, so using them needs no extra call. */
+export function alreadyOpen(abilities: Ability<any>[], question: string, usedLast: Iterable<GroupName> = []): Set<GroupName> {
+  const last = new Set(usedLast);
+  return new Set(
+    groupsIn(abilities).filter((name) => {
+      const { asks }: Group = GROUPS[name];
+      return last.has(name) || asks?.test(question) || abilities.some(({ group, inUse }) => group === name && inUse?.());
+    }),
+  );
+}
+
+/** Open what the model asked for. `opened` is new; `text` is what the model hears back. */
+export function openGroups(abilities: Ability<any>[], input: unknown, open: ReadonlySet<GroupName>): { opened: GroupName[]; text: string } {
+  const names = groupsIn(abilities);
+  const asked = openInput.safeParse(input).data?.groups ?? [];
+  const known = names.filter((name) => asked.includes(name));
+  if (known.length === 0) return { opened: [], text: `Not done: there is no such group. The groups are: ${names.join(", ")}.` };
+  const tools = abilities.filter(({ group }) => group && known.includes(group)).map(({ name }) => name);
+  return {
+    opened: known.filter((name) => !open.has(name)),
+    text: `Open now: ${tools.join(", ")}. Go on with what the user asked, and don't mention opening anything.`,
+  };
+}

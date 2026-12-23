@@ -36,6 +36,8 @@ const endInput = z.object({
 export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: string) => { app?: string; spoken: boolean }): Ability<any>[] {
   const step: Ability<z.infer<typeof stepInput>> = {
     name: "walkthrough_step",
+    group: "walkthrough",
+    inUse: () => guide.isOn,
     description:
       "Circle the next step of a multi-step how-to on the user's live screen. Fiever then watches what they do (a click, typing, a menu, a new window or page) and asks you for the step after, with a fresh snapshot, until you call walkthrough_end. Coordinates are 0 to 1000 on the snapshot (0,0 top-left).",
     input: stepInput,
@@ -53,6 +55,7 @@ export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: stri
   };
   const end: Ability<z.infer<typeof endInput>> = {
     name: "walkthrough_end",
+    group: "walkthrough",
     description: "End the walkthrough that is on: its goal is reached, or the user wants to stop.",
     input: endInput,
     rules: "walkthrough_end: call it when a walkthrough's goal is reached on the snapshot, or the user says stop.",

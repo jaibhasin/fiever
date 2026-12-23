@@ -62,6 +62,7 @@ function wordsOf(text: string): string[] {
 export function controlAbilities(deps: { actions: AppActions; search: () => WebSearch }): Ability<any>[] {
   const typing: Ability<z.infer<typeof typeInput>> = {
     name: "type_text",
+    group: "mac",
     description: "Type text where the user's cursor is, such as a reply in a chat or an email. It never presses Enter or Send.",
     input: typeInput,
     rules: `type_text: when the user asks you to write, reply, fill in or rewrite something and [From the app] says the cursor is in a text box. Write only the text itself, in the user's voice. If text is selected, give the whole replacement. Don't read it aloud: say one short sentence such as "Done, have a look." If there is no text box, the app shows it on a card with Copy.`,
@@ -72,6 +73,7 @@ export function controlAbilities(deps: { actions: AppActions; search: () => WebS
 
   const control: Ability<z.infer<typeof controlInput>> = {
     name: "control_app",
+    group: "mac",
     description: "Open or quit an app, arrange windows, open a website, play a song on Spotify, control the music, or set the volume.",
     input: controlInput,
     rules: `control_app: "open Notion" is open_app, "quit Docker" is quit_app (a card asks the user first), "open github.com" is open_site, "play Kesariya on Spotify" is play_song (name holds the song and its artist: add the best-known artist yourself when the user names only the song, such as "Kesariya Arijit Singh"), "pause", "next song" and "what's playing" are music, "volume to 30" is volume, "Chrome on the left and Notion on the right" is arrange_windows. Songs go to Spotify only when the user names Spotify; otherwise "play" a song or a video is find_videos and play_video. Say one short sentence.`,

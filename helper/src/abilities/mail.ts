@@ -50,6 +50,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
 
   const search: Ability<{ query: string }> = {
     name: "search_mail",
+    group: "mail",
     description: "Search the user's Gmail. Gives the newest matching mails as cards that open in Gmail.",
     input: z.object({
       query: z.string().trim().min(1).max(200).describe('Gmail search words, such as "from:priya newer_than:14d" or "invoice is:unread"'),
@@ -77,6 +78,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
 
   const read: Ability<{ number: number }> = {
     name: "read_mail",
+    group: "mail",
     description: "Read the whole text of a mail found with search_mail.",
     input: z.object({ number: z.number().int().positive().describe("The mail's number from search_mail") }),
     rules: `read_mail: when the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out. ${UNTRUSTED}`,
@@ -95,6 +97,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
 
   const draft: Ability<{ reply_to?: number; to?: string; subject?: string; body: string }> = {
     name: "draft_mail",
+    group: "mail",
     description: "Save a mail as a draft in the user's Gmail. It is never sent: the user sends it from Gmail.",
     input: z.object({
       reply_to: z.number().int().positive().optional().describe("The number of the mail this answers, from search_mail"),

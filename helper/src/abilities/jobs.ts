@@ -196,6 +196,7 @@ export function jobAbilities(
 ): Ability<any>[] {
   const start: Ability<z.infer<typeof startInput>> = {
     name: "start_job",
+    group: "robots",
     description: "Hand a longer task to a background robot that works while the user does other things.",
     input: startInput,
     rules: `start_job: for work that takes longer than about 20 seconds, such as fixing a bug in a project, changing code, or researching something and reporting back later. Anything to build or write code for is a coding job. For something new, leave project empty and give the new folder: use the place the user said, or the Desktop if they said none, with a short good name. Never ask which folder or project for something new, just start. For a project that already exists, the robot works on a copy and the user merges the changes with one click. "Research cars and put a document on my desktop" is a research job with folder "Desktop": the robot really saves a Word document. If the user wants two things, start two jobs. A files job ("clean up my desktop", "sort my downloads") shows the user its plan in the notch first, moves only loose files, never deletes, and has Undo; put the user's wish, such as "only screenshots", in the brief. The brief holds the goal, what not to touch and what done means, never the whole conversation; if the user marked something on screen, describe it in the brief. It returns at once, and the user sees the robot fly into the notch: say one short sentence with its name and what it does, and that it works in the background, so the user knows they can carry on, such as "Mochi is building your landing page in the background." With several robots, one sentence can name them all. For a quick question, answer yourself instead.`,
@@ -230,6 +231,9 @@ export function jobAbilities(
 
   const check: Ability<Record<string, never>> = {
     name: "check_jobs",
+    group: "robots",
+    // At work, waiting for an answer, or with news the user hasn't heard yet.
+    inUse: () => manager.list().some((job) => ["queued", "running", "question"].includes(job.state) || job.unread),
     description: "How the background robots are doing.",
     input: z.object({}),
     rules: `check_jobs: for "how are my robots doing" and the like. Answer in one or two short sentences: what needs the user first, then what finished.`,
@@ -242,6 +246,7 @@ export function jobAbilities(
 
   const stop: Ability<z.infer<typeof stopInput>> = {
     name: "stop_job",
+    group: "robots",
     description: "Stop a background robot.",
     input: stopInput,
     rules: `stop_job: when the user asks to stop a robot. Use its name or its job's name.`,
@@ -254,6 +259,7 @@ export function jobAbilities(
 
   const answer: Ability<z.infer<typeof answerInput>> = {
     name: "answer_robot",
+    group: "robots",
     description: "Pass the user's answer to a background robot that asked them a question.",
     input: answerInput,
     rules: `answer_robot: when a robot has a question (the notes or check_jobs say so) and the user answers it, such as "tell Nova the 27 inch one" or just "27 inch" right after you mentioned its question. Pass the answer in the user's words. If two robots wait and it isn't clear which one is meant, ask. Then say one short sentence, such as "Told Nova."`,

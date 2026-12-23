@@ -43,6 +43,7 @@ export function memoryAbilities(book: MemoryBook): Ability<any>[] {
 
   const remember: Ability<z.infer<typeof rememberInput>> = {
     name: "remember",
+    group: "memory",
     description: "Save a fact about the user or their work in your memory files, or correct a line.",
     input: rememberInput,
     rules:

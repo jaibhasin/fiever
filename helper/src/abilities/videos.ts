@@ -30,8 +30,11 @@ const control = z.object({ action: z.enum(["pause", "resume", "close"]) });
 const idOf = (url: string) => /[?&]v=([A-Za-z0-9_-]{11})(?:&|$)/.exec(url)?.[1];
 
 export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
+  /** A video was started and the user didn't ask to close it. The app doesn't say when they closed it by hand. */
+  let playing = false;
   const finder: Ability<z.infer<typeof find>> = {
     name: "find_videos",
+    group: "video",
     description: "Find YouTube videos.",
     input: find,
     rules: `find_videos: use it when the user wants to watch something. If they say "play", call play_video straight after it with the best match, and don't show cards. If they ask to find or see videos, show 2 to 4 of them with Show, and don't play any.`,
@@ -44,6 +47,7 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
 
   const player: Ability<z.infer<typeof play>> = {
     name: "play_video",
+    group: "video",
     description: "Play one of the videos that were found, in a window on the user's Mac.",
     input: play,
     rules: `play_video: needs the number of a video you found. It starts when you stop speaking, so say only one very short sentence.`,
@@ -53,18 +57,22 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
       if (item?.kind !== "video" || !videoId) return "Not done: that number is not a video. Use find_videos first.";
       signal.throwIfAborted(); // The user interrupted: nothing may start now.
       send({ type: "video.play", turnId, videoId, title: item.title.slice(0, 200) });
+      playing = true;
       return "It starts as soon as you stop speaking.";
     },
   };
 
   const remote: Ability<z.infer<typeof control>> = {
     name: "control_video",
+    group: "video",
+    inUse: () => playing,
     description: "Pause, resume or close the video that is playing.",
     input: control,
     rules: `control_video: for "pause", "stop", "carry on" and "close the video". The video is already paused while you talk, so resume only if they ask.`,
     async run({ action }, { signal, turnId }) {
       signal.throwIfAborted();
       send({ type: "video.control", turnId, action });
+      if (action === "close") playing = false;
       return "Done, if a video was open.";
     },
   };

@@ -56,6 +56,7 @@ export function githubAbilities(deps: { github: () => GitHub; now?: () => Date }
 
   const list: Ability<{ repository?: string; kind: "pulls" | "issues"; state: "open" | "closed" }> = {
     name: "github_list",
+    group: "github",
     description: "List a GitHub repository's pull requests or issues, newest first, as cards.",
     input: z.object({
       repository: z.string().trim().max(140).optional().describe('"owner/name" or just its name. Leave it out for the repository pushed to last'),
@@ -95,6 +96,7 @@ export function githubAbilities(deps: { github: () => GitHub; now?: () => Date }
 
   const read: Ability<{ repository?: string; number: number }> = {
     name: "github_read",
+    group: "github",
     description: "Read one pull request or issue on GitHub: its text and its newest comments.",
     input: z.object({
       repository: z.string().trim().max(140).optional(),
