@@ -52,8 +52,9 @@ export interface Remembered {
 
 /** The most walkthroughs kept. The oldest one goes first. */
 export const MAX_WALKS = 30;
-/** Steps kept per walkthrough. */
-export const MAX_STEPS = 12;
+/** The most steps in one walkthrough, and kept of it. High, because learning a big app such as a video
+ * editor takes many. It only stops a walkthrough that goes round in circles. */
+export const MAX_STEPS = 100;
 
 export class WalkBook {
   private readonly path: string;
