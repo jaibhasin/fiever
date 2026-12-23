@@ -118,7 +118,7 @@ struct GlowView: View {
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.message)
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.waitingRobot)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(text ?? (busy.isEmpty ? "Fiever" : "Robots at work: \(busy.count)"))
+    .accessibilityLabel(text ?? (busy.isEmpty ? "Fiever" : "Subagents at work: \(busy.count)"))
   }
 
   // ---- the halo ----

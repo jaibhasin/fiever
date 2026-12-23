@@ -36,7 +36,7 @@ const planTool = { name: "plan", description: "The folders to make or reuse, and
 /** Without this way out, "make a landing page" once ended as "Everything already looks tidy", marked done. */
 const notSortingTool = {
   name: "not_sorting",
-  description: "The wish is not about sorting existing files, so this robot can't do it.",
+  description: "The wish is not about sorting existing files, so this subagent can't do it.",
   parameters: z.toJSONSchema(z.object({})),
 };
 const NOT_SORTING = "I only sort files that are already there, so I couldn't do this. Ask Fiever for it again.";

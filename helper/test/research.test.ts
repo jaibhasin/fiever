@@ -32,7 +32,7 @@ const job = (memory?: string): Job => ({
 });
 const tools = (): RobotTools => ({ signal: new AbortController().signal, progress() {}, log() {}, save() {} });
 
-describe("the research robot", () => {
+describe("the research subagent", () => {
   it("looks things up, then finishes with sources it really found", async () => {
     const { model } = scriptedModel([
       [call("c1", "search_web", { query: "monitors" })],
