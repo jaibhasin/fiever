@@ -367,7 +367,7 @@ waits for the approvals in section 10.
 ### Keeping the main agent light
 
 With every question it sees four tools: `search_web`, `get_weather`, `find_places` and `open_tools`. The first three are
-quick lookups that people wait for. `open_tools` lists eight **groups** with one line each, and the agent opens the ones
+quick lookups that people wait for. `open_tools` lists nine **groups** with one line each, and the agent opens the ones
 a request needs, with their tools and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 
 | Group | What is in it |
@@ -378,7 +378,8 @@ a request needs, with their tools and rules (`helper/src/abilities/groups.ts`, s
 | `mail` | Search, read and draft in Gmail |
 | `github` | Builds, pull requests and issues |
 | `robots` | Start, check, answer and stop background robots |
-| `video` | Find, play, pause and close YouTube videos |
+| `video` | Find and play YouTube videos |
+| `widgets` | Close, move and resize Fiever's own drawings, video and build cards, and pause the video |
 | `memory` | Remember something when you ask |
 
 ```
@@ -386,7 +387,7 @@ a request needs, with their tools and rules (`helper/src/abilities/groups.ts`, s
 ```
 
 Opening costs one more call to the AI, which the first spoken sentence can cover. A group comes with the question, with
-no extra call, when something of it is going on (a robot at work or with news, a walkthrough, a watched build, a video),
+no extra call, when something of it is going on (a robot at work or with news, a walkthrough, a watched build, an open widget),
 when the last answer used it, or when the question is a how-to for the screen.
 
 The 3D guide is not in a group: a drawn answer already has the longest wait before its first word.

@@ -55,10 +55,10 @@ Snapshots, memory and the conversation come on top, the same before and after.
 
 | | All tools every time | Tools on demand |
 |---|---|---|
-| Tools with a plain question | 30 | 4 |
-| Tokens for a plain or 3D question | 14,790 | 8,390 |
-| Tokens for "open Notion", all calls together | 29,580 in 2 calls | 27,750 in 3 calls |
-| Tokens for a mail and a calendar event, all calls | 44,560 in 3 calls | 39,620 in 4 calls |
+| Tools with a plain question | 29 | 4 |
+| Tokens for a plain or 3D question | 14,960 | 8,370 |
+| Tokens for "open Notion", all calls together | 29,930 in 2 calls | 27,730 in 3 calls |
+| Tokens for a mail and a calendar event, all calls | 45,090 in 3 calls | 39,550 in 4 calls |
 
 About 490 of these tokens are Fiever's character, which is in the prompt because every answer needs it. How to use a
 tool well is with the tool, so that detail costs nothing until the tool is opened.
