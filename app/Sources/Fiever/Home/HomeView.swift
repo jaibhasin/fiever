@@ -26,6 +26,7 @@ struct HomeView: View {
   @State private var showsAllRobots = false
   /// The first press on Clear asks, the second one deletes.
   @State private var isClearing = false
+  @State private var startedFresh = false
 
   static let width: CGFloat = 560
   private static let fewRobots = 4
@@ -207,14 +208,25 @@ struct HomeView: View {
         SectionTitle("Recent")
         Spacer()
         if !model.entries.isEmpty {
-          MoreButton(isClearing ? "Delete all for good?" : "Clear", danger: isClearing) {
-            if isClearing { actions.clearHistory() }
-            isClearing.toggle()
-          }
-          .task(id: isClearing) {
-            guard isClearing else { return }
-            try? await Task.sleep(for: .seconds(4))
-            isClearing = false
+          HStack(spacing: 10) {
+            MoreButton(startedFresh ? "Fresh session" : "New session") {
+              actions.newSession()
+              startedFresh = true
+            }
+            .task(id: startedFresh) {
+              guard startedFresh else { return }
+              try? await Task.sleep(for: .seconds(2))
+              startedFresh = false
+            }
+            MoreButton(isClearing ? "Delete all for good?" : "Clear", danger: isClearing) {
+              if isClearing { actions.clearHistory() }
+              isClearing.toggle()
+            }
+            .task(id: isClearing) {
+              guard isClearing else { return }
+              try? await Task.sleep(for: .seconds(4))
+              isClearing = false
+            }
           }
         }
       }

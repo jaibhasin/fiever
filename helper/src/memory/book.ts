@@ -205,7 +205,7 @@ export class MemoryBook {
     return (
       "[What you remember about the user, from your memory files on their Mac. Use it when it makes an " +
       "answer better, as a friend would; don't recite it unasked. The ids in brackets are only for the " +
-      `remember and forget tools; never say them.\n${body}]\n\n`
+      `remember tool; never say them.\n${body}]\n\n`
     );
   }
 

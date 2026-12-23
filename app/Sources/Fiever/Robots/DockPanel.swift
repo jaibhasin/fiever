@@ -68,6 +68,7 @@ final class DockActions {
   var closeQuestion: () -> Void = {}
   var openSettings: () -> Void = {}
   var clearHistory: () -> Void = {}
+  var newSession: () -> Void = {}
   /// Open the home, with this robot's row open.
   var open: (String?) -> Void = { _ in }
 }

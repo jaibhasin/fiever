@@ -186,6 +186,9 @@ final class AppController {
       _ = self?.helper.send(.historyClear)
       self?.clips.clear()
     }
+    dock.actions.newSession = { [weak self] in
+      _ = self?.helper.send(.sessionReset)
+    }
     dock.actions.openSettings = { [weak self] in
       self?.dock.closeHome()
       self?.onSettings()

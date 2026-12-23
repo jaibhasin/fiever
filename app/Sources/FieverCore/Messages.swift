@@ -164,6 +164,8 @@ public enum AppMessage: Equatable, Sendable {
   case turnCard(turnId: String)
   /// Delete the saved conversation.
   case historyClear
+  /// Start a fresh session: drop active context while keeping memory files and the Recent list.
+  case sessionReset
   /// Sent once, a moment after turnEnd.
   case turnScreen(turnId: String, screen: Screen)
   /// linesPlayed: how many spoken lines the user heard, so only those are remembered.
@@ -201,6 +203,7 @@ extension AppMessage: Codable {
     case turnText = "turn.text"
     case turnCard = "turn.card"
     case historyClear = "history.clear"
+    case sessionReset = "session.reset"
     case turnScreen = "turn.screen"
     case turnCancel = "turn.cancel"
     case placesFound = "places.found"
@@ -276,6 +279,8 @@ extension AppMessage: Codable {
       self = .turnCard(turnId: try box.decode(String.self, forKey: .turnId))
     case .historyClear:
       self = .historyClear
+    case .sessionReset:
+      self = .sessionReset
     case .turnScreen:
       self = .turnScreen(
         turnId: try box.decode(String.self, forKey: .turnId),
@@ -331,6 +336,8 @@ extension AppMessage: Codable {
       try box.encode(turnId, forKey: .turnId)
     case .historyClear:
       try box.encode(Kind.historyClear, forKey: .type)
+    case .sessionReset:
+      try box.encode(Kind.sessionReset, forKey: .type)
     case .turnScreen(let turnId, let screen):
       try box.encode(Kind.turnScreen, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
