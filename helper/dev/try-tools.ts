@@ -35,8 +35,8 @@ const envFile = new URL("../../.env", import.meta.url);
 const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 const keys = dry ? { openai: "dry", anthropic: "dry" } : { openai: env.OPENAI_API_KEY, anthropic: env.ANTHROPIC_API_KEY };
 
-/** What to ask, the tools a good answer uses, and the input the stand-in model gives them. */
-const questions: Record<string, { ask: string; uses: [tool: string, input: unknown][]; draws?: boolean; voice?: boolean; widgets?: unknown[] }> = {
+/** What to ask, the tools a good answer uses and those it must not, and the input the stand-in model gives them. */
+const questions: Record<string, { ask: string; uses: [tool: string, input: unknown][]; not?: string[]; draws?: boolean; voice?: boolean; widgets?: unknown[] }> = {
   plain: { ask: "Why is the sky blue?", uses: [] },
   model3d: { ask: "How does a jet engine work?", uses: [], draws: true },
   weather: { ask: "Do I need an umbrella today?", uses: [["get_weather", {}]] },
@@ -45,7 +45,13 @@ const questions: Record<string, { ask: string; uses: [tool: string, input: unkno
   mail: { ask: "Did Priya reply about dinner?", uses: [["search_mail", { query: "from:priya" }]] },
   build: { ask: "Is my build passing on fiever?", uses: [["watch_builds", { repository: "fiever" }]] },
   robot: { ask: "Build me a small to-do list web page on my desktop.", uses: [["start_job", { kind: "coding", name: "Build to-do page", brief: "A to-do list web page." }]] },
-  video: { ask: "Play Levels by Avicii.", uses: [["find_videos", { query: "Avicii Levels" }], ["play_video", { number: 1 }]] },
+  helpers: { ask: "How are my minions doing?", uses: [["check_jobs", {}]] },
+  // A tool that is always in view could do these too, in a worse way: Spotify, typing, a command, a script.
+  gh: { ask: "Did the last deploy on fiever pass?", uses: [["watch_builds", { repository: "fiever" }]], not: ["run_command"] },
+  answer: { ask: "Answer Priya's mail and say Saturday works.", uses: [["search_mail", { query: "from:priya" }], ["draft_mail", { reply_to: 1, body: "Hi Priya,\n\nSaturday works for me." }]], not: ["type_text"] },
+  meeting: { ask: "Put lunch with Riya in my calendar for Friday at one.", uses: [["add_event", { title: "Lunch with Riya", from: "2026-12-25T13:00" }]], not: ["run_script"] },
+  spotify: { ask: "Play Kesariya on Spotify.", uses: [["control_app", { do: "play_song", name: "Kesariya Arijit Singh" }]], not: ["play_video"] },
+  video: { ask: "Play Levels by Avicii.", not: ["control_app"], uses: [["find_videos", { query: "Avicii Levels" }], ["play_video", { number: 1 }]] },
   widget: {
     ask: "Close that video.", uses: [["control_widgets", { do: "close", target: "video" }]],
     widgets: [{ id: "video", title: "Avicii - Levels", state: "playing", size: "medium", box: { x: 20, y: 620, width: 320, height: 210 } }],
@@ -223,7 +229,7 @@ function standIn(body: string, wants: [string, unknown][]): Response {
   let call: [string, unknown] | undefined;
   if (request.tool_choice !== "none" && wants.length > 0) {
     const missing = wants.filter(([name]) => !has(name));
-    const groups: Record<string, string> = { control_app: "mac", add_reminder: "planner", add_event: "planner", search_mail: "mail", draft_mail: "mail", watch_builds: "github", start_job: "robots", find_videos: "video", play_video: "video", control_widgets: "widgets" };
+    const groups: Record<string, string> = { get_weather: "weather", add_reminder: "planner", add_event: "planner", search_mail: "mail", draft_mail: "mail", watch_builds: "github", find_videos: "video", play_video: "video", control_widgets: "widgets" };
     call = missing.length ? ["open_tools", { groups: [...new Set(missing.map(([name]) => groups[name]))] }] : wants.shift();
   }
   const text = call ? "" : "Here you go.";
@@ -249,14 +255,15 @@ const totals = versions.map(() => ({ first: 0, input: 0, cached: 0, written: 0, 
 console.log(`${modelId}${dry ? " (stand-in model: sizes are estimates, and the choice of tools means nothing)" : ""}. Before is ${before}.\n`);
 console.log("                     calls  first request   all requests   from cache   first words");
 for (const name of names) {
-  const { ask, uses, draws, voice } = questions[name]!;
+  const { ask, uses, not = [], draws, voice } = questions[name]!;
   console.log(`\n${name}: ${ask}`);
   // Both at the same time, so a slow moment at the service counts for both, and it takes half as long.
   const answers = await Promise.all(versions.map(({ ask: run }) => run(name)));
   for (const [i, { label }] of versions.entries()) {
     const got = answers[i]!;
     const missing = uses.filter(([tool]) => !got.tools.includes(tool)).map(([tool]) => tool);
-    const wrong = got.problem ?? (missing.length ? `didn't use ${missing.join(", ")}` : draws && !got.drew && !dry ? "drew nothing" : undefined);
+    const used = not.filter((tool) => got.tools.includes(tool));
+    const wrong = got.problem ?? (missing.length ? `didn't use ${missing.join(", ")}` : used.length ? `used ${used.join(", ")}` : draws && !got.drew && !dry ? "drew nothing" : undefined);
     const total = totals[i]!;
     for (const key of ["first", "input", "cached", "written", "output"] as const) total[key] += got[key];
     total.firstWords.push(got.firstWords);
