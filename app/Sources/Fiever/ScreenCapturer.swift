@@ -1,8 +1,8 @@
 // Takes a snapshot of one display, with some apps left out.
 // Fits in the screen feature: the controller calls this when the user holds the keys, then sends the
 // image to the model. Apps in the "never show" list (and Fiever itself) are cut out by macOS before
-// the image exists, so their windows are never in the picture. Fiever's drawing panel is the one
-// exception, so the user can circle a part of a drawing and ask about it.
+// the image exists, so their windows are never in the picture. Fiever's own widgets (drawings, the video,
+// build cards) are the one exception, so the user can circle one and ask about it.
 // Nothing here logs or saves names, titles or images.
 
 import CoreGraphics
@@ -37,15 +37,15 @@ struct ScreenCapturer {
   }
 
   /// One snapshot of `display`, without the windows of apps whose bundle IDs are in `blocked`.
-  /// `drawing` is the widget windows on screen: the only windows of ours that may be in the picture.
+  /// `widgets` is the widget windows on screen: the only windows of ours that may be in the picture.
   /// `menuBar`: keep the menu bar, for a walkthrough whose next step may be in an app's menus.
   func capture(
-    display: CGDirectDisplayID, hiding blocked: Set<String>, showing drawing: Set<CGWindowID>, menuBar: Bool = false
+    display: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool = false
   ) async throws(Failure) -> CGImage {
     // Without permission, ScreenCaptureKit would show a prompt or return a blank picture. Stop early.
     guard Self.isAllowed else { throw .notAllowed }
     do {
-      return try await grab(display: display, hiding: blocked, showing: drawing, menuBar: menuBar)
+      return try await grab(display: display, hiding: blocked, showing: widgets, menuBar: menuBar)
     } catch let error as Failure {
       throw error
     } catch let error as SCStreamError where error.code == .userDeclined {
@@ -56,7 +56,7 @@ struct ScreenCapturer {
   }
 
   private func grab(
-    display displayID: CGDirectDisplayID, hiding blocked: Set<String>, showing drawing: Set<CGWindowID>, menuBar: Bool
+    display displayID: CGDirectDisplayID, hiding blocked: Set<String>, showing widgets: Set<CGWindowID>, menuBar: Bool
   ) async throws -> CGImage {
     // Ask macOS for the running apps every time, so an app opened a second ago is left out too.
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
@@ -82,7 +82,7 @@ struct ScreenCapturer {
 
     // "Excepting" means: leave these apps out, except for these windows of theirs.
     let keep = content.windows.filter {
-      drawing.contains($0.windowID) && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
+      widgets.contains($0.windowID) && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier
     }
     let filter = SCContentFilter(display: display, excludingApplications: leftOut, exceptingWindows: keep)
     // The menu bar shows the name of the app in front, and macOS draws it, not the app. Each display

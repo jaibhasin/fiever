@@ -62,6 +62,12 @@ final class WidgetPanel: NSPanel {
   /// Where the cards are now, so drawings can stay clear of them. Nil while none is shown.
   var shownFrame: CGRect? { isVisible ? frame : nil }
 
+  /// The cards on screen, for the list the AI gets (WidgetDesk). Their ids are already "build:owner/name".
+  var open: [OpenWidget] {
+    guard isVisible else { return [] }
+    return model.list.widgets.map { OpenWidget(id: $0.id, title: $0.title, state: $0.state.rawValue, size: .medium) }
+  }
+
   /// Show or change a card. Returns true when this update finished its build.
   @discardableResult
   func update(_ widget: LiveWidget) -> Bool {

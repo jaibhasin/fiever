@@ -100,6 +100,23 @@ final class DrawingPanel {
     windows.filter(\.isVisible).map(\.frame)
   }
 
+  /// One open window of the drawing: what the AI is told about it, and where it is.
+  struct OpenPart {
+    let slot: Int
+    let widget: OpenWidget
+    let frame: CGRect
+  }
+
+  /// The drawing's windows on screen, for the list the AI gets (WidgetDesk). They count from 1.
+  var openParts: [OpenPart] {
+    windows.indices.filter { windows[$0].isVisible }.map { slot in
+      let names = splitter.partNames(in: slot).joined(separator: ", ")
+      return OpenPart(
+        slot: slot, widget: OpenWidget(id: "drawing:\(slot + 1)", title: names, size: windows[slot].widgetSize),
+        frame: windows[slot].frame)
+    }
+  }
+
   var effectiveAppearance: NSAppearance {
     windows.first(where: \.isVisible)?.effectiveAppearance ?? windows[0].effectiveAppearance
   }
@@ -327,7 +344,7 @@ private final class WidgetWindow: NSPanel {
   private var lastMeasuredHeight: CGFloat = initialCardHeight
   private var preferredScreen: NSScreen?
   private var anchor: CGRect?
-  private var widgetSize: WidgetSize = .medium
+  private(set) var widgetSize: WidgetSize = .medium
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
   private var moveWatch: [NSObjectProtocol] = []

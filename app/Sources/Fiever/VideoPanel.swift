@@ -71,6 +71,13 @@ final class VideoPanel: NSPanel {
     orderFrontRegardless()
   }
 
+  /// The open video, for the list the AI gets (WidgetDesk). Nil while there is none.
+  var open: OpenWidget? {
+    guard video != nil, isVisible else { return nil }
+    return OpenWidget(
+      id: "video", title: name.stringValue, state: rules.isPlayingForUser ? "playing" : "paused", size: .medium)
+  }
+
   /// Where the video window is, or where it will open next. Widgets can stand beside it.
   var placementFrame: CGRect? {
     if isVisible { return frame }
