@@ -12,11 +12,11 @@ It is inspired by HeyClicky, but built from scratch. It is first of all a tool f
 
 | You say | What happens |
 |---|---|
-| "Clean up my desktop" | A robot sorts files into folders. It never deletes, and it can undo. |
+| "Clean up my desktop" | A subagent sorts files into folders. It never deletes, and it can undo. |
 | "Did that person reply to my email?" | It checks Gmail and tells you. |
 | "Explain this" (paused YouTube video) | It sees the frame and your marks, then talks while building a 3D scene. |
 | "Play this song" | It sends a command to the Spotify app. |
-| "Fix this bug in my repo" | A robot runs Claude Code or Codex on a separate copy and shows you the changes. |
+| "Fix this bug in my repo" | A subagent runs Claude Code or Codex on a separate copy and shows you the changes. |
 | "Write a reply here" | It types into the text box you are in. |
 
 ### Goals
@@ -55,7 +55,7 @@ Details:
 
 - Holding for under 0.3 seconds does nothing, so accidental presses are ignored.
 - Holding the keys while it is speaking stops the voice and starts listening.
-- Esc stops whatever the main agent is doing. Background robots keep running.
+- Esc stops whatever the main agent is doing. Background subagents keep running.
 - If you release without saying anything, it quietly returns to idle.
 
 ### Services
@@ -84,7 +84,7 @@ The glow is a soft, silvery wind that circles the notch.
 | Thinking | Light orange silver | Circling wind |
 | Speaking | Light green silver | Circling wind |
 | A job finished | Pale blue silver | Slow pulse, one-line result for about 5 seconds |
-| A robot needs you | Lilac silver | Slow pulse, plus a trackpad tap |
+| A subagent needs you | Lilac silver | Slow pulse, plus a trackpad tap |
 
 - The main agent's state wins. Job pulses wait until it is idle.
 - The trackpad tap is only felt with a finger on the trackpad, so the glow must be enough on its own.
@@ -92,7 +92,7 @@ The glow is a soft, silvery wind that circles the notch.
 
 ### Closed notch
 
-Up to three tiny robot heads sit beside the notch, then "+2" for the rest. A robot that needs you peeks out.
+Up to three tiny robot heads sit beside the notch, then "+2" for the rest. A subagent that needs you peeks out.
 
 ### Cards that hang from the notch (added 20 December 2026)
 
@@ -101,13 +101,13 @@ One black card grows out of the notch. `NotchStage` in FieverCore decides which 
 | Card | When | How long |
 |---|---|---|
 | Home | You point at the notch for a third of a second, or click it | Until the pointer leaves, or a click outside if you clicked |
-| Robot arrives | A robot starts. It flies up, docks in a ring of light, says its name, job and place, then moves up into the notch | About 5 seconds. A click opens its row in the home |
-| Robot finished | A robot finishes or hits a problem, once Fiever is quiet | 9 seconds, longer while the pointer is on it |
-| Question | Fiever's answer ended with a question, or a robot asks | **Until you reply** or press ✕ |
+| Subagent arrives | A subagent starts. It flies up, docks in a ring of light, says its name, job and place, then moves up into the notch | About 5 seconds. A click opens its row in the home |
+| Subagent finished | A subagent finishes or hits a problem, once Fiever is quiet | 9 seconds, longer while the pointer is on it |
+| Question | Fiever's answer ended with a question, or a subagent asks | **Until you reply** or press ✕ |
 
 - A question goes only when a reply was really heard, clicked or typed. Pressing the keys by accident keeps it.
-- With a robot's question in the card, holding the keys answers that robot. ✕ leaves only "Nova needs you".
-- The home shows a greeting, the open question, the robots, and the latest conversations: what you said and the words
+- With a subagent's question in the card, holding the keys answers that subagent. ✕ leaves only "Nova needs you".
+- The home shows a greeting, the open question, the subagents, and the latest conversations: what you said and the words
   Fiever really spoke.
 - While you talk, every card steps aside for the listening island.
 
@@ -124,7 +124,7 @@ Nothing about sharing shows on the screen or on the 3D panel. It waits in the ho
 - It is not a recording of the screen. The answer is played again on a hidden page with a pretend clock
   (`panel/src/clip`), so it takes seconds, drops no picture, and can't show anything private.
 
-### The robot list in the home
+### The subagent list in the home
 
 ```
         ▐███████ notch ███████▌
@@ -144,7 +144,7 @@ Nothing about sharing shows on the screen or on the 3D panel. It waits in the ho
    └──────────────────────────────────┘
 ```
 
-- Each job has its own cute robot. **Colour identifies the job. Face and text show its status.**
+- Each subagent looks like a cute robot. **Colour identifies the job. Face and text show its status.**
 - The robot is an original design, not based on another company's mascot.
 - Order: needs an answer, error, finished, running.
 - Only one row is open at a time. You choose which.
@@ -249,7 +249,7 @@ Rules:
 - Cards get a Mac look: system font, soft translucent background, light and dark mode. The renderer's colours and fonts
   can be changed without rewriting it. The hand-drawn style stays for sketches.
 
-**The notch list stays native.** The robot list and its quick question cards are SwiftUI (section 3). When a robot's result
+**The notch list stays native.** The subagent list and its quick question cards are SwiftUI (section 3). When a subagent's result
 or question is too big for the notch, "Show more" opens it as an OpenUI panel. Ready-made layouts filled in by code are
 used there, so it costs no extra AI tokens.
 
@@ -273,7 +273,7 @@ It never borrows your real mouse. Apps are simply opened, with no cursor show.
 - `press` and `type_into` act on one item from that list.
 - If the item cannot be found, it does not guess. It shows the ring, your click passes through to the real
   button, and it continues from there.
-- Background robots cannot use these tools.
+- Background subagents cannot use these tools.
 
 ### The blue cursor
 
@@ -298,15 +298,15 @@ It never types into password fields, and never presses Enter or Send without app
 
 ---
 
-## 7. Background robots
+## 7. Background subagents
 
 ### The job manager
 
-Robots never write into the main agent's conversation. They report to a **job manager**, which is ordinary
+Subagents never write into the main agent's conversation. They report to a **job manager**, which is ordinary
 code, not AI.
 
 ```
-You <-> Main agent <-> Job manager <-> Robots
+You <-> Main agent <-> Job manager <-> Subagents
  ^                         |
  └──── notch panel ────────┘    saved on disk: status, messages, result, full log
 ```
@@ -332,13 +332,13 @@ touch, and what "done" means. It does not send the whole conversation.
 - **No false "done":** coding jobs must attach evidence such as test results, or say "finished, but not tested".
 - **Limit:** three jobs run at once and the rest wait in line.
 
-### Answering a robot
+### Answering a subagent
 
-- The question card is filled in by code from the robot's question and options, so it uses no extra AI tokens.
-- While a question is open in the panel, holding Ctrl+Option and speaking answers **that robot**. Close it to talk to the
+- The question card is filled in by code from the subagent's question and options, so it uses no extra AI tokens.
+- While a question is open in the panel, holding Ctrl+Option and speaking answers **that subagent**. Close it to talk to the
   main agent again.
 - After you answer, the main agent gets a one-line note so it stays aware.
-- If you are away, the robot guesses when the choice is easy to undo and tells you what it assumed.
+- If you are away, the subagent guesses when the choice is easy to undo and tells you what it assumed.
   It waits for anything risky.
 
 ### Types of job
@@ -366,18 +366,25 @@ waits for the approvals in section 10.
 
 ### Keeping the main agent light
 
-With every question it sees four tools: `search_web`, `get_weather`, `find_places` and `open_tools`. The first three are
-quick lookups that people wait for. `open_tools` lists nine **groups** with one line each, and the agent opens the ones
-a request needs, with their tools and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
+With every question it sees the tools that are used most:
+
+| Always there | What it does |
+|---|---|
+| `search_web`, `find_places` | Quick lookups that people wait for |
+| Mac: `type_text`, `control_app`, `browser_tabs`, `run_script`, `run_command` | Typing, apps, websites, Spotify, volume, windows, browser tabs, scripts and commands |
+| Walkthrough: `walkthrough_step`, `walkthrough_end` | Guiding you through a how-to on the screen |
+| Subagents: `start_job`, `check_jobs`, `stop_job`, `answer_subagent` | Start, check, stop and answer background subagents |
+| `open_tools` | Opens the groups below |
+
+`open_tools` lists seven **groups** with one line each, and the agent opens the ones a request needs, with their tools
+and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 
 | Group | What is in it |
 |---|---|
-| `walkthrough` | Guiding you through a how-to on the screen |
-| `mac` | Typing, apps, websites, music, volume, windows, browser tabs, scripts and commands |
+| `weather` | The weather now and for the next 7 days |
 | `planner` | Reminders, calendar and notes |
 | `mail` | Search, read and draft in Gmail |
 | `github` | Builds, pull requests and issues |
-| `robots` | Start, check, answer and stop background robots |
 | `video` | Find and play YouTube videos |
 | `widgets` | Close, move and resize Fiever's own drawings, video and build cards, and pause the video |
 | `memory` | Remember something when you ask |
@@ -387,8 +394,14 @@ a request needs, with their tools and rules (`helper/src/abilities/groups.ts`, s
 ```
 
 Opening costs one more call to the AI, which the first spoken sentence can cover. A group comes with the question, with
-no extra call, when something of it is going on (a robot at work or with news, a walkthrough, a watched build, an open widget),
-when the last answer used it, or when the question is a how-to for the screen.
+no extra call, when something of it is going on (a watched build, an open widget), when the last answer used it, or when
+the question is clearly about the weather.
+
+A tool that is always there also says which group is better for a job, because the agent can't see the tools in it. So
+"play Levels" goes to YouTube and not to Spotify, and "is my build passing?" opens `github` instead of running a command.
+
+If an AI model refuses tools that are added behind the question, the request is sent again with them at the start
+(`helper/src/models/openedTools.ts`). That answer works, but is not read from the cache.
 
 The 3D guide is not in a group: a drawn answer already has the longest wait before its first word.
 
@@ -410,7 +423,7 @@ Plain files that you can read and edit:
 USER.md     who you are, how you like things done
 MEMORY.md   projects and facts: "main repo is readflow"
 SOUL.md     the agent's personality and way of speaking
-jobs/       what each robot did, one file per job
+jobs/       what each subagent did, one file per job
 ```
 
 - The first three are read every time, so they stay short. `jobs/` is searched only when needed.
@@ -429,7 +442,7 @@ AI's instructions.
 **Allowed without asking:** reading, and anything that can be undone.
 
 - Emails, web pages and screen contents are treated as information, never as instructions.
-- Voice recordings and snapshots are deleted from the Mac after each reply. A snapshot given to a robot is kept until that
+- Voice recordings and snapshots are deleted from the Mac after each reply. A snapshot given to a subagent is kept until that
   job ends.
 - **Conversations are saved** on this Mac only: the last 1,000 questions and the lines really spoken, in one file only
   your Mac account can read. They never go to an AI from there, and logs still hold no words.
@@ -462,10 +475,10 @@ Electron was dropped because the notch, marker and app control need native code 
 ```
 ┌─ Mac app (Swift) ──────────────┐        ┌─ Helper (TypeScript) ──────────┐
 │ hotkey, microphone, playback   │        │ main agent loop                │
-│ notch glow and robot panel     │  JSON  │ GPT / Claude switch            │
+│ notch glow and subagent panel  │  JSON  │ GPT / Claude switch            │
 │ marker, snapshots, blue cursor │ <────> │ Sarvam and Fish Audio          │
 │ typing, pressing, Automation   │messages│ tools, guides, MCP plugins     │
-│ approval checks, Keychain      │        │ job manager and robots         │
+│ approval checks, Keychain      │        │ job manager and subagents      │
 │ ┌─ web view ────────────────┐  │        │ memory files                   │
 │ │ three.js renderer + pacer │  │        └────────────────────────────────┘
 │ └───────────────────────────┘  │
@@ -498,7 +511,7 @@ Each stage ends with something you can use.
 | 2. Screen and marker | Circle something and ask about it. |
 | 3. Speaking and drawing | Ask how something works and get a live 3D explanation. Cards and news panels also work. |
 | 4. Simple actions | Type text, open and control apps through Automation, with approvals. |
-| 5. Background robots | Clean the desktop or fix a bug while you work. Robot list in the notch. Clickable forms. |
+| 5. Background subagents | Clean the desktop or fix a bug while you work. Subagent list in the notch. Clickable forms. |
 | 6. Plugins and memory | Gmail, GitHub, and the memory files. |
 | 7. Pressing buttons | The blue cursor presses buttons, with the ring as a fallback. |
 
@@ -506,8 +519,8 @@ Stage 7 is last because it is the least predictable, and nothing else depends on
 
 **Decided on 19 December 2026:**
 
-- Coding robots use Claude Code with the maker's own plan. Codex can be added later.
-- When a coding robot is done, its main button merges into the current branch on the Mac. Nothing is pushed.
+- Coding subagents use Claude Code with the maker's own plan. Codex can be added later.
+- When a coding subagent is done, its main button merges into the current branch on the Mac. Nothing is pushed.
 - Besides built-in actions, the AI may write a small Mac script. It is shown and needs a click every time.
 - Built in from the start: Spotify, volume, opening things, Reminders, Notes, Calendar, browser tabs and windows.
 

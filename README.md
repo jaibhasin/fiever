@@ -42,9 +42,9 @@ video and labelled the catch points as it got to them.
 It never clicks for you. When I asked it to help me merge a pull request, it circled each button in turn and
 waited for me to press it.
 
-![A robot in the notch building a landing page](docs/images/robot.jpg)
+![A subagent in the notch building a landing page](docs/images/robot.jpg)
 
-Longer jobs go to robots. Here Mochi is building a landing page with Claude Code while I keep working.
+Longer jobs go to subagents. Here Mochi is building a landing page with Claude Code while I keep working.
 
 It can also see what you scribble on the screen while you talk ("what's this?"), type a reply where your
 cursor is, set reminders, play a song, and read your Gmail and GitHub.
@@ -109,7 +109,7 @@ Then open <http://127.0.0.1:5211/?reply=rocket>. Also try `heart`, `lock`, `card
  │ screen, notch, Settings     │                │  ▶ GPT or Claude: thinking     │
  │  ┌ drawing panel ────────┐  │ ◀── stdout ─── │  ▶ Sarvam: speaking            │
  │  │ OpenUI Lang ▶ three.js│  │                │  ▶ OpenUI Lang, line by line   │
- │  └───────────────────────┘  │                │  ▶ abilities and robots        │
+ │  └───────────────────────┘  │                │  ▶ abilities and subagents     │
  └─────────────────────────────┘                └────────────────────────────────┘
 ```
 

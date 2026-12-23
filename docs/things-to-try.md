@@ -38,9 +38,9 @@ further down the page, an arrow asks you to scroll.
 
 Press **Esc** to stop at any time.
 
-## Send a robot
+## Send a subagent
 
-Robots work in the background and wait in the notch. Click one to follow along. Up to three work at once.
+Subagents work in the background and wait in the notch. Click one to follow along. Up to three work at once.
 
 - "Create a landing page for an imaginary coffee company on my desktop."
 - "Research the best cars to buy in India and save a Word document on my desktop."
@@ -50,4 +50,4 @@ Robots work in the background and wait in the notch. Click one to follow along. 
 
 - **Nothing happens when you hold the keys:** allow Fiever under Accessibility in System Settings, then reopen it.
 - **It can't see your screen:** allow Screen Recording too, then reopen it.
-- **The landing page doesn't start:** that robot needs Claude Code, signed in on your Mac.
+- **The landing page doesn't start:** that subagent needs Claude Code, signed in on your Mac.
