@@ -8,7 +8,9 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
   During a guided walkthrough it also looks once after each step. To place the circle, your Mac
   itself reads the screen for the button's words. That picture is never sent or saved. At no other time.
 - Your question goes to OpenAI or Anthropic with at most five snapshots. They are never saved on your Mac.
-- Fiever's own windows are left out too, except the drawing panel, so you can ask about a drawing.
+- Fiever's own windows are left out too, except its widgets: drawings, the video and build cards. So you can ask
+  about them. A short list of the open ones (a video's title, a repository's name, where they are) goes with each
+  spoken question, also when snapshots are off, because Fiever opened them itself.
 - Apps under **Never show these apps** in Settings are left out of every snapshot. Password managers
   are on that list from the start.
 - The menu bar is never in a snapshot, because it names the app in front. While an app on that list
