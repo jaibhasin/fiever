@@ -6,7 +6,7 @@ New to Fiever? Hold **Control + Option**, say one of these, then let go.
 
 | Say | What you'll see |
 |---|---|
-| "How does a jet engine work?" | A 3D model that builds up while Fiever explains it. Drag it to turn it |
+| "How does a jet engine work?" | A 3D model that builds up while Fiever explains it. Drag it to turn it. Scroll, pinch or press + and − to zoom |
 | "Plan four days in Kyoto" | A map of the sights, and photos for each day |
 | "Do I need an umbrella tomorrow?" | The answer, and a card with the week's weather |
 
