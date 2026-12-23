@@ -43,7 +43,7 @@ export const GROUPS = {
   mail: { about: "search and read the user's Gmail, and save draft mails and replies" },
   github: { about: "watch builds and deploys, and read pull requests and issues" },
   robots: {
-    about: "background robots for longer work: build something new, fix or change code, research and report back or write a document, sort files into folders. Also check on, answer or stop one",
+    about: "background robots, also called minions, for longer work: build something new, fix or change code, research and report back or write a document, sort files into folders. Also check on, answer or stop one",
   },
   video: { about: "find, play, pause, resume or close YouTube videos" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
