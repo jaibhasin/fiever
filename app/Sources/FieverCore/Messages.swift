@@ -64,16 +64,19 @@ public struct Screen: Equatable, Sendable {
   public var textBox: TextBox?
   /// The windows on the captured display, front-most first, so the agent can judge what matters.
   public var windows: [ScreenWindow]?
+  /// Fiever's own drawings, video and build cards that are open. Nil when there are none.
+  public var widgets: [OpenWidget]?
 
   public init(
     status: ScreenStatus, app: String? = nil, images: [Snapshot] = [], textBox: TextBox? = nil,
-    windows: [ScreenWindow]? = nil
+    windows: [ScreenWindow]? = nil, widgets: [OpenWidget]? = nil
   ) {
     self.status = status
     self.app = app
     self.images = images
     self.textBox = textBox
     self.windows = windows
+    self.widgets = widgets
   }
 }
 
@@ -141,7 +144,7 @@ private enum Field: String, CodingKey {
   case jobs, button, text
   case jobId, textBox, summary
   case options, entries
-  case item, windows
+  case item, windows, widgets
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
@@ -290,7 +293,8 @@ extension AppMessage: Codable {
           app: try box.decodeIfPresent(String.self, forKey: .app),
           images: try box.decode([Snapshot].self, forKey: .images),
           textBox: try box.decodeIfPresent(TextBox.self, forKey: .textBox),
-          windows: try box.decodeIfPresent([ScreenWindow].self, forKey: .windows)))
+          windows: try box.decodeIfPresent([ScreenWindow].self, forKey: .windows),
+          widgets: try box.decodeIfPresent([OpenWidget].self, forKey: .widgets)))
     case .turnCancel:
       self = .turnCancel(
         turnId: try box.decode(String.self, forKey: .turnId),
@@ -347,6 +351,7 @@ extension AppMessage: Codable {
       try box.encode(screen.images, forKey: .images)
       try box.encodeIfPresent(screen.textBox, forKey: .textBox)
       try box.encodeIfPresent(screen.windows, forKey: .windows)
+      try box.encodeIfPresent(screen.widgets, forKey: .widgets)
     case .turnCancel(let turnId, let linesPlayed):
       try box.encode(Kind.turnCancel, forKey: .type)
       try box.encode(turnId, forKey: .turnId)

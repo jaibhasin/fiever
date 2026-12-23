@@ -54,6 +54,9 @@ const box = z.object({
   height: z.number().min(0).max(1000),
 });
 
+/** How big a widget is. The app turns it into points for the screen in use. */
+const widgetSize = z.enum(["small", "medium", "large"]);
+
 /** What the pen can point at: a block or card of the answer (`day1`), a Day's stop (`day1.2`), or a Spot. */
 export const ANCHOR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}(\.[0-9]{1,2})?$/;
 const anchor = z.string().regex(ANCHOR_NAME);
@@ -146,6 +149,24 @@ export const AppMessage = z.discriminatedUnion("type", [
      */
     windows: z
       .array(z.object({ app: z.string().max(60), box, front: z.literal(true).optional() }))
+      .max(12)
+      .optional(),
+    /**
+     * Fiever's own windows that are open: "video", "drawing:1" … and "build:owner/name". Sent whatever
+     * `status` is, because Fiever put them there itself. Left out when nothing is open.
+     */
+    widgets: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(200),
+          title: z.string().max(120).optional(),
+          /** "playing" or "paused" for the video, "running", "passed" … for a build. */
+          state: z.string().max(20).optional(),
+          size: widgetSize,
+          /** Left out when it is on another display than the snapshot. */
+          box: box.optional(),
+        }),
+      )
       .max(12)
       .optional(),
   }),
@@ -327,7 +348,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
     anchor: box.optional(),
     /** Next to the video window instead of a spot on the snapshot. */
     besideVideo: z.literal(true).optional(),
-    size: z.enum(["small", "medium", "large"]),
+    size: widgetSize,
   }),
   /**
    * A live widget, such as a GitHub build. The same id updates the same card. It belongs to no turn:

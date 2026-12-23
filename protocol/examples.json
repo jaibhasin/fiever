@@ -51,6 +51,17 @@
         { "app": "Slack", "box": { "x": 600, "y": 80, "width": 400, "height": 600 } }
       ]
     },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "off",
+      "images": [],
+      "widgets": [
+        { "id": "video", "title": "How to tie a bowline", "state": "playing", "size": "medium", "box": { "x": 20, "y": 620, "width": 320, "height": 210 } },
+        { "id": "drawing:1", "title": "map, day1", "size": "large" },
+        { "id": "build:jaibhasin/example", "title": "example", "state": "running", "size": "medium" }
+      ]
+    },
     { "type": "turn.cancel", "turnId": "t1", "linesPlayed": 2 },
     {
       "type": "places.found",
