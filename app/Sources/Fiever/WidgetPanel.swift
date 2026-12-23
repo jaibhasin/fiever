@@ -23,6 +23,8 @@ final class LiveWidgetsModel {
   var list = LiveWidgetList()
   /// The card that just finished, for its one short glow.
   var justFinished: String?
+  /// How wide the cards are. "Make it bigger" changes it.
+  var size: WidgetSize = .medium
 }
 
 @MainActor
@@ -30,14 +32,15 @@ final class WidgetPanel: NSPanel {
   /// The user closed a card.
   var onClosed: (String) -> Void = { _ in }
 
-  private static let width: CGFloat = 340
   private static let margin: CGFloat = 14
   private let model = LiveWidgetsModel()
   private var hosting: NSHostingView<LiveCards>!
+  /// Its top left corner after "move it to the left", until the last card closes. Nil: top right.
+  private var movedTo: CGPoint?
 
   init() {
     super.init(
-      contentRect: CGRect(x: 0, y: 0, width: Self.width, height: 100),
+      contentRect: CGRect(x: 0, y: 0, width: liveCardWidth(.medium), height: 100),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     level = .floating
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
@@ -65,7 +68,7 @@ final class WidgetPanel: NSPanel {
   /// The cards on screen, for the list the AI gets (WidgetDesk). Their ids are already "build:owner/name".
   var open: [OpenWidget] {
     guard isVisible else { return [] }
-    return model.list.widgets.map { OpenWidget(id: $0.id, title: $0.title, state: $0.state.rawValue, size: .medium) }
+    return model.list.widgets.map { OpenWidget(id: $0.id, title: $0.title, state: $0.state.rawValue, size: model.size) }
   }
 
   /// Show or change a card. Returns true when this update finished its build.
@@ -87,23 +90,50 @@ final class WidgetPanel: NSPanel {
     for widget in model.list.widgets { close(widget.id) }
   }
 
-  private func close(_ id: String) {
+  /// A new size, asked for by voice.
+  func resize(to size: WidgetSize) {
+    model.size = size
+    refit()
+  }
+
+  func close(_ id: String) {
     guard model.list.close(id) else { return }
     onClosed(id)
     refit()
   }
 
-  /// As tall as its cards, in the top right corner under the menu bar of the display in use.
+  /// As tall as its cards, in the top right corner under the menu bar of the display in use, or where
+  /// the user sent it. Called after every update, so a moved card must not jump back here.
   private func refit() {
-    guard !model.list.widgets.isEmpty else { return orderOut(nil) }
+    guard !model.list.widgets.isEmpty else {
+      movedTo = nil
+      model.size = .medium
+      return orderOut(nil)
+    }
     hosting.layoutSubtreeIfNeeded()
     let height = max(60, hosting.fittingSize.height)
     let mouse = NSEvent.mouseLocation
     let screen =
       isVisible ? (self.screen ?? NSScreen.main) : (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? NSScreen.main)
-    guard let room = screen?.visibleFrame.insetBy(dx: Self.margin, dy: Self.margin) else { return }
-    setFrame(CGRect(x: room.maxX - Self.width, y: room.maxY - height, width: Self.width, height: height), display: true)
+    guard let visible = screen?.visibleFrame else { return }
+    let size = CGSize(width: liveCardWidth(model.size), height: height)
+    let target: CGRect
+    if let movedTo {
+      // As if it hung from that corner: a new card grows downwards, but never off the screen.
+      let hanging = CGPoint(x: movedTo.x + size.width / 2, y: movedTo.y - size.height / 2)
+      target = placedFrames([size], at: .point(hanging), in: visible, margin: Self.margin)[0]
+    } else {
+      target = placedFrames([size], at: .spot(.topRight), in: visible, margin: Self.margin)[0]
+    }
+    setFrame(target, display: true)
     orderFrontRegardless()
+  }
+}
+
+extension WidgetPanel: VoiceMovable {
+  func moveByVoice(to frame: CGRect, on screen: NSScreen) {
+    movedTo = CGPoint(x: frame.minX, y: frame.maxY)
+    setFrame(frame, display: true, animate: true)
   }
 }
 
@@ -122,7 +152,7 @@ struct LiveCards: View {
       }
     }
     .padding(10)  // room for the shadows
-    .frame(width: 340, alignment: .top)
+    .frame(width: liveCardWidth(model.size), alignment: .top)
     .fixedSize(horizontal: false, vertical: true)
     .animation(.spring(response: 0.4, dampingFraction: 0.85), value: model.list.widgets)
   }

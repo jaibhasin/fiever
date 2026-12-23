@@ -292,6 +292,17 @@ final class DrawingPanel {
     onClosed()
   }
 
+  // ---- changes by voice, asked for by WidgetDesk ----
+
+  func close(slot: Int) {
+    windows[slot].orderOut(nil)
+    slotClosed(slot)
+  }
+
+  func resize(slot: Int, to size: WidgetSize) { windows[slot].resize(to: size) }
+
+  func window(slot: Int) -> any VoiceMovable { windows[slot] }
+
   private func slotClosed(_ slot: Int) {
     activeSlots.remove(slot)
     if !windows.contains(where: \.isVisible) {
@@ -339,6 +350,8 @@ private final class WidgetWindow: NSPanel {
   private var opened = false
   private var crashed = false
   private var movedByUser = false
+  /// It was put there by voice, so only until it closes. See VoiceMovable (WidgetDesk.swift).
+  private var movedByVoice = false
   private var compact = false
   private var lastLoneFigure = false
   private var lastMeasuredHeight: CGFloat = initialCardHeight
@@ -429,6 +442,13 @@ private final class WidgetWindow: NSPanel {
     widgetSize = size
     guard replace, changed, !movedByUser else { return }
     if lastLoneFigure { resizeTo(height: lastMeasuredHeight, loneFigure: true) } else { placeInitial() }
+  }
+
+  /// A new size, asked for by voice. Cards get a new width, and the page then says how tall that makes
+  /// them. A lone 3D figure has no height of its own, so it gets both here.
+  func resize(to size: WidgetSize) {
+    widgetSize = size
+    resizeTo(height: lastMeasuredHeight, loneFigure: lastLoneFigure)
   }
 
   /// Find its place beside the anchor again, keeping its size, because a widget above it grew.
@@ -536,7 +556,10 @@ private final class WidgetWindow: NSPanel {
     let bar = DragBar(
       frame: CGRect(x: 0, y: content.bounds.maxY - Self.barHeight, width: content.bounds.width, height: Self.barHeight))
     bar.autoresizingMask = [.width, .minYMargin]
-    bar.onMoved = { [weak self] in self?.movedByUser = true }
+    bar.onMoved = { [weak self] in
+      self?.movedByUser = true
+      self?.movedByVoice = false
+    }
     bar.addSubview(FirstClickButton.close("Close widget", target: self, action: #selector(closePressed)))
 
     content.addSubview(web)
@@ -617,10 +640,20 @@ private final class WidgetWindow: NSPanel {
 
   override func orderOut(_ sender: Any?) {
     super.orderOut(sender)
+    if movedByVoice { (movedByUser, movedByVoice) = (false, false) }
     if !pageAnchors.isEmpty {
       pageAnchors = [:]
       onAnchorsChanged()
     }
+  }
+}
+
+extension WidgetWindow: VoiceMovable {
+  /// From here on it counts as moved by the user, so nothing the AI draws next pushes it away.
+  func moveByVoice(to frame: CGRect, on screen: NSScreen) {
+    (movedByUser, movedByVoice) = (true, true)
+    preferredScreen = screen
+    setFrame(frame, display: true, animate: true)
   }
 }
 

@@ -210,6 +210,10 @@
       "turnId": "t1",
       "action": { "kind": "windows", "moves": [{ "app": "Chrome", "spot": "left" }, { "app": "Notion", "spot": "topRight" }] }
     },
+    { "type": "app.do", "id": "a8b", "turnId": "t1", "action": { "kind": "widgets", "do": "close", "target": "all" } },
+    { "type": "app.do", "id": "a8c", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "video", "spot": "topRight" } },
+    { "type": "app.do", "id": "a8d", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "drawing:2", "at": { "x": 250, "y": 400 } } },
+    { "type": "app.do", "id": "a8e", "turnId": "t1", "action": { "kind": "widgets", "do": "resize", "target": "drawing", "size": "bigger" } },
     { "type": "app.do", "id": "a9", "turnId": "t1", "action": { "kind": "reminder", "title": "Call mum", "at": "2026-12-20T18:00" } },
     { "type": "app.do", "id": "a10", "turnId": "t1", "action": { "kind": "reminder", "title": "Buy milk" } },
     {

@@ -54,6 +54,13 @@ const box = z.object({
   height: z.number().min(0).max(1000),
 });
 
+/** Where one of Fiever's own widgets can go. It keeps its size there. */
+export const WIDGET_SPOTS = ["left", "right", "top", "bottom", "center", "topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
+/** What can be done with a widget. pause and resume are for the video. */
+export const WIDGET_ACTIONS = ["close", "move", "resize", "pause", "resume"] as const;
+/** A size by name, or one step from the present one. */
+export const WIDGET_RESIZES = ["small", "medium", "large", "bigger", "smaller"] as const;
+
 /** How big a widget is. The app turns it into points for the screen in use. */
 const widgetSize = z.enum(["small", "medium", "large"]);
 
@@ -396,6 +403,18 @@ export const HelperMessage = z.discriminatedUnion("type", [
       z.object({
         kind: z.literal("windows"),
         moves: z.array(z.object({ app: z.string().min(1).max(100), spot: z.enum(WINDOW_SPOTS) })).min(1).max(4),
+      }),
+      /**
+       * Change Fiever's own widgets. target: an id from turn.screen's widgets, a kind ("video",
+       * "drawing", "build") or "all". move needs a spot, or a point in the snapshot's 0..1000 units.
+       */
+      z.object({
+        kind: z.literal("widgets"),
+        do: z.enum(WIDGET_ACTIONS),
+        target: z.string().min(1).max(200),
+        spot: z.enum(WIDGET_SPOTS).optional(),
+        at: z.object({ x: z.number().min(0).max(1000), y: z.number().min(0).max(1000) }).optional(),
+        size: z.enum(WIDGET_RESIZES).optional(),
       }),
       /** Times are local, such as "2026-12-20T18:00". A date alone means all day. */
       z.object({ kind: z.literal("reminder"), title: z.string().min(1).max(200), at: localTime.optional() }),

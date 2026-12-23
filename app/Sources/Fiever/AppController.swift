@@ -207,6 +207,10 @@ final class AppController {
       if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
     }
     dock.ignoresHover = { [weak self] in self?.machine.state == .listening }
+    actions.changeWidgets = { [weak self] change in
+      guard let self else { return ActionResult(.failed) }
+      return self.desk.change(change, display: self.screen.lastCapturedScreen)
+    }
     actions.onCardsChanged = { [weak self] in self?.refreshStage() }
     actions.onOutcome = { [weak self] summary, status, text in
       _ = self?.helper.send(.appOutcome(summary: summary, status: status, text: text))
