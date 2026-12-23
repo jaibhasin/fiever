@@ -65,6 +65,7 @@ import type { ReplyPart } from "./reply.ts";
 import { readAhead, unlessAborted, withTimeLimit } from "./streams.ts";
 import type { DownloadPhoto, FindSightPhoto } from "./photos.ts";
 import type { SpeechToText, SttSession, TextToSpeech } from "./speech/types.ts";
+import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
@@ -290,7 +291,7 @@ export class TurnRunner {
 
   /**
    * The user did something during a walkthrough. This is a turn of its own, with no microphone:
-   * show the next step, from memory when it fits, or else from a fresh picture and the model.
+   * a fresh picture, and the model circles the next step on it.
    * Resolves when the turn is over, and never rejects.
    */
   async walkNext(turnId: string, report: WalkReport): Promise<void> {
@@ -427,9 +428,10 @@ export class TurnRunner {
     // Saying what came of a card leaves a walkthrough as it is.
     if (walk && !turn.jobId && !turn.card) {
       walk.spoke(turn.id, turn.lines.slice(0, heard));
-      // A turn that ran while a walkthrough was on but left it alone means the user moved on (or the
-      // model lost the thread). The circles go, so nothing waits for a step that will never come.
-      walk.endIfUntouched(turn.id);
+      // A question that was answered while a walkthrough was on but left it alone means the user moved
+      // on. A step that went wrong, or a question nobody could hear, doesn't: the app circles the
+      // current step again.
+      if (final.type === "turn.done" && !turn.walk) walk.endIfUntouched(turn.id);
     }
     this.stopQuietly(turn, heard);
     if (final.type === "turn.done" && !turn.jobId) this.deps.notesHeard?.();
@@ -535,7 +537,8 @@ export class TurnRunner {
   /** One walkthrough step: always a fresh picture first, then the model circles what is there now. */
   private async answerStep(turn: Turn, report: WalkReport): Promise<HelperMessage> {
     const guide = this.deps.walk;
-    if (!guide?.heard(report)) {
+    const soFar = guide?.heard(report);
+    if (!guide || !soFar) {
       // Not the walkthrough that is on (it ended here first). Make the Mac let go of it too.
       this.send(turn, { type: "walk.end", walkId: report.walkId, reason: "stopped" });
       return { type: "turn.empty", turnId: turn.id };
@@ -544,7 +547,11 @@ export class TurnRunner {
     this.send(turn, { type: "walk.look", turnId: turn.id, walkId: report.walkId });
     await this.waitForScreen(turn, WALK_SCREEN_WAIT_MS);
     this.logTime(turn, "screen");
-    turn.question = guide.noteForStep(report);
+    // Without a picture the model could only guess, and circle something that isn't there.
+    if (turn.screen?.status !== "shown" || turn.screen.images.length === 0) {
+      return { type: "turn.failed", turnId: turn.id, message: "I couldn't see the screen for the next step." };
+    }
+    turn.question = guide.noteForStep(soFar);
     const lines = this.writeLines(turn, this.deps.model(), this.deps.modelService());
     await this.speakLines(turn, voice, lines);
     if (turn.lines.length === 0) throw new Error("the model wrote nothing");
@@ -645,6 +652,9 @@ export class TurnRunner {
       messages.push({ role: "tools", asked, results: await this.runCalls(turn, asked) });
     };
 
+    // A walkthrough step without a circle leaves the user stuck, so the model may not stop there.
+    const owesStep = () => turn.walk !== undefined && this.deps.walk?.owesStep(turn.id) === true;
+
     const logTime = () => this.logTime(turn, "first_text");
     // The model counts its own sentences from 0. With an opening line in front, they are all one later.
     let before = 0;
@@ -689,6 +699,7 @@ export class TurnRunner {
       const timing = new CardTiming();
       let said = 0;
       let first = true;
+      let reminded = false;
       /** Sentences are returned, to be spoken. Drawing lines go to the panel. */
       function* sort(parts: ReplyPart[]): Generator<string> {
         for (const part of parts) {
@@ -703,6 +714,7 @@ export class TurnRunner {
       }
       for (let round = 0; round <= MAX_ROUNDS; round++) {
         let asked: ToolCalls | undefined;
+        let wrote = "";
         timing.startRound(said);
         for await (const piece of ask(round)) {
           if (first) logTime();
@@ -713,15 +725,23 @@ export class TurnRunner {
           }
           // The answer has begun, so an opening line that isn't ready by now is dropped.
           before = turn.opening?.close() ?? 0;
+          wrote += piece;
           yield* sort(splitter.push(piece));
         }
         // Also before a lookup, so "Let me check" is spoken while we are searching.
         yield* sort(splitter.flush());
         timing.flush().forEach(draw);
-        if (!asked || round === MAX_ROUNDS) return;
+        if (round === MAX_ROUNDS) return;
+        if (!asked) {
+          // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.
+          if (reminded || !wrote.trim() || !owesStep()) return;
+          reminded = true;
+          messages.push({ role: "assistant", content: wrote }, { role: "user", content: `[${STEP_OWED}]` });
+          continue;
+        }
         await lookUp(asked);
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
-        if (said > 0 && asked.calls.every(({ name }) => finalAbility(name))) return;
+        if (said > 0 && asked.calls.every(({ name }) => finalAbility(name)) && !owesStep()) return;
       }
     }
     async function* answer(): AsyncGenerator<string> {

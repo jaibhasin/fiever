@@ -1810,6 +1810,120 @@ describe("guided walkthroughs", () => {
     expect(t.sent.filter((m) => m.type === "walk.end")).toEqual([]);
     expect(t.sent.filter((m) => m.type === "walk.step").map((m) => "step" in m && m.step)).toEqual([1, 2]);
   });
+
+  // ---- long walkthroughs: what used to break them after two or three steps ----
+
+  type Walk = Awaited<ReturnType<typeof walkSetup>>;
+  /** Asks the question, and circles the first step. */
+  async function begin({ t }: Walk, target = "Pull requests tab") {
+    const first = await t.ask("a", "Merge the PR that says fix zoom", SAFARI);
+    first.call.reply.push("Click it.", stepCall("c1", "Merge it", target)).end();
+    await first.over;
+  }
+  /** The user did something. Resolves once the model has been asked, with that call. */
+  async function next({ t }: Walk, turnId: string, step: number, happened: ("clicked_target" | "clicked_elsewhere" | "missing" | "scrolled")[]) {
+    const calls = t.modelCalls.length;
+    const over = t.runner.walkNext(turnId, { walkId: "w-1", step, happened });
+    await t.until(() => t.sent.some((m) => m.type === "walk.look" && m.turnId === turnId));
+    t.runner.screen(turnId, SAFARI);
+    await t.until(() => t.modelCalls.length === calls + 1);
+    return { over, call: t.modelCalls.at(-1)! };
+  }
+  const stepNumbers = ({ t }: Walk) => t.sent.flatMap((m) => (m.type === "walk.step" ? [m.step] : []));
+  const ends = ({ t }: Walk) => t.sent.filter((m) => m.type === "walk.end");
+
+  it("goes on for 30 steps, and the model always knows what was asked", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    for (let n = 1; n < 30; n++) {
+      const { over, call } = await next(w, `s${n}`, n, ["clicked_target"]);
+      expect(JSON.stringify(call.messages[0])).toContain("Merge the PR that says fix zoom");
+      call.reply.push("Now this.", stepCall(`n${n}`, "Merge it", `Button ${n}`)).end();
+      await over;
+    }
+    expect(stepNumbers(w)).toEqual(Array.from({ length: 30 }, (_, i) => i + 1));
+    expect(ends(w)).toEqual([]);
+  });
+
+  it("the model can't stop it when the user only clicked: it is asked for the step instead", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    const { over, call } = await next(w, "b", 1, ["clicked_target"]);
+    call.reply.push("Let me see.", endCall("c2", false)).end();
+    await w.t.until(() => w.t.modelCalls.length === 3);
+    w.t.modelCalls[2]!.reply.push("Click Merge.", stepCall("c3", "Merge it", "Merge")).end();
+    await over;
+    expect(ends(w)).toEqual([]);
+    expect(stepNumbers(w)).toEqual([1, 2]);
+  });
+
+  it("a step that was only spoken is asked for once more, with its circle", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    const { over, call } = await next(w, "b", 1, ["clicked_target"]);
+    call.reply.push("Now click Merge.").end();
+    await w.t.until(() => w.t.modelCalls.length === 3);
+    expect(JSON.stringify(w.t.modelCalls[2]!.messages.at(-1))).toContain("walkthrough_step");
+    w.t.modelCalls[2]!.reply.push(stepCall("c2", "Merge it", "Merge")).end();
+    await over;
+    expect(stepNumbers(w)).toEqual([1, 2]);
+    expect(ends(w)).toEqual([]);
+  });
+
+  it("a step that failed leaves the walkthrough on, so the user can go on", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    const { over, call } = await next(w, "b", 1, ["clicked_target"]);
+    call.reply.fail(new ServiceError("OpenAI", "unavailable"));
+    await over;
+    expect(w.t.sent.at(-1)).toMatchObject({ type: "turn.failed" });
+    expect(ends(w)).toEqual([]);
+    // The next look still knows the click from before.
+    const again = await next(w, "c", 1, ["missing"]);
+    expect(JSON.stringify(again.call.messages[0])).toContain("clicked the circled «Pull requests tab»");
+    again.call.reply.push("Click Merge.", stepCall("c2", "Merge it", "Merge")).end();
+    await again.over;
+    expect(stepNumbers(w)).toEqual([1, 2]);
+  });
+
+  it("never guesses a step without a picture of the screen", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    const over = w.t.runner.walkNext("b", { walkId: "w-1", step: 1, happened: ["clicked_target"] });
+    await w.t.until(() => w.t.sent.some((m) => m.type === "walk.look"));
+    w.t.runner.screen("b", { status: "failed", images: [] });
+    await over;
+    expect(w.t.modelCalls).toHaveLength(1);
+    expect(w.t.sent.at(-1)).toMatchObject({ type: "turn.failed", turnId: "b" });
+    expect(ends(w)).toEqual([]);
+  });
+
+  it("a step the user never saw, because they had clicked on already, is taken back", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    const early = await next(w, "b", 1, ["clicked_target"]);
+    early.call.reply.push("Click Merge.", stepCall("c2", "Merge it", "Merge")).end();
+    await early.over;
+    // The Mac was still on step 1 when this happened.
+    const late = await next(w, "c", 1, ["clicked_elsewhere"]);
+    late.call.reply.push("Click Confirm.", stepCall("c3", "Merge it", "Confirm")).end();
+    await late.over;
+    expect(ends(w)).toEqual([]);
+    expect(stepNumbers(w)).toEqual([1, 2, 2]);
+  });
+
+  it("circling a button again, or one that wasn't on the screen, is not a new step", async () => {
+    const w = await walkSetup();
+    await begin(w);
+    const missing = await next(w, "b", 1, ["missing"]);
+    expect(JSON.stringify(missing.call.messages[0])).toContain("isn't on the screen");
+    missing.call.reply.push("Click Open.", stepCall("c2", "Merge it", "Open tab")).end();
+    await missing.over;
+    const missed = await next(w, "c", 1, ["clicked_elsewhere"]);
+    missed.call.reply.push("Here.", stepCall("c3", "Merge it", "Open tab")).end();
+    await missed.over;
+    expect(stepNumbers(w)).toEqual([1, 1, 1]);
+  });
 });
 
 describe("guided walkthroughs, the model asking twice", () => {
