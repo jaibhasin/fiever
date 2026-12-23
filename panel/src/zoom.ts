@@ -1,9 +1,10 @@
-// zoom.ts: zooming a 3D figure in and out with a scroll or a trackpad pinch.
+// zoom.ts: zooming a 3D figure in and out with a scroll, a trackpad pinch, or its + and - buttons.
 //
 // The big picture, from finger to picture:
 //
 //   two-finger scroll ─▶ macOS ─▶ web view ───────────────┐
-//   pinch ─▶ PanelParts.swift, which sends it as a wheel ─┴▶ this file ─▶ OrbitControls ─▶ camera
+//   pinch ─▶ PanelParts.swift, which sends it as a wheel ─┼▶ this file ─▶ OrbitControls ─▶ camera
+//   click on + or - ──────────────────────────────────────┘
 //
 // OrbitControls is three.js's "turn it with the mouse" helper. The renderer (vendor/) makes one for
 // every figure. Turning works well as it is, but zooming had two problems:
@@ -11,6 +12,9 @@
 //   2. There was no limit, so one pinch could put the camera INSIDE the model.
 // vendor/ is a copy we never edit by hand, so we fix this from outside: catch each wheel event on its
 // way down to OrbitControls, work out the zoom we want, and hand over a corrected event instead.
+//
+// Why buttons as well: Fiever's windows float above the app you are working in and never become the
+// active one. macOS doesn't promise to deliver a pinch to such a window, but clicks always arrive.
 
 /** 1 is the size the figure is first shown at. */
 export const MIN_ZOOM = 0.4;
@@ -23,6 +27,8 @@ export const MAX_ZOOM = 3;
 /** Bigger numbers mean a slower zoom. */
 const SCROLL_POINTS = 300; // a swipe of 100 points makes the model about 1.4x as big
 const PINCH_POINTS = 100; // a pinch arrives as percent, so the model follows the fingers
+
+const BUTTON_STEP = 1.25; // one click on + makes the model 1.25x as big
 
 /** OrbitControls makes the distance this much shorter for every 100 points of wheel. */
 const CONTROLS_STEP = 0.95;
@@ -62,11 +68,33 @@ function zoomBy(viewport: Element, factor: number): boolean {
   return true;
 }
 
-/** Correct every scroll and pinch over a 3D figure in `stage`. Call the result to stop. */
+/** Put a - and a + in the corner of a figure, unless it has them already. */
+function addButtons(viewport: Element): void {
+  const figure = viewport.parentElement;
+  if (!figure || figure.querySelector(".fv-zoom")) return;
+  const box = document.createElement("div");
+  box.className = "fv-zoom"; // looks and place: style.css
+  for (const [sign, label, factor] of [
+    ["\u2212", "Zoom out", 1 / BUTTON_STEP],
+    ["+", "Zoom in", BUTTON_STEP],
+  ] as const) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = sign;
+    button.setAttribute("aria-label", label); // what a screen reader says
+    button.addEventListener("click", () => zoomBy(viewport, factor));
+    box.append(button);
+  }
+  // Beside the viewport, not in it: a press inside the viewport starts turning the model.
+  figure.append(box);
+}
+
+/** Make every 3D figure in `stage` zoom well, also ones drawn later. Call the result to stop. */
 export function watchZoom(stage: HTMLElement): () => void {
   const onWheel = (event: WheelEvent) => {
     if (ours.has(event) || !(event.target instanceof Element)) return;
-    const viewport = event.target.closest(".oui3-figure-viewport");
+    // Look from the whole figure, so scrolling with the pointer on a button works too.
+    const viewport = event.target.closest(".oui3-figure")?.querySelector(".oui3-figure-viewport");
     if (!viewport) return; // over a card or some text: let the page scroll
     event.stopPropagation(); // OrbitControls must not see the original as well
     if (zoomBy(viewport, wantedFactor(event))) event.preventDefault(); // zoomed, so don't scroll too
@@ -74,5 +102,15 @@ export function watchZoom(stage: HTMLElement): () => void {
   // `capture` means we see the event on its way DOWN the page, before the figure does.
   // `passive: false` is what allows preventDefault().
   stage.addEventListener("wheel", onWheel, { capture: true, passive: false });
-  return () => stage.removeEventListener("wheel", onWheel, { capture: true });
+
+  // Figures appear while the answer streams in, so look again whenever something is added.
+  const addMissing = () => stage.querySelectorAll(".oui3-figure-viewport").forEach(addButtons);
+  const added = new MutationObserver(addMissing);
+  added.observe(stage, { childList: true, subtree: true });
+  addMissing();
+
+  return () => {
+    stage.removeEventListener("wheel", onWheel, { capture: true });
+    added.disconnect();
+  };
 }
