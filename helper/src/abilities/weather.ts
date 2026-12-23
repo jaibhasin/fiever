@@ -25,9 +25,10 @@ export function weatherAbility(deps: {
 }): Ability<z.infer<typeof input>> {
   return {
     name: "get_weather",
+    group: "weather",
     description: "Get the weather now and for the next 7 days.",
     input,
-    rules: `get_weather: use it for any question about weather, also for a trip in the next 7 days. Show the result as a card. Say only the part that was asked about, such as whether to take an umbrella.`,
+    rules: `Use it for any question about weather, also for a trip in the next 7 days. Show the result as a card. Say only the part that was asked about, such as whether to take an umbrella.`,
     async run({ place }, { signal, results }) {
       const where = place || deps.city();
       if (!where) {

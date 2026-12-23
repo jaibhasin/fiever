@@ -46,7 +46,7 @@ function setup(files = ["IMG_1.png", "IMG_2.png", "invoice-march.pdf", "notes.tx
   return { desktop, jobs, robot, job, tools, replies, asked, answer };
 }
 
-describe("the tidying robot", () => {
+describe("the tidying subagent", () => {
   it("shows its plan first and moves nothing until the user says yes", async () => {
     const t = setup();
     t.replies.push(plan([{ name: "Screenshots", files: [1, 2] }, { name: "Invoices", files: [3] }]));

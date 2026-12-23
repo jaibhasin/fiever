@@ -48,10 +48,43 @@ Looking something up, measured once each on 19 December 2026 with GPT-6 Luna:
 
 The snapshots were ready-made pictures, so the time the app needs to capture the screen isn't included.
 
+## What is sent with every question
+
+Counted on 23 December 2026 with OpenAI's public tokenizer (o200k), so the real numbers can differ a little.
+Snapshots, memory and the conversation come on top, the same before and after.
+
+| | All tools every time | Tools on demand |
+|---|---|---|
+| Tools with a plain question | 29 | 14 |
+| Tokens for a plain or 3D question | 14,960 | 11,560 |
+| Tokens for "open Notion", all calls together | 29,930 in 2 calls | 23,130 in 2 calls |
+| Tokens for "do I need an umbrella?", all calls | 29,970 in 2 calls | 23,390 in 2 calls |
+| Tokens for "is my build passing?", all calls | 29,970 in 2 calls | 35,860 in 3 calls |
+| Tokens for a mail and a calendar event, all calls | 45,090 in 3 calls | 52,320 in 4 calls |
+
+So a question that opens a group sends more than before, because it takes one more call. Most of it is the start of the
+request again, which the AI company can read back from its cache for a tenth of the price.
+
+About 490 of these tokens are Fiever's character, which is in the prompt because every answer needs it. How to use a
+tool well is with the tool, so that detail costs nothing until the tool is opened.
+
+- **Mail, calendar, GitHub, video, weather, widget and memory tools** are opened when a request needs them (`helper/src/abilities/groups.ts`). That is one more call to the AI.
+- **The start of a request never changes:** the same tools and the same prompt every time. Tools that are opened go
+  behind the question. So the AI companies can read the start back from their cache, sooner and for a tenth of the price.
+- **GPT gets the prompt as its first message, with a mark at its end.** By OpenAI's description of its cache, the
+  prompt was not reused from one question to the next before that, and GPT-6.2 and later charged it in full each time.
+
+The wait for the first words, the share that comes from the cache and the choice of tools haven't been measured with a
+real AI yet. To compare them with the version before (it needs the key in `.env` and costs a few cents):
+
+```
+cd helper && node dev/try-tools.ts
+```
+
 ## Normal or fast
 
 GPT-6 Luna at normal speed is the default. Settings > General > Speed switches spoken answers to the company's
-fast mode: the same model, writing sooner, at twice the price. Background robots and learning always run at
+fast mode: the same model, writing sooner, at twice the price. Background subagents and learning always run at
 normal speed. Prices are in US dollars per million tokens (input / output), from OpenAI's and Anthropic's own
 pages on 23 December 2026:
 

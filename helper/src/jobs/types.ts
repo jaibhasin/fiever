@@ -1,5 +1,6 @@
 /**
- * Background agents ("robots"): longer tasks that run while the user does other things.
+ * Background agents: longer tasks that run while the user does other things. The user and the main
+ * agent call them subagents. This code, the saved jobs and the protocol still say "robot".
  *
  * Where it fits: the main agent starts one with start_job (abilities/jobs.ts). The JobManager
  * (jobs/manager.ts) runs it with a Robot of the right kind, saves every change (jobs/store.ts) and

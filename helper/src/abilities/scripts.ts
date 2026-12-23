@@ -28,7 +28,7 @@ export function scriptAbilities(deps: { actions: AppActions; places?: string[] }
     name: "run_script",
     description: "Run a small AppleScript on the Mac, after the user clicks Run on a card that shows it.",
     input: scriptInput,
-    rules: `run_script and run_command: only when no other ability does it. Never say that it ran while a card is waiting: say the card is there to click. A script may not use do shell script, keystrokes or clicks; for terminal work use run_command, which takes the program and each argument separately, never a shell line.`,
+    rules: `Only for what no other tool does, such as dark mode, the Finder's settings, or something in an app that understands AppleScript. Reminders, the calendar, notes, mail and videos have tools of their own: open those. A script may not use do shell script, keystrokes, clicks or properties; for terminal work use run_command. Keep it to the one thing the user asked. Never say that it ran while a card is waiting: say the card is there to click.`,
     async run({ about, script }, { signal, turnId }) {
       return (await deps.actions.do(turnId, { kind: "script", about, script }, signal)).text;
     },
@@ -37,7 +37,7 @@ export function scriptAbilities(deps: { actions: AppActions; places?: string[] }
     name: "run_command",
     description: "Run a terminal command in one of the user's projects. Commands that only read run at once; any other waits for a click.",
     input: commandInput,
-    rules: "",
+    rules: `For work in a project's folder, such as "anything uncommitted in fiever?" (git status) or "run the tests in readflow" (npm test). Builds, pull requests and issues are in the github tools, so open those instead of running gh. It takes the program and each argument separately, never a shell line with && or |. Say what the output means in one sentence, never read it out. When a card waits, say it is there to click.`,
     async run({ program, arguments: args, project }, { signal, turnId }) {
       let folder: string | undefined;
       if (project) {

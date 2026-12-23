@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import OpenAI from "openai";
 import { ServiceError, problemForStatus } from "../errors.ts";
 import type { Problem } from "../errors.ts";
-import type { ChatMessage, ChatModel, ToolCalls } from "./types.ts";
+import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
 
 /** Same error mapping for every failure; kept local so each vendor file stands alone. */
 function toServiceError(error: unknown): ServiceError {
@@ -35,6 +35,8 @@ function problemForCode(code: string | null | undefined): Problem {
  * With images, the text becomes a list of parts, read in order.
  * A "tools" message becomes the model's own earlier output (unchanged, so its hidden thinking
  * comes along) followed by one function_call_output per result.
+ * An "opened" message becomes an additional_tools item, which adds tools from that point on:
+ * https://developers.openai.com/api/docs/guides/tools-tool-search#add-tools-at-a-specific-point-in-the-input
  */
 function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] {
   return messages.flatMap((message): OpenAI.Responses.ResponseInputItem[] => {
@@ -47,6 +49,9 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
           output: text,
         })),
       ];
+    }
+    if (message.role === "opened") {
+      return [{ type: "additional_tools", role: "developer", tools: message.tools.map(toFunction) }];
     }
     const { role, content, images } = message;
     if (role === "assistant" || !images?.length) return [{ role, content }];
@@ -68,6 +73,27 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
       },
     ];
   });
+}
+
+/** A tool in OpenAI's format. */
+function toFunction({ name, description, parameters }: Tool): OpenAI.Responses.FunctionTool {
+  return { type: "function", name, description, parameters: parameters as Record<string, unknown>, strict: false };
+}
+
+/**
+ * The system prompt, as the first message, with a mark that says "keep everything up to here".
+ *
+ * Why not the `instructions` field: from GPT-6.2 on, OpenAI puts that text after the conversation and
+ * charges it in full on every request. And without a mark, only the end of the newest question is
+ * kept, which never comes back, because each question carries its own time, notes and snapshots.
+ * With the mark, the tools and this text are read back for the next question, up to 30 minutes later,
+ * sooner and at a tenth of the price or less. https://developers.openai.com/api/docs/guides/prompt-caching
+ */
+function standingInstructions(system: string): OpenAI.Responses.ResponseInputItem {
+  return {
+    role: "developer",
+    content: [{ type: "input_text", text: system, prompt_cache_breakpoint: { mode: "explicit" } }],
+  };
 }
 
 /** Every function call in a finished response, plus the whole output to send back later. */
@@ -128,23 +154,14 @@ export function createOpenAIModel(
             // This limit also counts the model's hidden reasoning, so give plenty of room for
             // thinking plus custom widget or 3D output.
             max_output_tokens: 16000,
-            instructions: system,
-            // Requests with the same instructions go to the same cache, so the long system prompt is
-            // read back on later turns and tool rounds instead of processed again.
             prompt_cache_key: cacheKey(system),
             ...(tools?.length
               ? {
-                  tools: tools.map(({ name, description, parameters }) => ({
-                    type: "function" as const,
-                    name,
-                    description,
-                    parameters: parameters as Record<string, unknown>,
-                    strict: false,
-                  })),
+                  tools: tools.map(toFunction),
                   ...(toolsOff ? { tool_choice: "none" as const } : {}),
                 }
               : {}),
-            input: toInput(messages),
+            input: [standingInstructions(system), ...toInput(messages)],
           },
           { signal },
         );

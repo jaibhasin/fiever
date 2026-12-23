@@ -41,9 +41,12 @@ export function widgetMatches(id: string, target: string): boolean {
 export function widgetsAbility({ actions, watcher }: { actions: AppActions; watcher?: BuildWatcher }): Ability<z.infer<typeof input>> {
   return {
     name: "control_widgets",
+    group: "widgets",
+    // One is on the screen, so "close that" or "pause" may be next.
+    inUse: (widgets) => !!widgets?.length,
     description: "Close, move or resize Fiever's own widgets (drawings, the video, build cards), or pause and resume the video.",
     input,
-    rules: `control_widgets: for "close that", "move it left", "make it bigger", "pause", "carry on". [From the app] lists the open widgets; one they circled or name wins, else the one you just made. "Stop watching my build" is close with target "build". The video is already held while you talk, so resume only if they ask. To redo a widget, write a new drawing, or call play_video or watch_builds again. Say one very short sentence.`,
+    rules: `For "close that", "move it left", "make it bigger", "pause", "carry on". [From the app] lists the open widgets; one they circled or name wins, else the one you just made. "Stop watching my build" is close with target "build". The video is already held while you talk, so resume only if they ask. To redo a widget, write a new drawing, or call play_video or watch_builds again (open the video or github tools if you don't have them). Say one very short sentence.`,
     async run(change, { signal, turnId }) {
       if (change.do === "move" && !change.spot && !change.at) return "Not done: say where, with spot or at.";
       if (change.do === "resize" && !change.size) return "Not done: say which size.";

@@ -56,13 +56,14 @@ export function githubAbilities(deps: { github: () => GitHub; now?: () => Date }
 
   const list: Ability<{ repository?: string; kind: "pulls" | "issues"; state: "open" | "closed" }> = {
     name: "github_list",
+    group: "github",
     description: "List a GitHub repository's pull requests or issues, newest first, as cards.",
     input: z.object({
       repository: z.string().trim().max(140).optional().describe('"owner/name" or just its name. Leave it out for the repository pushed to last'),
       kind: z.enum(["pulls", "issues"]),
       state: z.enum(["open", "closed"]).default("open"),
     }),
-    rules: `github_list: for "any open PRs?", "what issues are open on fiever?" and the like. Say how many and the one that matters most. Show cards only when the user wants to see them. ${UNTRUSTED}`,
+    rules: `For "any open PRs?", "what issues are open on fiever?" and the like. Say how many and the one that matters most: one that waits for the user before a draft, and a person's before a bot's. Name it by what it is about, with the number after it, since a number alone means little by ear. Show cards only when the user wants to see them.`,
     async run({ repository, kind, state }, { signal, results }) {
       try {
         const github = deps.github();
@@ -95,12 +96,13 @@ export function githubAbilities(deps: { github: () => GitHub; now?: () => Date }
 
   const read: Ability<{ repository?: string; number: number }> = {
     name: "github_read",
+    group: "github",
     description: "Read one pull request or issue on GitHub: its text and its newest comments.",
     input: z.object({
       repository: z.string().trim().max(140).optional(),
       number: z.number().int().positive().describe("The PR or issue number on GitHub, such as 12 for #12"),
     }),
-    rules: `github_read: for "what does issue 12 say?" or "what's PR 4 about?". Sum it up in two sentences. ${UNTRUSTED}`,
+    rules: `For "what does issue 12 say?" or "what's PR 4 about?". Sum it up in two sentences: what it changes or asks for, then where it stands and who has to act. The newest comments can overturn the text above them. It shows no code and no checks, so for "does it pass?" use watch_builds, and don't judge the code from its description.`,
     async run({ repository, number }, { signal }) {
       try {
         const github = deps.github();

@@ -1,38 +1,25 @@
 /**
  * Our rules for drawing in 3D, written for the AI that answers. It is one part of the system prompt.
  *
- * Where it fits: prompt.ts puts this text after the short voice rules and before language.txt, which
+ * Where it fits: prompt.ts puts this text after the guide for cards and before the drawing language, which
  * is the renderer's own list of shapes (made by scripts/update-renderer.sh, so we never edit it).
  * The AI writes ONE reply that mixes spoken sentences and drawing lines. reply.ts later separates
  * them again: sentences go to the voice and drawing lines go to the panel. So these rules are about
  * the ORDER of the reply, because every part must appear while its sentence is being spoken.
  *
- * Why the guide is in every prompt instead of being opened by a tool: it is small and cached by the
- * provider, and it saves a round trip. For a plain question like "capital of Japan" the model just
- * answers in words.
+ * Why the guide is in every prompt instead of being opened like the app tools (abilities/groups.ts): a
+ * 3D answer already has the longest wait before its first word, and opening it would add a whole call.
  */
-import { readFileSync } from "node:fs";
-
-/** The renderer's component list. Read once, when the helper starts. */
-export const DRAWING_LANGUAGE = readFileSync(new URL("./language.txt", import.meta.url), "utf8");
-
-/** What a line of the reply can be, and when to draw at all. */
-const KINDS = `# Drawing in 3D
-
-Your reply is a list of lines. A line is either something you SAY (plain words, one short sentence of 8 to 15 words) or something you DRAW (one statement like name = Component(...)). Both go in this one reply, mixed, so that each part appears while you talk about it.
-Always draw when the question is how a physical thing works, how it is built or what is inside it: a machine, a motor, a device, a body part, a building, a planet, a natural process. Do it straight away. Don't wait for the user to say "show me", and don't offer to draw. Just draw.
-Anything else that is shown, a card, a Paper sketch or custom widget, follows the visual-value rule in "What to show" below. For purely conversational, social, or trivial exchanges where a visual adds no real information beyond the spoken line, reply in spoken words only and write no drawing lines.
-Drawing lines are the only code you ever write. They are plain lines, never inside a code block, and never spoken. Every other line is spoken, so it has no markdown, lists or symbols.
-Always speak and write labels in English.`;
 
 /** The order matters most: the user hears nothing until the first sentence, and a part must follow its sentence. */
-const ORDER = `Order of a drawn reply:
-1. First a spoken sentence. Never start with a drawing line, because the user hears nothing until you speak.
+const ORDER = `# Drawing in 3D
+
+The order of a drawn reply:
+1. First a spoken sentence.
 2. Then root and the Figure. The Figure lists every part you are going to draw.
 3. Then the 2 to 5 parts that the first sentence talks about, with one Label.
 4. Then the next spoken sentence, followed by its own parts. Continue like this for 4 to 7 spoken sentences.
-A part must always come directly after the sentence that talks about it. Never draw something you have not mentioned yet.
-A 3D drawn reply has 4 to 7 spoken sentences. A quick sketch or plain reply has 1 to 3.`;
+A part must always come directly after the sentence that talks about it. Never draw something you have not mentioned yet.`;
 
 /** A follow-up such as "make the rotor red". Only the changed lines are written, which is fast. */
 const CHANGES = `Changing your drawing:
@@ -77,6 +64,6 @@ lPath = Label(path, "<what moves>", {tone: "peach", side: "left"})
  * Goes right before the language list, after all our guides. That list is written for a general screen builder (forms, charts, buttons)
  * and asks for root first. Here, our rules take priority.
  */
-export const PRIORITY = `The list of components after this guide comes from the renderer. Use its 3D parts, Paper sketch components (Paper, Node, Arrow, Sketch, Note, Badge), Tabs, layout/display components, the optional Show/Map/Day/Fact blocks and the canvas verbs described above. Where anything disagrees with these guides, these guides win: your reply starts with a spoken sentence, root comes after it, and you never write buttons, forms or actions.`;
+export const PRIORITY = `The list below comes from the renderer. Show, Map, Day, Fact, Place, Choices and the pen's verbs are not in it, but they work as described above. Where it disagrees with these guides, these guides win: you speak before you write root, and you never write buttons, forms or actions.`;
 
-export const DRAWING_GUIDE = [KINDS, ORDER, SCENE_RULES, EXAMPLE, CHANGES].join("\n\n");
+export const DRAWING_GUIDE = [ORDER, SCENE_RULES, EXAMPLE, CHANGES].join("\n\n");

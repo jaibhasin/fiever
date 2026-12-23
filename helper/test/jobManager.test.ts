@@ -64,7 +64,7 @@ describe("the job manager", () => {
     expect(t.manager.answer(job.id, "again")).toBe(false); // not waiting any more
   });
 
-  it("ignores a late result from a robot that was stopped", async () => {
+  it("ignores a late result from a subagent that was stopped", async () => {
     const t = setup();
     const job = t.manager.start({ kind: "research", name: "Slow", brief: "x" });
     expect(t.manager.stop(job.id)).toBe(true);
@@ -104,7 +104,7 @@ describe("the job manager", () => {
     expect(manager.notes()).not.toContain("A is done.");
   });
 
-  it("a failed save after a robot ends doesn't crash the helper", async () => {
+  it("a failed save after a subagent ends doesn't crash the helper", async () => {
     const t = setup();
     t.manager.start({ kind: "research", name: "A", brief: "x" });
     t.store.save = () => {
@@ -155,7 +155,7 @@ describe("the job manager", () => {
     expect(again.list().map((j) => j.name)).not.toContain("Job 0");
   });
 
-  it("gives each robot its own name and colour", () => {
+  it("gives each subagent its own name and colour", () => {
     const t = setup();
     const a = t.manager.start({ kind: "research", name: "A", brief: "x" });
     const b = t.manager.start({ kind: "research", name: "B", brief: "x" });
@@ -163,7 +163,7 @@ describe("the job manager", () => {
     expect(a.color).not.toBe(b.color);
   });
 
-  it("never gives a new robot the name of one still in the dock, even a finished one", async () => {
+  it("never gives a new subagent the name of one still in the dock, even a finished one", async () => {
     const t = setup();
     const a = t.manager.start({ kind: "coding", name: "A", brief: "x" });
     await settle();
@@ -174,13 +174,13 @@ describe("the job manager", () => {
     expect(b.robot).not.toBe(a.robot);
   });
 
-  it("a robot that throws fails with a plain sentence", async () => {
+  it("a subagent that throws fails with a plain sentence", async () => {
     const folder = mkdtempSync(join(tmpdir(), "jobs-"));
     const broken: Robot = { run: async () => Promise.reject(new Error("boom")) };
     const manager = new JobManager({ store: new JobStore(folder), robots: { coding: broken, research: broken, files: broken } });
     const job = manager.start({ kind: "research", name: "Oops", brief: "x" });
     await settle();
     await settle();
-    expect(manager.get(job.id)).toMatchObject({ state: "failed", problem: "Something went wrong in the robot." });
+    expect(manager.get(job.id)).toMatchObject({ state: "failed", problem: "Something went wrong in the subagent." });
   });
 });

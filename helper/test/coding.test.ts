@@ -153,7 +153,7 @@ describe("reading Claude Code", () => {
 });
 
 describe("when Claude Code isn't signed in", () => {
-  it("the robot says so plainly instead of blaming the limit", async () => {
+  it("the subagent says so plainly instead of blaming the limit", async () => {
     const fake = join(mkdtempSync(join(tmpdir(), "bin-")), "claude");
     // What Claude Code really prints when it has no sign-in (seen on 20 December 2026).
     writeFileSync(
@@ -171,7 +171,7 @@ echo '{"type":"result","subtype":"success","is_error":true,"session_id":"s1","re
     expect(outcome).toEqual({ kind: "failed", problem: expect.stringContaining("isn't signed in") });
   });
 
-  it("is found out before a robot starts, and a yes is remembered", async () => {
+  it("is found out before a subagent starts, and a yes is remembered", async () => {
     const fake = join(mkdtempSync(join(tmpdir(), "bin-")), "claude");
     writeFileSync(fake, "#!/bin/sh\n");
     let asked = 0;
@@ -201,7 +201,7 @@ echo '{"type":"result","subtype":"success","is_error":true,"session_id":"s1","re
   });
 });
 
-describe("the coding robot with a fake claude", () => {
+describe("the coding subagent with a fake claude", () => {
   it("works on a copy, commits what is left, and reports the changes", async () => {
     const original = project();
     const bin = mkdtempSync(join(tmpdir(), "bin-"));

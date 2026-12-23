@@ -1,12 +1,12 @@
 /**
- * The main agent's tools for background robots: start one, check on them, stop one.
+ * The main agent's tools for background subagents ("robots" in the code): start one, check on them, stop one.
  *
  * Where it fits: three of the abilities in index.ts. jobs/manager.ts does the work. This file also
  * turns a job into its row in the notch's dock (rowFor), and finds the project a coding job means.
  *
  *   "check readflow on my desktop and fix the login bug" ──▶ start_job({kind: "coding", project: "readflow", …})
  *   "make a landing page on my desktop"                  ──▶ start_job({kind: "coding", folder: "Desktop/…"})
- *   "how are my robots doing?"                           ──▶ check_jobs()
+ *   "how are my subagents doing?"                        ──▶ check_jobs()
  */
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -149,9 +149,9 @@ const startInput = z.object({
   brief: z.string().trim().min(1).max(1500).describe("Everything it needs: the goal, what not to touch, and what done means"),
   runner: z.enum(["auto", "api"]).default("auto").describe('Coding jobs only: "auto" tries Claude Code / Codex (most recently used first) and falls back to Fiever\'s API. "api" skips Claude Code and Codex and uses Fiever\'s API directly'),
 });
-const stopInput = z.object({ robot: z.string().trim().min(1).max(40).describe("The robot's name, or the job's name") });
+const stopInput = z.object({ subagent: z.string().trim().min(1).max(40).describe("The subagent's name, or the job's name") });
 const answerInput = z.object({
-  robot: z.string().trim().min(1).max(40).describe("The robot's name, or the job's name"),
+  subagent: z.string().trim().min(1).max(40).describe("The subagent's name, or the job's name"),
   answer: z.string().trim().min(1).max(1000).describe("The user's answer, in their words"),
 });
 
@@ -196,9 +196,9 @@ export function jobAbilities(
 ): Ability<any>[] {
   const start: Ability<z.infer<typeof startInput>> = {
     name: "start_job",
-    description: "Hand a longer task to a background robot that works while the user does other things.",
+    description: "Hand a longer task to a subagent, a helper that works in the background while the user does other things. The user may also call it a robot or a minion. You always say subagent.",
     input: startInput,
-    rules: `start_job: for work that takes longer than about 20 seconds, such as fixing a bug in a project, changing code, or researching something and reporting back later. Anything to build or write code for is a coding job. For something new, leave project empty and give the new folder: use the place the user said, or the Desktop if they said none, with a short good name. Never ask which folder or project for something new, just start. For a project that already exists, the robot works on a copy and the user merges the changes with one click. "Research cars and put a document on my desktop" is a research job with folder "Desktop": the robot really saves a Word document. If the user wants two things, start two jobs. A files job ("clean up my desktop", "sort my downloads") shows the user its plan in the notch first, moves only loose files, never deletes, and has Undo; put the user's wish, such as "only screenshots", in the brief. The brief holds the goal, what not to touch and what done means, never the whole conversation; if the user marked something on screen, describe it in the brief. It returns at once, and the user sees the robot fly into the notch: say one short sentence with its name and what it does, and that it works in the background, so the user knows they can carry on, such as "Mochi is building your landing page in the background." With several robots, one sentence can name them all. For a quick question, answer yourself instead.`,
+    rules: `For work that takes longer than about 20 seconds, such as fixing a bug in a project, changing code, or researching something and reporting back later. Anything to build or write code for is a coding job. For something new, leave project empty and give the new folder: use the place the user said, or the Desktop if they said none, with a short good name. Never ask which folder or project for something new, just start. For a project that already exists, the subagent works on a copy and the user merges the changes with one click. "Research cars and put a document on my desktop" is a research job with folder "Desktop": the subagent really saves a Word document. If the user wants two things, start two jobs. A files job ("clean up my desktop", "sort my downloads") shows the user its plan in the notch first, moves only loose files, never deletes, and has Undo; put the user's wish, such as "only screenshots", in the brief. The brief holds the goal, what not to touch and what done means, never the whole conversation; if the user marked something on screen, describe it in the brief. It returns at once, and the user sees the subagent fly into the notch: say one short sentence with its name and what it does, and that it works in the background, so the user knows they can carry on, such as "Mochi is building your landing page in the background." With several subagents, one sentence can name them all. For a quick question, or one look at a mail, a build or the calendar, do it yourself instead, with the tools for that.`,
     async run({ kind, name, brief, project, folder, runner }) {
       if (kind === "coding" && runner !== "api") {
         const blocked = await codingReady?.();
@@ -221,49 +221,49 @@ export function jobAbilities(
         place = found.path;
       }
       const job = manager.start({ kind, name, brief, ...(place ? { place } : {}), ...(fresh ? { fresh } : {}), ...(kind === "coding" && runner === "api" ? { runner } : {}), ...(saveTo ? { saveTo } : {}) });
-      if (fresh) return `Started. The robot is called ${job.robot} and builds it in a new folder, ${shownPlace(place!)}. The user sees it in the notch.`;
-      if (saveTo) return `Started. The robot is called ${job.robot} and will save a Word document in ${shownPlace(saveTo)}. The user sees it in the notch.`;
+      if (fresh) return `Started. The subagent is called ${job.robot} and builds it in a new folder, ${shownPlace(place!)}. The user sees it in the notch.`;
+      if (saveTo) return `Started. The subagent is called ${job.robot} and will save a Word document in ${shownPlace(saveTo)}. The user sees it in the notch.`;
       const where = !place ? "" : kind === "files" ? `. It will show its plan for ${place} in the notch before it moves anything` : ` and works on a copy of ${place}`;
-      return `Started. The robot is called ${job.robot}${where}. The user can follow it in the notch.`;
+      return `Started. The subagent is called ${job.robot}${where}. The user can follow it in the notch.`;
     },
   };
 
   const check: Ability<Record<string, never>> = {
     name: "check_jobs",
-    description: "How the background robots are doing.",
+    description: "How the background subagents are doing.",
     input: z.object({}),
-    rules: `check_jobs: for "how are my robots doing" and the like. Answer in one or two short sentences: what needs the user first, then what finished.`,
+    rules: `For "how are my subagents doing" and the like. Answer in one or two short sentences: what needs the user first, then what finished.`,
     async run() {
       const jobs = manager.list();
-      if (!jobs.length) return "No robots are working.";
+      if (!jobs.length) return "No subagents are working.";
       return jobs.map((job) => `${job.robot} ("${plain(job.name)}"): ${plain(rowFor(job).line)}${job.question ? `. Question: ${plain(job.question.text)}` : ""}`).join("\n");
     },
   };
 
   const stop: Ability<z.infer<typeof stopInput>> = {
     name: "stop_job",
-    description: "Stop a background robot.",
+    description: "Stop a background subagent.",
     input: stopInput,
-    rules: `stop_job: when the user asks to stop a robot. Use its name or its job's name.`,
-    async run({ robot }) {
-      const job = findRobot(manager, robot);
-      if (!job) return "There is no robot with that name.";
+    rules: `When the user asks to stop a subagent. Use its name or its job's name.`,
+    async run({ subagent }) {
+      const job = findRobot(manager, subagent);
+      if (!job) return "There is no subagent with that name.";
       return manager.stop(job.id) ? `Stopped ${job.robot}.` : `${job.robot} had already finished.`;
     },
   };
 
   const answer: Ability<z.infer<typeof answerInput>> = {
-    name: "answer_robot",
-    description: "Pass the user's answer to a background robot that asked them a question.",
+    name: "answer_subagent",
+    description: "Pass the user's answer to a background subagent that asked them a question.",
     input: answerInput,
-    rules: `answer_robot: when a robot has a question (the notes or check_jobs say so) and the user answers it, such as "tell Nova the 27 inch one" or just "27 inch" right after you mentioned its question. Pass the answer in the user's words. If two robots wait and it isn't clear which one is meant, ask. Then say one short sentence, such as "Told Nova."`,
-    async run({ robot, answer: words }, { question }) {
-      const job = findRobot(manager, robot, true);
-      if (!job) return "No robot with that name is waiting for an answer. Use check_jobs to see who is.";
+    rules: `When a subagent has a question (the notes or check_jobs say so) and the user answers it, such as "tell Nova the 27 inch one" or just "27 inch" right after you mentioned its question. Pass the answer in the user's words. If two subagents wait and it isn't clear which one is meant, ask. Then say one short sentence, such as "Told Nova."`,
+    async run({ subagent, answer: words }, { question }) {
+      const job = findRobot(manager, subagent, true);
+      if (!job) return "No subagent with that name is waiting for an answer. Use check_jobs to see who is.";
       // Moving files needs the user's own yes, in their words this turn (or the dock). A yes the AI
       // wrote, perhaps steered by a page it read, doesn't move anything.
       if (job.kind === "files" && readAnswer(words) === "yes" && !soundsLikeYes(question ?? "")) {
-        return `Not done: only the user can say yes to ${job.robot}'s plan. Ask them; they can also press the robot in the dock.`;
+        return `Not done: only the user can say yes to ${job.robot}'s plan. Ask them; they can also press the subagent in the dock.`;
       }
       return manager.answer(job.id, words) ? `Told ${job.robot}. It carries on now.` : `${job.robot} isn't waiting for an answer any more.`;
     },

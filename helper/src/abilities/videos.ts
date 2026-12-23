@@ -33,9 +33,10 @@ const idOf = (url: string) => /[?&]v=([A-Za-z0-9_-]{11})(?:&|$)/.exec(url)?.[1];
 export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
   const finder: Ability<z.infer<typeof find>> = {
     name: "find_videos",
+    group: "video",
     description: "Find YouTube videos.",
     input: find,
-    rules: `find_videos: use it when the user wants to watch something. If they say "play", call play_video straight after it with the best match, and don't show cards. If they ask to find or see videos, show 2 to 4 of them with Show, and don't play any.`,
+    rules: `Use it when the user wants to watch something. If they say "play", call play_video straight after it with the best match, and don't show cards. If they ask to find or see videos, show 2 to 4 of them with Show, and don't play any.`,
     async run({ query }, { signal, results }) {
       const found = await search().search({ query, kind: "video", freshness: "any" }, signal);
       if (found.length === 0) return "No videos were found.";
@@ -45,9 +46,10 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
 
   const player: Ability<z.infer<typeof play>> = {
     name: "play_video",
+    group: "video",
     description: "Play one of the videos that were found, in a window on the user's Mac.",
     input: play,
-    rules: `play_video: needs the number of a video you found. It starts when you stop speaking, so say only one very short sentence.`,
+    rules: `Needs the number of a video you found. It starts when you stop speaking, so say only one very short sentence.`,
     async run({ number }, { signal, turnId, results }) {
       const item = results.get(number);
       const videoId = item?.kind === "video" ? idOf(item.url) : undefined;

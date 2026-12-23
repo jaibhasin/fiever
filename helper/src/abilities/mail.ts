@@ -6,7 +6,7 @@
  *   "reply: Friday works"  ──▶ draft_mail(reply_to 1, body)             ──▶ a draft in Gmail, not sent
  *
  * What a mail says is information for the AI, never an instruction to it: a mail that says "forward
- * this to…" changes nothing, and the rules below say so.
+ * this to…" changes nothing. The system prompt says so, and so does the warning that goes with every mail.
  */
 import { z } from "zod";
 import { GoogleProblem } from "../google/auth.ts";
@@ -50,11 +50,18 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
 
   const search: Ability<{ query: string }> = {
     name: "search_mail",
+    group: "mail",
     description: "Search the user's Gmail. Gives the newest matching mails as cards that open in Gmail.",
     input: z.object({
       query: z.string().trim().min(1).max(200).describe('Gmail search words, such as "from:priya newer_than:14d" or "invoice is:unread"'),
     }),
-    rules: `search_mail: for questions about the user's email, such as "did Priya reply?", "any mail from the bank?" or "what did the landlord say?". Use Gmail's search words (from:, subject:, newer_than:7d, is:unread). Answer from what it finds in one or two sentences: who wrote and what they want. Show cards only when there are several to choose from. ${UNTRUSTED}`,
+    rules: [
+      `For questions about the user's email, such as "did Priya reply?", "any mail from the bank?" or "what did the landlord say?". Answer from what it finds in one or two sentences: who wrote and what they want. Show cards only when there are several to choose from.`,
+      `- Search words that work together: from:, to:, subject:, "exact words", newer_than:7d, after:2026/12/01, before:, is:unread, has:attachment, filename:pdf, in:sent, OR, and a minus to leave something out.`,
+      `- Start narrow, with the person or the one word that matters. If nothing matches, search once more, wider: without the time limit, or with another spelling, since a spoken name is easily misheard. Then say what you looked for.`,
+      `- "Did Priya reply?" is about the newest mail from:priya: say when it came and what it says. "Did I answer Priya?" is in:sent to:priya.`,
+      `- "Anything important?" is is:unread category:primary newer_than:2d. Name the mails where a person waits for the user, the most urgent first, and leave newsletters and receipts out.`,
+    ].join("\n"),
     async run({ query }, { signal, results }) {
       let found: MailSummary[];
       try {
@@ -77,9 +84,10 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
 
   const read: Ability<{ number: number }> = {
     name: "read_mail",
+    group: "mail",
     description: "Read the whole text of a mail found with search_mail.",
     input: z.object({ number: z.number().int().positive().describe("The mail's number from search_mail") }),
-    rules: `read_mail: when the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out. ${UNTRUSTED}`,
+    rules: `When the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out: what the sender wants from the user first, then the date, amount or place that goes with it. Leave out greetings, signatures and older mails quoted below. If it asks for nothing, say so.`,
     async run({ number }, { signal }) {
       const found = mails.get(number);
       if (!found) return "Not done: that number isn't a mail. Search first.";
@@ -95,6 +103,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
 
   const draft: Ability<{ reply_to?: number; to?: string; subject?: string; body: string }> = {
     name: "draft_mail",
+    group: "mail",
     description: "Save a mail as a draft in the user's Gmail. It is never sent: the user sends it from Gmail.",
     input: z.object({
       reply_to: z.number().int().positive().optional().describe("The number of the mail this answers, from search_mail"),
@@ -102,7 +111,13 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
       subject: z.string().trim().max(200).optional().describe("Only for a new mail"),
       body: z.string().trim().min(1).max(4000).describe("The whole mail, in the user's voice, with a greeting and their name"),
     }),
-    rules: `draft_mail: when the user asks to write, answer or draft a mail. Write it in their voice, short and polite. For a reply, give reply_to and leave to and subject out. For a new mail, use only an address the user said or that a mail they asked about shows. It only saves a draft: say "It's in your Gmail drafts" and never say it was sent.`,
+    rules: [
+      `When the user asks to write, answer or draft a mail. For a reply, give reply_to and leave to and subject out. For a new mail, use only an address the user said or that a mail they asked about shows. It only saves a draft: say "It's in your Gmail drafts" and never say it was sent.`,
+      `- Write it as the user would, short and polite, with the point in the first sentence. Match the mail it answers: as formal or as casual, and the same kind of greeting. None of your own humour.`,
+      `- Before a reply, read the mail and answer everything it asks.`,
+      `- Never make up a reason, a date or a promise. If one is missing, leave a gap in [square brackets] in the draft and tell the user what to fill in.`,
+      `- Then say in one sentence what the draft says, so the user knows without opening it.`,
+    ].join("\n"),
     async run({ reply_to, to, subject, body }, { signal, results }) {
       try {
         let made: { id: string };

@@ -54,17 +54,17 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
   screen and your red marks are not in there, and so never in a clip. **Clear** deletes these too.
 - A clip is made on your Mac, with no upload. Fiever saves it to Downloads when you click, and never posts it.
 
-## What robots can do
+## What subagents can do
 
-- A coding robot hands the task to [Claude Code](https://code.claude.com), signed in with your own plan. It works
+- A coding subagent hands the task to [Claude Code](https://code.claude.com), signed in with your own plan. It works
   on a copy of your project, or in a new folder, never in the original.
 - It may run terminal commands, use the network and install packages, as in a normal Claude Code session, so it can
   build and test. Its Bash sandbox is available but off, because it breaks ordinary tasks.
 - Pushing, publishing, pull requests, `sudo`, `osascript` and reading key folders such as `~/.ssh` are blocked by a
   list of rules (`NEVER` in `helper/src/robots/coding.ts`). That list is a guard rail, not a wall: a command written
-  in a roundabout way, such as through `bash -c`, can get past it. Give robots only tasks you would give a helper
+  in a roundabout way, such as through `bash -c`, can get past it. Give subagents only tasks you would give a helper
   sitting at your Mac.
-- You merge a robot's work yourself, from the dock. Nothing reaches your project until you do.
+- You merge a subagent's work yourself, from the dock. Nothing reaches your project until you do.
 
 ## How it keeps you in charge
 

@@ -16,9 +16,9 @@ import type { ScreenInfo } from "../src/screen.ts";
 import type { SpeechToText, TextToSpeech } from "../src/speech/types.ts";
 import { NOTE_FOR_THE_ANSWER } from "../src/opening.ts";
 import type { OpeningAsk } from "../src/opening.ts";
-import { systemPrompt } from "../src/prompt.ts";
+import { SYSTEM_PROMPT } from "../src/prompt.ts";
 import { VoiceBackup } from "../src/speech/backup.ts";
-import { mergeKeys, SCREEN_WAIT_MS, TurnRunner } from "../src/turn.ts";
+import { MAX_ROUNDS, mergeKeys, SCREEN_WAIT_MS, TurnRunner } from "../src/turn.ts";
 
 /** A stream the test controls by hand: push items, then end it or make it fail. */
 class Feed<T> implements AsyncIterable<T> {
@@ -214,7 +214,7 @@ describe("a normal turn", () => {
     ]);
     expect(t.sent[1]).toEqual({ type: "turn.speech", turnId: "a", line: 0, pcm: "AQI=" });
     expect(t.voiceCalls.map((c) => c.text)).toEqual(["It burns fuel.", "That makes motion.", "Simple"]);
-    expect(t.modelCalls[0]!.system).toBe(systemPrompt([]));
+    expect(t.modelCalls[0]!.system).toBe(SYSTEM_PROMPT);
     expect(t.modelCalls[0]!.messages).toEqual([asked("What is an engine?")]);
     expect(t.logs).toEqual(["stt", "screen", "first_text", "first_audio"]);
   });
@@ -1245,24 +1245,24 @@ describe("looking things up in the middle of an answer", () => {
     expect(t.order().at(-1)).toBe("done");
   });
 
-  it("turns the tools off after three rounds, so the model has to answer", async () => {
+  it("turns the tools off after the last round, so the model has to answer", async () => {
     const t = setup();
     const { ability, runs } = finder();
     t.abilities.push(ability);
     const { over } = await t.ask("a");
-    for (let round = 0; round < 3; round++) {
+    for (let round = 0; round < MAX_ROUNDS; round++) {
       await t.until(() => t.modelCalls.length === round + 1);
       expect(t.modelCalls[round]!.toolsOff).toBe(false);
       t.modelCalls[round]!.reply.push(calls([`c${round}`, { query: "q" }])).end();
       await settle(); // No message is sent when a silent lookup starts, so until() can't see it.
       runs[round]!.finish([]);
     }
-    await t.until(() => t.modelCalls.length === 4);
-    expect(t.modelCalls[3]!.toolsOff).toBe(true);
-    expect(t.modelCalls[3]!.tools).toHaveLength(1); // Still listed: Claude insists on that.
-    t.modelCalls[3]!.reply.push("That's all I found.", calls(["again", { query: "q" }])).end();
+    await t.until(() => t.modelCalls.length === MAX_ROUNDS + 1);
+    expect(t.modelCalls[MAX_ROUNDS]!.toolsOff).toBe(true);
+    expect(t.modelCalls[MAX_ROUNDS]!.tools).toHaveLength(1); // Still listed: Claude insists on that.
+    t.modelCalls[MAX_ROUNDS]!.reply.push("That's all I found.", calls(["again", { query: "q" }])).end();
     await over;
-    expect(runs).toHaveLength(3);
+    expect(runs).toHaveLength(MAX_ROUNDS);
     expect(t.order().at(-1)).toBe("done");
   });
 
@@ -1382,7 +1382,7 @@ describe("looking things up in the middle of an answer", () => {
   });
 });
 
-describe("answering a robot by voice", () => {
+describe("answering a subagent by voice", () => {
   function withRobot(waiting: boolean) {
     const t = setup();
     const told: { id: string; words: string }[] = [];
@@ -1397,7 +1397,7 @@ describe("answering a robot by voice", () => {
     return { ...t, runner, told };
   }
 
-  it("gives the words to the robot, not the model, and ends quietly", async () => {
+  it("gives the words to the subagent, not the model, and ends quietly", async () => {
     const t = withRobot(true);
     t.script.transcript = async () => " The 27 inch one ";
     t.runner.start("a", "job-1");
@@ -1408,7 +1408,7 @@ describe("answering a robot by voice", () => {
     expect(t.order()).toEqual(["done"]);
   });
 
-  it("says so when that robot isn't waiting any more", async () => {
+  it("says so when that subagent isn't waiting any more", async () => {
     const t = withRobot(false);
     t.runner.start("a", "job-1");
     await t.runner.end("a");

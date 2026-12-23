@@ -366,7 +366,7 @@ private final class NotchHotspot: NSPanel {
     let strip = jobs.isEmpty ? 0 : Self.strip
     let spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip, height: spot.height)
     if frame != spotFrame { setFrame(spotFrame, display: true) }
-    contentView?.setAccessibilityLabel(jobs.isEmpty ? "Open Fiever" : "Open Fiever. Robots: \(jobs.count)")
+    contentView?.setAccessibilityLabel(jobs.isEmpty ? "Open Fiever" : "Open Fiever. Subagents: \(jobs.count)")
     orderFrontRegardless()
   }
 }

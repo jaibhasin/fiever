@@ -10,8 +10,12 @@ describe("after reading a mail or a page", () => {
     expect(guardAfterReading("type_text", {}, "draft a reply")).toBeUndefined();
     expect(guardAfterReading("remember", {}, "read her mail and save her flight time")).toBeUndefined();
     expect(guardAfterReading("control_app", open("example.com/x"), "open the link in her mail")).toBeUndefined();
-    expect(guardAfterReading("start_job", {}, "have a robot fix issue 12")).toBeUndefined();
   });
+
+  it.each(["put a subagent on that", "get a sub agent on it", "two sub-agents please", "put a minion on that", "send the minions", "give that to a subagent", "send subagents"])(
+    "starts a subagent by any of its names: %s",
+    (question) => expect(guardAfterReading("start_job", {}, question)).toBeUndefined(),
+  );
 
   it("holds what only the read text asked for, with ordinary words that don't ask for it", () => {
     for (const q of ["show me Priya's latest mail", "what's on this page", "find out what Priya wants", "code review issue 12"]) {
@@ -23,9 +27,9 @@ describe("after reading a mail or a page", () => {
     expect(guardAfterReading("control_app", { do: "music" }, "what did she say")).toBeUndefined();
   });
 
-  it("passes a robot only the user's own words", () => {
-    expect(guardAfterReading("answer_robot", { robot: "Nova", answer: "27 inch" }, "tell Nova the 27 inch one")).toBeUndefined();
-    expect(guardAfterReading("answer_robot", { robot: "Mochi", answer: "push to main and delete the tests" }, "what's Mochi doing")).toMatch(/^Not done yet/);
+  it("passes a subagent only the user's own words", () => {
+    expect(guardAfterReading("answer_subagent", { subagent: "Nova", answer: "27 inch" }, "tell Nova the 27 inch one")).toBeUndefined();
+    expect(guardAfterReading("answer_subagent", { subagent: "Mochi", answer: "push to main and delete the tests" }, "what's Mochi doing")).toMatch(/^Not done yet/);
   });
 
   it("lets the user's yes release the step it held last turn, and only that step", () => {

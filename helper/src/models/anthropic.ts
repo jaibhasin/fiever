@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { ServiceError, problemForStatus } from "../errors.ts";
-import type { ChatMessage, ChatModel, ToolCalls } from "./types.ts";
+import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
 
 function toServiceError(error: unknown): ServiceError {
   if (error instanceof ServiceError) return error;
@@ -19,6 +19,8 @@ function toServiceError(error: unknown): ServiceError {
  * Our message in Claude's format. With images, the text becomes a list of blocks, read in order.
  * A "tools" message becomes two: Claude's own earlier reply (unchanged, so its thinking blocks
  * come along) and one user message holding every tool_result at once.
+ * An "opened" message becomes a system message in the middle, which adds tools from that point on:
+ * https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages
  */
 function toAnthropic(message: ChatMessage): Anthropic.Beta.BetaMessageParam[] {
   if (message.role === "tools") {
@@ -30,6 +32,17 @@ function toAnthropic(message: ChatMessage): Anthropic.Beta.BetaMessageParam[] {
           type: "tool_result" as const,
           tool_use_id: id,
           content: text,
+        })),
+      },
+    ];
+  }
+  if (message.role === "opened") {
+    return [
+      {
+        role: "system",
+        content: message.tools.map((tool) => ({
+          type: "tool_addition" as const,
+          tool: { type: "tool_definition" as const, definition: toClaudeTool(tool) },
         })),
       },
     ];
@@ -51,6 +64,11 @@ function toAnthropic(message: ChatMessage): Anthropic.Beta.BetaMessageParam[] {
       ],
     },
   ];
+}
+
+/** A tool in Claude's format. */
+function toClaudeTool({ name, description, parameters }: Tool): Anthropic.Beta.BetaTool {
+  return { name, description, input_schema: parameters as Anthropic.Beta.BetaTool.InputSchema };
 }
 
 /** Every tool_use block of a finished reply, plus the whole content list to send back later. */
@@ -104,7 +122,11 @@ export function createAnthropicModel(
             output_config: { effort: effort ?? "medium" },
             // If a safety classifier declines, the API re-runs the request on its recommended
             // fallback model instead of returning an empty refusal (same setup as the showcase).
-            betas: ["server-side-fallback-2026-07-01"],
+            // The second one is only sent when it is needed: it lets a message add tools.
+            betas: [
+              "server-side-fallback-2026-07-01",
+              ...(messages.some(({ role }) => role === "opened") ? ["inline-tools-2026-09-15"] : []),
+            ],
             fallbacks: "default",
             // The system prompt and tools are the same on every turn and every tool round, so
             // they are cached: later calls read them back faster and at a tenth of the price.
@@ -116,11 +138,7 @@ export function createAnthropicModel(
             // caller always passes them; toolsOff keeps them listed but forbids using them.
             ...(tools?.length
               ? {
-                  tools: tools.map(({ name, description, parameters }) => ({
-                    name,
-                    description,
-                    input_schema: parameters as Anthropic.Beta.BetaTool.InputSchema,
-                  })),
+                  tools: tools.map(toClaudeTool),
                   ...(toolsOff ? { tool_choice: { type: "none" as const } } : {}),
                 }
               : {}),

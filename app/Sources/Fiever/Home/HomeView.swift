@@ -2,9 +2,9 @@
 //
 //   ╭──── ● Fiever ───▐█ notch █▌─────────── ⚙ ────╮
 //   │ Good afternoon, Jai                          │   hello, and what is going on
-//   │ 2 robots at work · hold ⌃⌥ to talk            │
+//   │ 2 subagents at work · hold ⌃⌥ to talk         │
 //   │ ┌ Fiever asks ───────────────────────────┐   │   only while a question is open
-//   │ ROBOTS                                        │
+//   │ Subagents                                     │
 //   │ (o o) Mochi  Toothbrush page   Desktop › … ⌄ │   a click opens its card (JobViews.swift)
 //   │ RECENT                                  Clear │
 //   │ 14:05  Make a landing page on my desktop      │   what the user said,
@@ -94,7 +94,7 @@ struct HomeView: View {
   private var status: String {
     let atWork = model.jobs.filter(\.isWorking).count
     if let asks = model.jobs.first(where: { $0.state == .question }) { return "\(asks.robot) needs you  ·" }
-    return atWork == 0 ? "Ready when you are  ·" : atWork == 1 ? "1 robot at work  ·" : "\(atWork) robots at work  ·"
+    return atWork == 0 ? "Ready when you are  ·" : atWork == 1 ? "1 subagent at work  ·" : "\(atWork) subagents at work  ·"
   }
 
   private func ask(_ question: OpenQuestion) -> some View {
@@ -121,7 +121,7 @@ struct HomeView: View {
     if clipIsOpen {
       if !model.jobs.isEmpty {
         HStack {
-          SectionTitle("Minions")
+          SectionTitle("Subagents")
           Spacer()
           MoreButton("Show \(model.jobs.count)") { model.openEntry = nil }
         }
@@ -133,7 +133,7 @@ struct HomeView: View {
 
   private var robotList: some View {
     VStack(alignment: .leading, spacing: 8) {
-      SectionTitle("Minions")
+      SectionTitle("Subagents")
       if model.jobs.isEmpty {
         noRobots
       } else if showsAllRobots {

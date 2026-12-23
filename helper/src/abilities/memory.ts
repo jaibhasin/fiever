@@ -43,10 +43,11 @@ export function memoryAbilities(book: MemoryBook): Ability<any>[] {
 
   const remember: Ability<z.infer<typeof rememberInput>> = {
     name: "remember",
+    group: "memory",
     description: "Save a fact about the user or their work in your memory files, or correct a line.",
     input: rememberInput,
     rules:
-      "remember: when the user asks you to remember something, or corrects something you remember, save it as one short fact (use replaces to correct a line). Then say back what you saved in a few words. You also learn on your own after conversations, so don't use it unasked. Never save passwords, keys, codes, or card or ID numbers, even when asked: say you don't keep those.",
+      "When the user asks you to remember something, or corrects something you remember, save it as one short fact (use replaces to correct a line). Then say back what you saved in a few words. You also learn on your own after conversations, so don't use it unasked. Never save passwords, keys, codes, or card or ID numbers, even when asked: say you don't keep those.",
     async run({ text, about, section, replaces }, { signal }) {
       signal.throwIfAborted();
       const change: Change = replaces

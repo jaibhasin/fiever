@@ -2,7 +2,7 @@
 // Both vendors must turn a recorded stream into the same text pieces and the same ServiceErrors.
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL, MODELS, createModel } from "../src/models/catalog.ts";
-import { systemPrompt } from "../src/prompt.ts";
+import { SYSTEM_PROMPT } from "../src/prompt.ts";
 import { ServiceError, messageFor } from "../src/errors.ts";
 import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../src/models/types.ts";
 import { cacheKey } from "../src/models/openai.ts";
@@ -168,7 +168,6 @@ describe("catalog", () => {
 });
 
 describe("system prompt", () => {
-  const SYSTEM_PROMPT = systemPrompt([]);
   it("says who Fiever is and bans markdown", () => {
     expect(SYSTEM_PROMPT.startsWith("You are Fiever, a voice assistant on the user's Mac.")).toBe(true);
     expect(SYSTEM_PROMPT).toContain("Never use markdown, lists, emoji, code blocks or web addresses.");
@@ -284,7 +283,7 @@ describe("openai request", () => {
     expect(body.model).toBe("gpt-6-luna");
     expect(body.store).toBe(false);
     expect(body.include).toEqual(["reasoning.encrypted_content"]);
-    expect(body.instructions).toBe("s");
+    expect(body.input[0]).toMatchObject({ role: "developer", content: [{ type: "input_text", text: "s" }] });
   });
 
   it("asks for high reasoning so tool calls and layouts are planned carefully", async () => {
@@ -340,6 +339,19 @@ describe("openai prompt cache", () => {
     expect(first.prompt_cache_key).toMatch(/^fiever-[0-9a-f]{16}$/);
     expect(second.prompt_cache_key).toBe(first.prompt_cache_key);
     expect(cacheKey("other")).not.toBe(first.prompt_cache_key);
+  });
+
+  it("puts the system prompt first and marks its end, so the next question reads it from the cache", async () => {
+    const fetch = vi.fn(async () => sse(openaiEvents(["x"])));
+    await collectAll(createModel("gpt-6.2-sol", { openai: "k" }, { fetch }));
+    const body = JSON.parse(String((fetch.mock.calls[0] as unknown as [unknown, RequestInit])[1].body));
+    // In `instructions`, GPT-6.2 and later would charge the whole prompt in full every time.
+    expect(body.instructions).toBeUndefined();
+    expect(body.input[0]).toEqual({
+      role: "developer",
+      content: [{ type: "input_text", text: "s", prompt_cache_breakpoint: { mode: "explicit" } }],
+    });
+    expect(body.input[1]).toMatchObject({ role: "user" });
   });
 });
 
@@ -446,7 +458,7 @@ describe("continuing after tools", () => {
     const second = vi.fn(async () => sse(openaiEvents(["Done."])));
     await collectAll(createModel("gpt-6-luna", { openai: "k" }, { fetch: second }), undefined, history(toolCalls), { tools: [TOOL] });
     const body = JSON.parse(String((second.mock.calls[0] as unknown as [unknown, RequestInit])[1].body));
-    expect(body.input).toEqual([
+    expect(body.input.slice(1)).toEqual([
       { role: "user", content: "news?" },
       ...output,
       { type: "function_call_output", call_id: "c1", output: "result one" },
@@ -486,6 +498,80 @@ describe("continuing after tools", () => {
   });
 });
 
+describe("tools opened in the middle of a conversation", () => {
+  const OPENED: Tool = { name: "search_mail", description: "Search mail.", parameters: { type: "object", properties: {} } };
+  const messages: ChatMessage[] = [{ role: "user", content: "any mail?" }, { role: "opened", tools: [OPENED] }];
+  const sentBy = async (id: string, input?: ChatMessage[]) => {
+    const openai = id.startsWith("gpt");
+    const fetch = vi.fn(async () => sse(openai ? openaiEvents(["x"]) : anthropicEvents(["x"])));
+    await collectAll(createModel(id, { openai: "k", anthropic: "k" }, { fetch }), undefined, input, { tools: [TOOL] });
+    const [, init] = fetch.mock.calls[0] as unknown as [unknown, RequestInit];
+    return { body: JSON.parse(String(init.body)), beta: new Headers(init.headers).get("anthropic-beta") };
+  };
+
+  it("openai: adds them after the question and leaves the tools at the start as they were", async () => {
+    const { body } = await sentBy("gpt-6-luna", messages);
+    expect(body.input.at(-1)).toEqual({
+      type: "additional_tools",
+      role: "developer",
+      tools: [{ type: "function", name: "search_mail", description: "Search mail.", parameters: OPENED.parameters, strict: false }],
+    });
+    expect(body.tools).toEqual((await sentBy("gpt-6-luna")).body.tools);
+  });
+
+  it("anthropic: adds them in a system message after the question, and says it uses that feature", async () => {
+    const { body, beta } = await sentBy("claude-sonnet-5-5", messages);
+    expect(body.messages.at(-1)).toEqual({
+      role: "system",
+      content: [
+        {
+          type: "tool_addition",
+          tool: { type: "tool_definition", definition: { name: "search_mail", description: "Search mail.", input_schema: OPENED.parameters } },
+        },
+      ],
+    });
+    expect(beta).toContain("inline-tools-2026-09-15");
+    const plain = await sentBy("claude-sonnet-5-5");
+    expect(plain.beta).not.toContain("inline-tools");
+    expect(body.tools).toEqual(plain.body.tools);
+  });
+});
+
+describe("a model that refuses tools opened in the middle", () => {
+  const OPENED: Tool = { name: "search_mail", description: "Search mail.", parameters: { type: "object", properties: {} } };
+  const messages: ChatMessage[] = [{ role: "user", content: "any mail?" }, { role: "opened", tools: [OPENED] }];
+  const refusal = () => new Response(JSON.stringify({ error: { message: "no", type: "invalid_request_error" } }), { status: 400 });
+  /** Refuses the new kind of message, and answers anything else. Each test uses its own model, because a refusal is remembered. */
+  const picky = (openai: boolean) =>
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = String(init?.body);
+      if (body.includes("additional_tools") || body.includes("tool_addition")) return refusal();
+      return sse(openai ? openaiEvents(["Hi."]) : anthropicEvents(["Hi."]));
+    });
+  const bodies = (fetch: ReturnType<typeof picky>) => fetch.mock.calls.map(([, init]) => JSON.parse(String(init!.body)));
+
+  it.each(["gpt-6.3-astra", "claude-fable-5-2"])("%s: asks again with them at the start, and remembers it", async (id) => {
+    const fetch = picky(id.startsWith("gpt"));
+    const onOpenedRefused = vi.fn();
+    const ask = () => collectAll(createModel(id, { openai: "k", anthropic: "k" }, { fetch: fetch as never, onOpenedRefused }), undefined, messages, { tools: [TOOL] });
+    expect(await ask()).toEqual(["Hi."]);
+    expect(bodies(fetch)[1].tools.map(({ name }: { name: string }) => name)).toEqual([TOOL.name, "search_mail"]);
+    expect(await ask()).toEqual(["Hi."]);
+    expect(fetch).toHaveBeenCalledTimes(3); // the second question didn't try in vain
+    expect(onOpenedRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the ordinary error when the request is refused either way, and never retries a wrong key", async () => {
+    const all = vi.fn(async () => refusal());
+    const run = (fetch: unknown) => collectAll(createModel("gpt-6.2-sol", { openai: "k" }, { fetch: fetch as never }), undefined, messages, { tools: [TOOL] });
+    await expect(run(all)).rejects.toMatchObject({ problem: "refused" });
+    expect(all).toHaveBeenCalledTimes(2);
+    const locked = vi.fn(async () => new Response("{}", { status: 401 }));
+    await expect(run(locked)).rejects.toMatchObject({ problem: "bad_key" });
+    expect(locked).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("images", () => {
   // An earlier exchange without images, then a question with two.
   const messages: ChatMessage[] = [
@@ -515,7 +601,8 @@ describe("images", () => {
     await collect(createModel(v.id, v.keys, { fetch }), undefined, input);
     const [, init] = fetch.mock.calls[0] as unknown as [unknown, RequestInit];
     const body = JSON.parse(String(init.body));
-    return v.name === "openai" ? body.input : body.messages;
+    // OpenAI's list starts with the system prompt.
+    return v.name === "openai" ? body.input.slice(1) : body.messages;
   }
 
   it.each([

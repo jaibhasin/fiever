@@ -58,7 +58,7 @@ export function searchAbility(search: () => WebSearch, photo?: DownloadPhoto): A
     name: "search_web",
     description: "Search the web or the news.",
     input,
-    rules: `search_web: use it for news and for anything recent or likely to have changed, such as prices, scores, versions, opening hours or who holds an office. Also use it to plan a trip: search for two or three different things together. Don't search for things you know well, or for what is on the user's screen.`,
+    rules: `Use it for news and for anything recent or likely to have changed, such as prices, scores, versions, opening hours or who holds an office. Also use it to plan a trip: search for two or three different things together. Don't search for things you know well, or for what is on the user's screen.`,
     async run(request, { signal, results }) {
       const { kind } = request;
       let found = (await search().search(request, signal)).slice(0, MOST[kind]);

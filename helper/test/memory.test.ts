@@ -236,7 +236,7 @@ function fakeModel(answer: (content: string) => ToolCalls | string | Error) {
   const model: ChatModel = {
     async *stream({ messages, effort }) {
       const first = messages[0]!;
-      const content = first.role === "tools" ? "" : first.content;
+      const content = "content" in first ? first.content : "";
       seen.push({ content, effort });
       const out = answer(content);
       if (out instanceof Error) throw out;

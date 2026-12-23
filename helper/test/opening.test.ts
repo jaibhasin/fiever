@@ -34,6 +34,7 @@ describe("cleanOpening", () => {
   it.each([
     ["Picture a jet engine sliced open from front to back.", "Picture a jet engine sliced open from front to back."],
     ['  "Follow one drop of blood into the heart" \n', "Follow one drop of blood into the heart."],
+    ["Let's sneak behind the drum of a washing machine while it isn't looking.", "Let's sneak behind the drum of a washing machine while it isn't looking."],
     ["Lift the lid off a piano. Now look at the hammers.", "Lift the lid off a piano."],
   ])("takes %j", (text, line) => expect(cleanOpening(text)).toBe(line));
 
@@ -44,6 +45,26 @@ describe("cleanOpening", () => {
     "**Jet engines** are great to look at.",
     "This is a very long line that goes on and on about the engine and all of its many parts without ever coming to an end.",
   ])("drops %j", (text) => expect(cleanOpening(text)).toBeUndefined());
+});
+
+describe("the examples in the prompt", () => {
+  const examples = [...OPENING_PROMPT.matchAll(/^(.+\?|.+\.) -> (.+)$/gm)].map(([, question, line]) => ({ question: question!, line: line! }));
+
+  it("keep to the prompt's own rules, and would really be spoken", () => {
+    const spoken = examples.filter(({ line }) => line !== "SKIP");
+    expect(spoken).toHaveLength(4);
+    for (const { question, line } of spoken) {
+      expect(mayNeedOpening(question), question).toBe(true);
+      expect(cleanOpening(line), line).toBe(line);
+      const words = line.split(" ").length;
+      expect(words >= 6 && words <= 13, `${words} words: ${line}`).toBe(true);
+    }
+  });
+
+  it("stays serious when the subject is", () => {
+    expect(OPENING_PROMPT).toMatch(/no fun at all, when it is about an illness, an injury/);
+    expect(OPENING_PROMPT).toContain("never teases the user");
+  });
 });
 
 describe("writeOpening", () => {

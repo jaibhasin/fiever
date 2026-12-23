@@ -27,6 +27,7 @@
  *
  *      the model may also stop to look something up ("Let me check." then a search). We run the
  *      ability, give the model what it found, and it goes on writing. See writeLines().
+ *      The tools for apps are opened by the model when it needs them. See abilities/groups.ts.
  *                                      │
  *                                      ▼
  *                            turn.done, or turn.failed
@@ -37,7 +38,9 @@
  *    may still arrive after that, because they download on their own.
  *  - No promise may fail unnoticed, because Node would then stop the whole helper.
  */
-import { runAbility, toTool } from "./abilities/index.ts";
+import { alreadyOpen, OPEN_TOOLS, openGroups, openTool } from "./abilities/groups.ts";
+import type { GroupName } from "./abilities/groups.ts";
+import { runAbility, toGuidedTool } from "./abilities/index.ts";
 import { ResultMemory } from "./abilities/results.ts";
 import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
@@ -53,7 +56,7 @@ import type { Box } from "./drawing/canvas.ts";
 import { CardTiming } from "./drawing/timing.ts";
 import type { Placed } from "./drawing/timing.ts";
 import { plain } from "./note.ts";
-import { systemPrompt } from "./prompt.ts";
+import { SYSTEM_PROMPT } from "./prompt.ts";
 import type { ApiKeys, HelperMessage } from "./protocol.ts";
 import { describeScreen } from "./screen.ts";
 import type { ScreenInfo } from "./screen.ts";
@@ -80,9 +83,14 @@ export const WALK_SCREEN_WAIT_MS = 4_000;
 const MAX_EXCHANGES = 10;
 /** After this long with no question, the old conversation is dropped and the next one starts fresh. */
 export const IDLE_RESET_MS = 15 * 60_000;
-/** How often the model may stop to look things up in one answer, and how much at once. */
-export const MAX_ROUNDS = 3;
+/**
+ * How often the model may stop to look things up in one answer, and how much at once. Four is what it
+ * takes to search a mail, search again more widely, read it and then draft the answer.
+ */
+export const MAX_ROUNDS = 4;
 export const MAX_CALLS = 4;
+/** Opening tools doesn't count as looking something up, but a model that only opens must stop too. */
+export const MAX_OPENINGS = 2;
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
 const AFTER_CARD =
@@ -190,6 +198,10 @@ interface Turn {
   readBefore?: boolean;
   /** Steps held this turn until the user says yes. */
   held?: string[];
+  /** The tool groups the model can use in this turn. */
+  open: Set<GroupName>;
+  /** Those it opened itself or used. The next question gets them right away. */
+  used: Set<GroupName>;
   /** This answer's Spots by name, so `Place(btn, "large")` can stand next to one. */
   spots: Map<string, Box>;
   /** The spoken line of every pen stroke sent this turn. */
@@ -212,6 +224,8 @@ export class TurnRunner {
   /** The last turn read outside words, and what it held for the user's yes. See abilities/outside.ts. */
   private lastReadOutside = false;
   private lastHeld: string[] = [];
+  /** The tool groups the last answer used, because the next question is often about the same thing. */
+  private lastUsed = new Set<GroupName>();
   /** When the user last asked or heard something, for the fresh start after a quiet spell. */
   private lastTalk: number | undefined;
 
@@ -244,6 +258,8 @@ export class TurnRunner {
       linesSent: 0,
       choices: [],
       readBefore: this.lastReadOutside,
+      open: new Set(),
+      used: new Set(),
       spots: new Map(),
       penLines: [],
     };
@@ -311,6 +327,8 @@ export class TurnRunner {
       lines: [],
       linesSent: 0,
       readBefore: this.lastReadOutside,
+      open: new Set(),
+      used: new Set(),
       spots: new Map(),
       choices: [],
       penLines: [],
@@ -342,6 +360,7 @@ export class TurnRunner {
     this.results.forget();
     this.lastReadOutside = false;
     this.lastHeld = [];
+    this.lastUsed.clear();
   }
 
   /** The user closed the drawing on the Mac (✕, Esc, Clear or by voice), so stop talking about it. */
@@ -448,6 +467,8 @@ export class TurnRunner {
     if (!turn.jobId && !turn.walk) {
       this.lastReadOutside = turn.readOutside === true;
       this.lastHeld = turn.held ?? [];
+      // Saying what came of a card uses no tools, but "yes, do that" after it may need the same ones.
+      if (!turn.card) this.lastUsed = turn.used;
     }
     this.drawing.keepUpTo(turn.id, Math.min(heard, turn.lines.length - 1));
     turn.stop.abort();
@@ -559,7 +580,7 @@ export class TurnRunner {
   private answerRobot(turn: Turn, jobId: string, words: string): HelperMessage {
     const told = this.deps.answerRobot?.(jobId, words);
     if (told?.ok) return { type: "turn.done", turnId: turn.id };
-    const who = told?.robot ? plain(told.robot) : "That robot";
+    const who = told?.robot ? plain(told.robot) : "That subagent";
     return { type: "turn.failed", turnId: turn.id, message: `${who} isn't waiting for an answer any more.` };
   }
 
@@ -615,8 +636,19 @@ export class TurnRunner {
     }
 
     const { abilities } = this.deps;
-    const system = systemPrompt(abilities);
-    const tools = abilities.map(toTool);
+    const system = SYSTEM_PROMPT;
+    // These are the same for every question, so the AI company can read them back from its cache.
+    // Whatever this question needs on top is added behind it, never here.
+    const menu = openTool(abilities);
+    const tools = [...abilities.filter(({ group }) => !group).map(toGuidedTool), ...(menu ? [menu] : [])];
+    const open = (names: Iterable<GroupName>) => {
+      const added = new Set([...names].filter((name) => !turn.open.has(name)));
+      if (added.size === 0) return;
+      for (const name of added) turn.open.add(name);
+      messages.push({ role: "opened", tools: abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool) });
+    };
+    // After a card the tools are off, and a walkthrough step has its tools already: nothing to open.
+    if (!turn.card && !turn.walk) open(alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets));
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
@@ -642,7 +674,9 @@ export class TurnRunner {
       });
     const finalAbility = (name: string) => abilities.some((ability) => ability.name === name && ability.final === true);
     const lookUp = async (asked: ToolCalls) => {
-      messages.push({ role: "tools", asked, results: await this.runCalls(turn, asked) });
+      const opened: GroupName[] = [];
+      messages.push({ role: "tools", asked, results: await this.runCalls(turn, asked, opened) });
+      open(opened);
     };
 
     const logTime = () => this.logTime(turn, "first_text");
@@ -701,6 +735,7 @@ export class TurnRunner {
           else timing.place(part.draw, part.line).forEach(draw);
         }
       }
+      let openings = 0;
       for (let round = 0; round <= MAX_ROUNDS; round++) {
         let asked: ToolCalls | undefined;
         timing.startRound(said);
@@ -720,6 +755,8 @@ export class TurnRunner {
         timing.flush().forEach(draw);
         if (!asked || round === MAX_ROUNDS) return;
         await lookUp(asked);
+        // Nothing was looked up yet, so the model still has all its rounds.
+        if (asked.calls.every(({ name }) => name === OPEN_TOOLS) && openings++ < MAX_OPENINGS) round--;
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
         if (said > 0 && asked.calls.every(({ name }) => finalAbility(name))) return;
       }
@@ -734,12 +771,26 @@ export class TurnRunner {
     return withOpening(turn.opening, readAhead(answer()));
   }
 
-  /** Run everything the model asked for, at the same time. Every call gets an answer, in order. */
-  private runCalls(turn: Turn, { calls }: ToolCalls): Promise<{ id: string; text: string }[]> {
+  /**
+   * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
+   * groups it wants open are added to `opened`.
+   */
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string }[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
         if (i >= MAX_CALLS) return { id, text: "Not done: too many at once." };
+        if (name === OPEN_TOOLS) {
+          const asked = openGroups(this.deps.abilities, input, turn.open);
+          opened.push(...asked.opened);
+          // Kept for the next question too: "which repo?" may be all that this answer says.
+          for (const group of asked.opened) turn.used.add(group);
+          this.deps.log(`opened tools: ${asked.opened.join(", ") || "none"}`, 0);
+          return { id, text: asked.text };
+        }
+        // A tool runs even if its group isn't open: the model knew it, and its input is checked.
+        const group = this.deps.abilities.find((ability) => ability.name === name)?.group;
+        if (group) turn.used.add(group);
         // Text read earlier in this turn may be steering the model: some steps wait for the user.
         const held =
           turn.readOutside || turn.readBefore
