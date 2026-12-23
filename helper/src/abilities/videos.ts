@@ -61,7 +61,7 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
     name: "control_video",
     description: "Pause, resume or close the video that is playing.",
     input: control,
-    rules: `control_video: for "pause", "stop", "carry on" and "close the video". The video is already paused while you talk, so resume only if they ask.`,
+    rules: `control_video: call it for "pause", "stop", "carry on", "close", "remove" or "dismiss" on the video (including when the user calls it a widget). Never write the tool call as text. The video is already paused while you talk, so resume only if they ask.`,
     async run({ action }, { signal, turnId }) {
       signal.throwIfAborted();
       send({ type: "video.control", turnId, action });
