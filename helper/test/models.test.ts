@@ -499,6 +499,45 @@ describe("continuing after tools", () => {
   });
 });
 
+describe("tools opened in the middle of a conversation", () => {
+  const OPENED: Tool = { name: "search_mail", description: "Search mail.", parameters: { type: "object", properties: {} } };
+  const messages: ChatMessage[] = [{ role: "user", content: "any mail?" }, { role: "opened", tools: [OPENED] }];
+  const sentBy = async (id: string, input?: ChatMessage[]) => {
+    const openai = id.startsWith("gpt");
+    const fetch = vi.fn(async () => sse(openai ? openaiEvents(["x"]) : anthropicEvents(["x"])));
+    await collectAll(createModel(id, { openai: "k", anthropic: "k" }, { fetch }), undefined, input, { tools: [TOOL] });
+    const [, init] = fetch.mock.calls[0] as unknown as [unknown, RequestInit];
+    return { body: JSON.parse(String(init.body)), beta: new Headers(init.headers).get("anthropic-beta") };
+  };
+
+  it("openai: adds them after the question and leaves the tools at the start as they were", async () => {
+    const { body } = await sentBy("gpt-6-luna", messages);
+    expect(body.input.at(-1)).toEqual({
+      type: "additional_tools",
+      role: "developer",
+      tools: [{ type: "function", name: "search_mail", description: "Search mail.", parameters: OPENED.parameters, strict: false }],
+    });
+    expect(body.tools).toEqual((await sentBy("gpt-6-luna")).body.tools);
+  });
+
+  it("anthropic: adds them in a system message after the question, and says it uses that feature", async () => {
+    const { body, beta } = await sentBy("claude-sonnet-5-5", messages);
+    expect(body.messages.at(-1)).toEqual({
+      role: "system",
+      content: [
+        {
+          type: "tool_addition",
+          tool: { type: "tool_definition", definition: { name: "search_mail", description: "Search mail.", input_schema: OPENED.parameters } },
+        },
+      ],
+    });
+    expect(beta).toContain("inline-tools-2026-09-15");
+    const plain = await sentBy("claude-sonnet-5-5");
+    expect(plain.beta).not.toContain("inline-tools");
+    expect(body.tools).toEqual(plain.body.tools);
+  });
+});
+
 describe("images", () => {
   // An earlier exchange without images, then a question with two.
   const messages: ChatMessage[] = [

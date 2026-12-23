@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import OpenAI from "openai";
 import { ServiceError, problemForStatus } from "../errors.ts";
 import type { Problem } from "../errors.ts";
-import type { ChatMessage, ChatModel, ToolCalls } from "./types.ts";
+import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
 
 /** Same error mapping for every failure; kept local so each vendor file stands alone. */
 function toServiceError(error: unknown): ServiceError {
@@ -35,6 +35,8 @@ function problemForCode(code: string | null | undefined): Problem {
  * With images, the text becomes a list of parts, read in order.
  * A "tools" message becomes the model's own earlier output (unchanged, so its hidden thinking
  * comes along) followed by one function_call_output per result.
+ * An "opened" message becomes an additional_tools item, which adds tools from that point on:
+ * https://developers.openai.com/api/docs/guides/tools-tool-search#add-tools-at-a-specific-point-in-the-input
  */
 function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] {
   return messages.flatMap((message): OpenAI.Responses.ResponseInputItem[] => {
@@ -47,6 +49,9 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
           output: text,
         })),
       ];
+    }
+    if (message.role === "opened") {
+      return [{ type: "additional_tools", role: "developer", tools: message.tools.map(toFunction) }];
     }
     const { role, content, images } = message;
     if (role === "assistant" || !images?.length) return [{ role, content }];
@@ -68,6 +73,11 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
       },
     ];
   });
+}
+
+/** A tool in OpenAI's format. */
+function toFunction({ name, description, parameters }: Tool): OpenAI.Responses.FunctionTool {
+  return { type: "function", name, description, parameters: parameters as Record<string, unknown>, strict: false };
 }
 
 /**
@@ -147,13 +157,7 @@ export function createOpenAIModel(
             prompt_cache_key: cacheKey(system),
             ...(tools?.length
               ? {
-                  tools: tools.map(({ name, description, parameters }) => ({
-                    type: "function" as const,
-                    name,
-                    description,
-                    parameters: parameters as Record<string, unknown>,
-                    strict: false,
-                  })),
+                  tools: tools.map(toFunction),
                   ...(toolsOff ? { tool_choice: "none" as const } : {}),
                 }
               : {}),

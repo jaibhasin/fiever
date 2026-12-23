@@ -31,7 +31,10 @@ export type ChatMessage =
       images?: ChatImage[];
     }
   // One round of tool use: what the model asked for, and what each tool answered.
-  | { role: "tools"; asked: ToolCalls; results: { id: string; text: string }[] };
+  | { role: "tools"; asked: ToolCalls; results: { id: string; text: string }[] }
+  // Tools the model can use from here on, besides the ones in `tools`. It comes right after a user
+  // message or a round of tool use. `tools` itself must stay the same, or the saved prompt is lost.
+  | { role: "opened"; tools: Tool[] };
 
 export interface ChatImage {
   /** A JPEG file as base64 text. */
