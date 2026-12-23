@@ -14,11 +14,13 @@
  * was changed after it.
  */
 import { execFile, spawn } from "node:child_process";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, statSync } from "node:fs";
 import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import type { ChatModel } from "../models/types.ts";
 import type { Job, Outcome, Robot, RobotTools } from "../jobs/types.ts";
+import { API_MEMORY_PREFIX, runApiCoding } from "./apiCoding.ts";
 import { changesSince, commitLeftovers, CopyProblem, makeCopy, startProject } from "./projectCopy.ts";
 
 /** Where the claude command usually lives. Apps don't get the terminal's search path. */
@@ -28,6 +30,91 @@ export const CLAUDE_PLACES = [
   "/opt/homebrew/bin/claude",
   "/usr/local/bin/claude",
 ];
+
+/** Where the codex command usually lives. */
+export const CODEX_PLACES = [
+  join(homedir(), ".local/bin/codex"),
+  "/opt/homebrew/bin/codex",
+  "/usr/local/bin/codex",
+];
+
+export const CODEX_MEMORY_PREFIX = "codex:";
+
+export type CliCoder = "claude" | "codex";
+
+function newestMtime(paths: string[]): number {
+  let newest = 0;
+  for (const p of paths) {
+    try {
+      const mtime = statSync(p).mtimeMs;
+      if (mtime > newest) newest = mtime;
+    } catch {
+      // Missing or unreadable.
+    }
+  }
+  return newest;
+}
+
+/** Order Claude Code and Codex so whichever was used most recently is tried first. */
+export function pickCliOrder(deps: {
+  claudeRecent?: string[];
+  codexRecent?: string[];
+} = {}): CliCoder[] {
+  const claudeAt = newestMtime(deps.claudeRecent ?? [join(homedir(), ".claude/history.jsonl"), join(homedir(), ".claude/projects")]);
+  const codexAt = newestMtime(deps.codexRecent ?? [join(homedir(), ".codex/history.jsonl"), join(homedir(), ".codex/sessions")]);
+  return codexAt > claudeAt ? ["codex", "claude"] : ["claude", "codex"];
+}
+
+export function codexArguments(options: { cwd: string; resume?: string; fresh?: boolean }): string[] {
+  if (options.resume) {
+    return ["exec", "resume", "--json", "--skip-git-repo-check", options.resume, "-"];
+  }
+  return [
+    "exec",
+    "--json",
+    "--sandbox", "workspace-write",
+    "--skip-git-repo-check",
+    "-C", options.cwd,
+    "-",
+  ];
+}
+
+/** Read Codex CLI JSONL events for progress, session id, final message, and errors. */
+export async function readCodexEvents(lines: AsyncIterable<string>, progress: (text: string) => void): Promise<RunRecord> {
+  const record: RunRecord = { commands: [], lastEdit: -1 };
+  let step = 0;
+  for await (const line of lines) {
+    let event: Json;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    step++;
+    if (typeof event.thread_id === "string") record.session = event.thread_id;
+    if (typeof event.session_id === "string") record.session = event.session_id;
+    const item = obj(event.item);
+    if (event.type === "item.completed" || event.type === "item.started") {
+      if (item.type === "command_execution") {
+        const command = String(item.command ?? "");
+        if (event.type === "item.started") {
+          progress(describeTool("Bash", { command }));
+        } else {
+          record.commands.push({ command, ok: item.exit_code === 0, at: step });
+        }
+      } else if (item.type === "file_change") {
+        progress("Editing the code");
+        if (event.type === "item.completed") record.lastEdit = step;
+      } else if (item.type === "agent_message" && typeof item.text === "string" && event.type === "item.completed") {
+        record.final = item.text;
+      }
+    } else if (event.type === "turn.failed" || event.type === "error") {
+      const err = obj(event.error);
+      record.failed = String(err.message ?? event.message ?? "error").slice(0, 300);
+    }
+  }
+  return record;
+}
 
 export const RULES = `You are working for Fiever, a voice assistant, on a copy of the user's project. The user is not watching.
 - Do only what the task asks. Keep changes small and focused.
@@ -290,15 +377,113 @@ function robotEnv(path?: () => string): NodeJS.ProcessEnv {
 export function codingRobot(deps: {
   jobFolder: (id: string) => string;
   model?: () => string;
+  /** Fiever's own API model (fallback when CLIs fail, or direct when runner === "api"). */
+  apiModel?: () => ChatModel;
   claudePlaces?: string[];
+  codexPlaces?: string[];
+  claudeRecent?: string[];
+  codexRecent?: string[];
   /** The PATH of the user's terminal, so the project's own tools are found. */
   path?: () => string;
 }): Robot {
+  const runCli = async (
+    cli: CliCoder,
+    job: Job,
+    copy: { path: string; branch: string; base: string },
+    answer: string | undefined,
+    resumeSession: string | undefined,
+    tools: RobotTools,
+  ): Promise<Outcome> => {
+    const places = cli === "claude" ? (deps.claudePlaces ?? CLAUDE_PLACES) : (deps.codexPlaces ?? CODEX_PLACES);
+    const bin = places.find((place) => existsSync(place));
+    const label = cli === "claude" ? "Claude Code" : "Codex";
+    if (!bin) return { kind: "failed", problem: `${label} isn't installed on this Mac. Install it, sign in, then try again.` };
+
+    const rules = job.fresh ? NEW_PROJECT_RULES : RULES;
+    const prompt = answer !== undefined && resumeSession
+      ? `The user answered: ${answer}`
+      : cli === "codex"
+        ? `${rules}\n\nYour task: ${job.brief}`
+        : `Your task: ${job.brief}`;
+    const args = cli === "claude"
+      ? claudeArguments({ model: deps.model?.() ?? "sonnet", ...(job.fresh ? { fresh: true } : {}), ...(answer !== undefined && resumeSession ? { resume: resumeSession } : {}) })
+      : codexArguments({ cwd: copy.path, ...(job.fresh ? { fresh: true } : {}), ...(answer !== undefined && resumeSession ? { resume: resumeSession } : {}) });
+
+    tools.progress(answer !== undefined ? "Carrying on with your answer" : job.fresh ? "Planning it" : "Reading the code");
+    const child = spawn(bin, args, {
+      cwd: copy.path,
+      env: robotEnv(deps.path),
+      stdio: ["pipe", "pipe", "pipe"],
+      detached: true, // its own process group, so Stop ends everything it started
+    });
+    let closed = false;
+    const signalGroup = (signal: NodeJS.Signals) => {
+      try {
+        if (child.pid) process.kill(-child.pid, signal);
+      } catch {
+        // Already gone.
+      }
+    };
+    const kill = () => {
+      signalGroup("SIGTERM");
+      setTimeout(() => {
+        if (!closed) signalGroup("SIGKILL");
+      }, 5000).unref();
+    };
+    tools.signal.addEventListener("abort", kill, { once: true });
+    child.stderr.on("data", (chunk: Buffer) => tools.log(`${cli} stderr ${chunk.toString().slice(0, 500)}`));
+    child.stdin.end(prompt);
+    const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
+    void exited.then(() => (closed = true));
+    const spawnFailed = new Promise<RunRecord>((resolve) =>
+      child.on("error", () => resolve({ commands: [], lastEdit: -1, failed: "could not start" })),
+    );
+    const reader = cli === "claude" ? readEvents : readCodexEvents;
+    const record = await Promise.race([reader(createInterface({ input: child.stdout }), tools.progress), spawnFailed]);
+    await exited;
+    tools.signal.removeEventListener("abort", kill);
+    tools.signal.throwIfAborted();
+
+    const said = finalAnswer(record.final);
+    if (record.failed || !said) {
+      tools.log(`${cli} ended: ${record.failed ?? "no final answer"}`);
+      if (record.failed === "could not start") return { kind: "failed", problem: `${label} couldn't be started.` };
+      if (record.failed && NOT_SIGNED_IN.test(record.failed)) {
+        return { kind: "failed", problem: cli === "claude" ? SIGN_IN : "Codex isn't signed in on this Mac. Sign in in Terminal, then try again." };
+      }
+      return { kind: "failed", problem: `${label} stopped without finishing. Its limit may be used up, or it may need you to sign in again.` };
+    }
+    if (said.status === "question" && said.question && record.session) {
+      const memory = cli === "codex" ? `${CODEX_MEMORY_PREFIX}${record.session}` : record.session;
+      return { kind: "question", question: { text: said.question, options: said.options }, memory };
+    }
+    if (said.status === "failed") return { kind: "failed", problem: said.summary || `${label} couldn't do it.` };
+
+    tools.progress("Wrapping up");
+    await commitLeftovers(copy.path, `Fiever: ${job.name}`, tools.signal);
+    const changes = await changesSince(copy.path, copy.base, tools.signal);
+    if (job.fresh && changes.files === 0) return { kind: "failed", problem: "It ended without making any files." };
+    if (changes.files === 0) return { kind: "done", result: { summary: `It didn't change anything. ${said.summary}`.trim() } };
+    const test = testEvidence(record, said.testCommand);
+    const page = join(copy.path, "index.html");
+    const file = job.fresh && existsSync(page) ? { file: page } : {};
+    return { kind: "done", result: { summary: said.summary, changes, ...file, ...(test ? { test } : {}) } };
+  };
+
   return {
     async run(job: Job, answer: string | undefined, tools: RobotTools): Promise<Outcome> {
-      const claude = (deps.claudePlaces ?? CLAUDE_PLACES).find((place) => existsSync(place));
-      if (!claude) return { kind: "failed", problem: "Claude Code isn't installed on this Mac. Install it, sign in, then try again." };
       if (!job.place) return { kind: "failed", problem: "No project folder was given." };
+
+      // If no API fallback is configured, fail early when no CLI is installed.
+      const hasClaude = (deps.claudePlaces ?? CLAUDE_PLACES).some((place) => existsSync(place));
+      const hasCodex = deps.codexPlaces
+        ? deps.codexPlaces.some((place) => existsSync(place))
+        : deps.claudePlaces
+          ? false
+          : CODEX_PLACES.some((place) => existsSync(place));
+      if (!hasClaude && !hasCodex && !deps.apiModel) {
+        return { kind: "failed", problem: "Claude Code isn't installed on this Mac. Install it, sign in, then try again." };
+      }
 
       let copy = job.copy;
       if (!copy || !existsSync(copy.path)) {
@@ -321,65 +506,43 @@ export function codingRobot(deps: {
         }
       }
 
-      const prompt = answer !== undefined && job.memory ? `The user answered: ${answer}` : `Your task: ${job.brief}`;
-      const args = claudeArguments({ model: deps.model?.() ?? "sonnet", ...(job.fresh ? { fresh: true } : {}), ...(answer !== undefined && job.memory ? { resume: job.memory } : {}) });
-      tools.progress(answer !== undefined ? "Carrying on with your answer" : job.fresh ? "Planning it" : "Reading the code");
-      const child = spawn(claude, args, {
-        cwd: copy.path,
-        env: robotEnv(deps.path),
-        stdio: ["pipe", "pipe", "pipe"],
-        detached: true, // its own process group, so Stop ends everything it started
-      });
-      let closed = false;
-      const signalGroup = (signal: NodeJS.Signals) => {
-        try {
-          if (child.pid) process.kill(-child.pid, signal);
-        } catch {
-          // Already gone.
+      // Resume with whichever runner asked the question.
+      if (answer !== undefined && job.memory) {
+        if (job.memory.startsWith(API_MEMORY_PREFIX)) {
+          if (!deps.apiModel) return { kind: "failed", problem: "No API model is available to resume this task." };
+          return runApiCoding(deps.apiModel(), job, copy, answer, job.memory.slice(API_MEMORY_PREFIX.length), tools);
         }
-      };
-      // Ask nicely first. Anything still running 5 seconds later (a test runner that ignores
-      // SIGTERM, say) is killed, so Stop and the time limit can't hang the job for good.
-      const kill = () => {
-        signalGroup("SIGTERM");
-        setTimeout(() => {
-          if (!closed) signalGroup("SIGKILL"); // also catches a grandchild still holding the pipes
-        }, 5000).unref();
-      };
-      tools.signal.addEventListener("abort", kill, { once: true });
-      child.stderr.on("data", (chunk: Buffer) => tools.log(`stderr ${chunk.toString().slice(0, 500)}`));
-      child.stdin.end(prompt);
-      const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
-      void exited.then(() => (closed = true));
-      const spawnFailed = new Promise<RunRecord>((resolve) =>
-        child.on("error", () => resolve({ commands: [], lastEdit: -1, failed: "could not start" })),
-      );
-      const record = await Promise.race([readEvents(createInterface({ input: child.stdout }), tools.progress), spawnFailed]);
-      await exited;
-      tools.signal.removeEventListener("abort", kill);
-      tools.signal.throwIfAborted();
-
-      const said = finalAnswer(record.final);
-      if (record.failed || !said) {
-        tools.log(`claude ended: ${record.failed ?? "no final answer"}`);
-        if (record.failed === "could not start") return { kind: "failed", problem: "Claude Code couldn't be started." };
-        if (record.failed && NOT_SIGNED_IN.test(record.failed)) return { kind: "failed", problem: SIGN_IN };
-        return { kind: "failed", problem: "Claude Code stopped without finishing. Its limit may be used up, or it may need you to sign in again." };
+        if (job.memory.startsWith(CODEX_MEMORY_PREFIX)) {
+          return runCli("codex", job, copy, answer, job.memory.slice(CODEX_MEMORY_PREFIX.length), tools);
+        }
+        return runCli("claude", job, copy, answer, job.memory, tools);
       }
-      if (said.status === "question" && said.question && record.session) {
-        return { kind: "question", question: { text: said.question, options: said.options }, memory: record.session };
-      }
-      if (said.status === "failed") return { kind: "failed", problem: said.summary || "Claude Code couldn't do it." };
 
-      tools.progress("Wrapping up");
-      await commitLeftovers(copy.path, `Fiever: ${job.name}`, tools.signal);
-      const changes = await changesSince(copy.path, copy.base, tools.signal);
-      if (job.fresh && changes.files === 0) return { kind: "failed", problem: "It ended without making any files." };
-      if (changes.files === 0) return { kind: "done", result: { summary: `It didn't change anything. ${said.summary}`.trim() } };
-      const test = testEvidence(record, said.testCommand);
-      const page = join(copy.path, "index.html");
-      const file = job.fresh && existsSync(page) ? { file: page } : {};
-      return { kind: "done", result: { summary: said.summary, changes, ...file, ...(test ? { test } : {}) } };
+      // Direct API mode when the user asked not to use Claude Code or Codex.
+      if (job.runner === "api") {
+        if (!deps.apiModel) return { kind: "failed", problem: "No API model is available for coding jobs." };
+        return runApiCoding(deps.apiModel(), job, copy, undefined, undefined, tools);
+      }
+
+      // First choice: Claude Code or Codex based on most recent use; fallback: Fiever's API model.
+      const order = pickCliOrder({ claudeRecent: deps.claudeRecent, codexRecent: deps.codexRecent });
+      const available = order.filter((cli) => (cli === "claude" ? hasClaude : hasCodex));
+      let lastFailure: Outcome = { kind: "failed", problem: "Claude Code isn't installed on this Mac. Install it, sign in, then try again." };
+
+      for (let i = 0; i < available.length; i++) {
+        const cli = available[i]!;
+        if (i > 0) tools.progress(cli === "codex" ? "Trying Codex" : "Trying Claude Code");
+        const outcome = await runCli(cli, job, copy, undefined, undefined, tools);
+        if (outcome.kind !== "failed") return outcome;
+        lastFailure = outcome;
+        tools.log(`${cli} failed, ${i + 1 < available.length ? "trying next CLI" : deps.apiModel ? "falling back to API" : "no fallback left"}: ${outcome.problem}`);
+      }
+
+      if (deps.apiModel) {
+        tools.progress("Using Fiever's API");
+        return runApiCoding(deps.apiModel(), job, copy, undefined, undefined, tools);
+      }
+      return lastFailure;
     },
   };
 }

@@ -136,6 +136,7 @@ const google = createGoogleAuth({
 const gmail = createGmail(google);
 /** One download for search and cards: a photo the search checked reaches its card at once. */
 const photo = createPhotoDownload();
+const claudeReady = claudeReadiness();
 const jobs = new JobManager({
   store: jobStore,
   robots: {
@@ -146,7 +147,10 @@ const jobs = new JobManager({
         weatherAbility({ weather: () => createOpenMeteo({ region }), city: () => city }),
       ],
     }),
-    coding: codingRobot({ jobFolder: (id) => jobStore.folderFor(id) }),
+    coding: codingRobot({
+      jobFolder: (id) => jobStore.folderFor(id),
+      apiModel: () => createModel(modelId, keys),
+    }),
     files: filesRobot({ model: () => createModel(CHEAP_MODEL, keys), jobFolder: (id) => jobStore.folderFor(id) }),
   },
 });
@@ -275,7 +279,12 @@ const runner = new TurnRunner({
       builds: { github, watcher: builds },
       gmail: () => gmail,
       jobs,
-      codingReady: claudeReadiness(),
+      codingReady: async () => {
+        const info = MODELS.find((m) => m.id === modelId) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
+        const hasKey = info.vendor === "anthropic" ? Boolean(keys.anthropic) : Boolean(keys.openai);
+        if (hasKey) return undefined;
+        return claudeReady();
+      },
       actions,
       memory,
     }),

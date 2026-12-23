@@ -56,6 +56,8 @@ export interface Job {
   place?: string;
   /** A coding job that builds a new project: `place` began empty, so there is no copy and no merge. */
   fresh?: boolean;
+  /** "auto": try Claude Code / Codex (most recently used first), then API fallback. "api": skip CLIs. */
+  runner?: "auto" | "api";
   /** The folder a research job saves its document in, when the user asked for one. */
   saveTo?: string;
   state: JobState;

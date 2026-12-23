@@ -6,7 +6,9 @@ import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Job, RobotTools } from "../src/jobs/types.ts";
-import { claudeArguments, claudeReadiness, codingRobot, describeTool, finalAnswer, readEvents, testEvidence } from "../src/robots/coding.ts";
+import { claudeArguments, claudeReadiness, codexArguments, codingRobot, describeTool, finalAnswer, pickCliOrder, readCodexEvents, readEvents, testEvidence } from "../src/robots/coding.ts";
+import { safeProjectPath } from "../src/robots/apiCoding.ts";
+import type { ChatModel } from "../src/models/types.ts";
 import { branchFor, makeCopy, merge } from "../src/robots/projectCopy.ts";
 
 const run = (folder: string, ...args: string[]) => execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" });
@@ -255,5 +257,135 @@ echo '{"type":"result","subtype":"success","session_id":"s9","result":"{\\"statu
     const robot = codingRobot({ jobFolder: () => tmpdir(), claudePlaces: ["/no/claude"] });
     const outcome = await robot.run({ place: "/x" } as Job, undefined, tools());
     expect(outcome).toMatchObject({ kind: "failed", problem: expect.stringContaining("isn't installed") });
+  });
+});
+
+describe("Codex ordering and API fallback", () => {
+  it("orders Claude Code and Codex by most recent history mtime", () => {
+    const dir = mkdtempSync(join(tmpdir(), "hist-"));
+    const claudeFile = join(dir, "claude.jsonl");
+    const codexFile = join(dir, "codex.jsonl");
+    writeFileSync(claudeFile, "{}\n");
+    writeFileSync(codexFile, "{}\n");
+    const now = Date.now() / 1000;
+    execFileSync("touch", ["-t", "202612201200", claudeFile]);
+    execFileSync("touch", ["-t", "202612211200", codexFile]);
+    expect(pickCliOrder({ claudeRecent: [claudeFile], codexRecent: [codexFile] })).toEqual(["codex", "claude"]);
+    execFileSync("touch", ["-t", "202612221200", claudeFile]);
+    expect(pickCliOrder({ claudeRecent: [claudeFile], codexRecent: [codexFile] })).toEqual(["claude", "codex"]);
+    expect(now).toBeGreaterThan(0);
+  });
+
+  it("reads Codex JSONL events and builds safe exec arguments", async () => {
+    const args = codexArguments({ cwd: "/tmp/proj" });
+    expect(args).toEqual(["exec", "--json", "--sandbox", "workspace-write", "--skip-git-repo-check", "-C", "/tmp/proj", "-"]);
+    expect(codexArguments({ cwd: "/tmp/proj", resume: "t123" })).toEqual(["exec", "resume", "--json", "--skip-git-repo-check", "t123", "-"]);
+
+    async function* lines() {
+      yield JSON.stringify({ type: "thread.started", thread_id: "t42" });
+      yield JSON.stringify({ type: "item.started", item: { type: "command_execution", command: "npm test" } });
+      yield JSON.stringify({ type: "item.completed", item: { type: "command_execution", command: "npm test", exit_code: 0 } });
+      yield JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: '{"status":"done","summary":"Built it."}' } });
+    }
+    const progress: string[] = [];
+    const record = await readCodexEvents(lines(), (t) => progress.push(t));
+    expect(progress).toEqual(["Running the tests"]);
+    expect(record.session).toBe("t42");
+    expect(finalAnswer(record.final)).toMatchObject({ status: "done", summary: "Built it." });
+  });
+
+  it("blocks path traversal outside the project folder", () => {
+    const root = mkdtempSync(join(tmpdir(), "safe-"));
+    expect(safeProjectPath(root, "index.html")).toBeDefined();
+    expect(safeProjectPath(root, "../escape.txt")).toBeUndefined();
+    expect(safeProjectPath(root, "/etc/passwd")).toBeUndefined();
+  });
+
+  it("falls back to Fiever's API model when Claude Code fails", async () => {
+    const place = mkdtempSync(join(tmpdir(), "new-"));
+    const fake = join(mkdtempSync(join(tmpdir(), "bin-")), "claude");
+    writeFileSync(
+      fake,
+      `#!/bin/sh
+cat > /dev/null
+echo '{"type":"result","subtype":"success","is_error":true,"result":"Usage limit reached"}'
+`,
+    );
+    chmodSync(fake, 0o755);
+
+    let step = 0;
+    const apiModel: ChatModel = {
+      async *stream() {
+        step++;
+        if (step === 1) {
+          yield {
+            calls: [{ id: "c1", name: "write_file", input: { path: "index.html", content: "<h1>Hello</h1>\n" } }],
+            replay: null,
+          };
+        } else {
+          yield {
+            calls: [{ id: "c2", name: "finish", input: { summary: "Built index.html via API." } }],
+            replay: null,
+          };
+        }
+      },
+    };
+
+    const progress: string[] = [];
+    const robot = codingRobot({
+      jobFolder: () => tmpdir(),
+      claudePlaces: [fake],
+      codexPlaces: ["/no/codex"],
+      apiModel: () => apiModel,
+    });
+    const outcome = await robot.run(
+      { id: "job-api-1", name: "API page", brief: "Make an HTML page.", place, fresh: true, answers: [] } as unknown as Job,
+      undefined,
+      tools(progress),
+    );
+    expect(outcome).toEqual({
+      kind: "done",
+      result: { summary: "Built index.html via API.", changes: { files: 1, added: 1, removed: 0 }, file: join(place, "index.html") },
+    });
+    expect(progress).toContain("Using Fiever's API");
+    expect(readFileSync(join(place, "index.html"), "utf8")).toBe("<h1>Hello</h1>\n");
+  });
+
+  it("skips CLIs directly when runner is api", async () => {
+    const place = mkdtempSync(join(tmpdir(), "new-"));
+    const fake = join(mkdtempSync(join(tmpdir(), "bin-")), "claude");
+    writeFileSync(fake, "#!/bin/sh\nexit 99\n");
+    chmodSync(fake, 0o755);
+
+    let step = 0;
+    const apiModel: ChatModel = {
+      async *stream() {
+        step++;
+        if (step === 1) {
+          yield {
+            calls: [{ id: "c1", name: "write_file", input: { path: "index.html", content: "<h1>Direct</h1>\n" } }],
+            replay: null,
+          };
+        } else {
+          yield {
+            calls: [{ id: "c2", name: "finish", input: { summary: "Created directly." } }],
+            replay: null,
+          };
+        }
+      },
+    };
+
+    const robot = codingRobot({
+      jobFolder: () => tmpdir(),
+      claudePlaces: [fake],
+      codexPlaces: ["/no/codex"],
+      apiModel: () => apiModel,
+    });
+    const outcome = await robot.run(
+      { id: "job-api-2", name: "Direct page", brief: "Make it.", place, fresh: true, runner: "api", answers: [] } as unknown as Job,
+      undefined,
+      tools(),
+    );
+    expect(outcome).toMatchObject({ kind: "done", result: { summary: "Created directly.", file: join(place, "index.html") } });
   });
 });
