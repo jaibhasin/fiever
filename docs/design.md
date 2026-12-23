@@ -141,6 +141,19 @@ One black card grows out of the notch. `NotchStage` in FieverCore decides which 
 - It is built natively in SwiftUI with Mac-style spring motion.
 - It follows the system's Reduce Motion setting.
 
+### The Settings window (redesigned 23 December 2026)
+
+A sidebar with five panes: General, Voice, Screen, Memory and Accounts. It opens from the menu bar icon or the gear in
+the notch's home, and by itself on the first run.
+
+- **Nothing to save.** Every change counts at once.
+- **One next step.** The card at the top says "Fiever is ready", or else the first thing in the way: a key, the microphone
+  or Accessibility. `SetupStep` in FieverCore decides which.
+- **Keys say whether they work.** A pasted key is checked with its service first, and a refused one never replaces a good
+  one. The check is free (`helper/src/settings/keyCheck.ts`).
+- **Voices are picked by ear.** Each has a play button.
+- A choice that can't work yet, such as a Claude model without an Anthropic key, says so where it is made.
+
 ---
 
 ## 4. Seeing your screen and the red marker
@@ -389,7 +402,7 @@ AI's instructions.
   your Mac account can read. They never go to an AI from there, and logs still hold no words.
 - Audio goes to Sarvam, snapshots and text go to OpenAI or Anthropic, spoken lines go to Fish Audio,
   and search queries go to Brave.
-- API keys are typed in Settings and kept in the macOS Keychain. During development they can also come from the project's
+- API keys are typed in Settings, checked with their service, and kept in the macOS Keychain. During development they can also come from the project's
   `.env` file, which Git ignores.
 - Terminal commands that only read run freely. If it is unclear whether a command can be undone, it needs your click.
 

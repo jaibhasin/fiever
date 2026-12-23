@@ -30,6 +30,13 @@ export const ApiKeys = z.object({
 });
 export type ApiKeys = z.infer<typeof ApiKeys>;
 
+/** One of the services that need a key. The names are the ones in ApiKeys. */
+const keyService = z.enum(["sarvam", "fish", "openai", "anthropic", "brave"]);
+export type KeyService = z.infer<typeof keyService>;
+/** See settings/keyCheck.ts. */
+const keyResult = z.enum(["works", "refused", "unsure", "missing"]);
+export type KeyResult = z.infer<typeof keyResult>;
+
 /** Where a window can go on its screen. */
 export const WINDOW_SPOTS = ["left", "right", "top", "bottom", "full", "center", "topLeft", "topRight", "bottomLeft", "bottomRight", "minimize"] as const;
 /** A local date, or a local date and time, such as "2026-12-20" or "2026-12-20T18:00". */
@@ -166,8 +173,12 @@ export const AppMessage = z.discriminatedUnion("type", [
     /** asking: macOS is asking the user for permission to use the location right now. */
     error: z.enum(["asking", "not_allowed", "not_found", "failed"]).optional(),
   }),
-  /** Settings > Gmail > Disconnect: sign out of Google and revoke Fiever's access there. */
+  /** Settings > Accounts > Gmail > Disconnect: sign out of Google and revoke Fiever's access there. */
   z.object({ type: z.literal("google.disconnect") }),
+  /** Settings: does this key work? Without `key`, the one in use now, which may come from .env. */
+  z.object({ type: z.literal("key.check"), id: z.string().max(60), service: keyService, key: z.string().max(500).optional() }),
+  /** Settings: say one short sentence in this voice. A new one stops the one before. */
+  z.object({ type: z.literal("voice.try"), id: z.string().max(60), voiceId: z.string().max(100) }),
   /** The user closed a live widget, such as a build. Stop updating it. */
   z.object({ type: z.literal("widget.closed"), id: z.string().max(200) }),
   /** The user pressed a button on a robot in the dock. The helper checks that it is really offered. */
@@ -221,6 +232,12 @@ export type AppMessage = z.infer<typeof AppMessage>;
 
 export const HelperMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("ready") }),
+  /** The answer to key.check with the same id. */
+  z.object({ type: z.literal("key.checked"), id: z.string(), result: keyResult }),
+  /** The sound for voice.try with the same id, at 24 kHz, in pieces. */
+  z.object({ type: z.literal("voice.sample"), id: z.string(), pcm }),
+  /** No more sound. message: what went wrong, if it didn't work. */
+  z.object({ type: z.literal("voice.sampleEnd"), id: z.string(), message: z.string().optional() }),
   z.object({ type: z.literal("turn.transcribed"), turnId }),
   /** A piece of one spoken line at 24 kHz. A line usually arrives in many pieces. */
   z.object({ type: z.literal("turn.speech"), turnId, line, pcm }),

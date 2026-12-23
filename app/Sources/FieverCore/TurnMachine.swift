@@ -468,6 +468,8 @@ public struct TurnMachine: Sendable {
       return [.placeWidgets(anchor, besideVideo: besideVideo, size)]
     case .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
       return []  // AppController handles these itself. They don't change the turn.
+    case .keyChecked, .voiceSample, .voiceSampleEnd:
+      return []  // for the Settings window
     case .walkStep(let id, let step):
       guard id == turnId else { return [] }
       return [.watchWalk(step)]

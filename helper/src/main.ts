@@ -23,6 +23,9 @@ import { searchAbility } from "./abilities/search.ts";
 import { weatherAbility } from "./abilities/weather.ts";
 import { AppActions } from "./actions/appActions.ts";
 import { createGitHub } from "./builds/github.ts";
+import { messageFor } from "./errors.ts";
+import { checkKey } from "./settings/keyCheck.ts";
+import { sampleFor } from "./settings/voiceSample.ts";
 import { createGoogleAuth } from "./google/auth.ts";
 import { createGmail } from "./google/gmail.ts";
 import { keychainSecret } from "./google/keychain.ts";
@@ -283,6 +286,23 @@ const runner = new TurnRunner({
   log: (event, ms) => log(`${event} ${Math.round(ms)} ms`),
 });
 
+/** The sample that is being made. Only one at a time: pressing play on another voice stops it. */
+let sample: AbortController | undefined;
+
+/** Settings > Voice > play. */
+async function tryVoice(id: string, voice: string) {
+  sample?.abort();
+  const mine = (sample = new AbortController());
+  try {
+    for await (const pcm of createVoice(voice, keys).speak(sampleFor(voice), mine.signal)) {
+      send({ type: "voice.sample", id, pcm: Buffer.from(pcm).toString("base64") });
+    }
+    if (!mine.signal.aborted) send({ type: "voice.sampleEnd", id });
+  } catch (error) {
+    if (!mine.signal.aborted) send({ type: "voice.sampleEnd", id, message: messageFor(error) });
+  }
+}
+
 function handle(message: AppMessage): void {
   switch (message.type) {
     case "configure":
@@ -334,6 +354,15 @@ function handle(message: AppMessage): void {
       break;
     case "widget.closed":
       builds.closed(message.id);
+      break;
+    case "key.check":
+      // checkKey never throws, whatever the service answers.
+      void checkKey(message.service, message.key ?? keys[message.service]).then((result) =>
+        send({ type: "key.checked", id: message.id, result }),
+      );
+      break;
+    case "voice.try":
+      void tryVoice(message.id, message.voiceId);
       break;
     case "google.disconnect":
       void google.disconnect?.().then(

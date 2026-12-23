@@ -142,6 +142,7 @@ private enum Field: String, CodingKey {
   case jobId, textBox, summary
   case options, entries
   case item, windows
+  case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
 
@@ -169,8 +170,12 @@ public enum AppMessage: Equatable, Sendable {
   case turnCancel(turnId: String, linesPlayed: Int)
   /// The answer to placesFind with the same id.
   case placesFound(id: String, answer: PlacesAnswer)
-  /// Settings > Gmail > Disconnect: the helper signs out of Google and revokes Fiever's access.
+  /// Settings > Accounts > Gmail > Disconnect: the helper signs out of Google and revokes Fiever's access.
   case googleDisconnect
+  /// Settings: does this key work? Without a key, the one in use now. Answered by keyChecked.
+  case keyCheck(id: String, service: KeyService, key: String? = nil)
+  /// Settings: say one short sentence in this voice. Answered by voiceSample and voiceSampleEnd.
+  case voiceTry(id: String, voiceId: String)
   /// The user closed a live widget. The helper stops updating it.
   case widgetClosed(id: String)
   /// The user pressed a button on a robot in the dock.
@@ -201,6 +206,8 @@ extension AppMessage: Codable {
     case placesFound = "places.found"
     case widgetClosed = "widget.closed"
     case googleDisconnect = "google.disconnect"
+    case keyCheck = "key.check"
+    case voiceTry = "voice.try"
     case jobDo = "job.do"
     case jobAnswer = "job.answer"
     case appDid = "app.did"
@@ -236,6 +243,12 @@ extension AppMessage: Codable {
       self = .widgetClosed(id: try box.decode(String.self, forKey: .id))
     case .googleDisconnect:
       self = .googleDisconnect
+    case .keyCheck:
+      self = .keyCheck(
+        id: try box.decode(String.self, forKey: .id), service: try box.decode(KeyService.self, forKey: .service),
+        key: try box.decodeIfPresent(String.self, forKey: .key))
+    case .voiceTry:
+      self = .voiceTry(id: try box.decode(String.self, forKey: .id), voiceId: try box.decode(String.self, forKey: .voiceId))
     case .jobDo:
       self = .jobDo(id: try box.decode(String.self, forKey: .id), button: try box.decode(JobButton.self, forKey: .button))
     case .jobAnswer:
@@ -338,6 +351,15 @@ extension AppMessage: Codable {
       try box.encodeIfPresent(answer.error, forKey: .error)
     case .googleDisconnect:
       try box.encode(Kind.googleDisconnect, forKey: .type)
+    case .keyCheck(let id, let service, let key):
+      try box.encode(Kind.keyCheck, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(service, forKey: .service)
+      try box.encodeIfPresent(key, forKey: .key)
+    case .voiceTry(let id, let voiceId):
+      try box.encode(Kind.voiceTry, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(voiceId, forKey: .voiceId)
     case .widgetClosed(let id):
       try box.encode(Kind.widgetClosed, forKey: .type)
       try box.encode(id, forKey: .id)
@@ -377,6 +399,12 @@ extension AppMessage: Codable {
 
 public enum HelperMessage: Equatable, Sendable {
   case ready
+  /// The answer to keyCheck with the same id.
+  case keyChecked(id: String, result: KeyResult)
+  /// A piece of the sound for voiceTry with the same id, at 24 kHz.
+  case voiceSample(id: String, pcm: Data)
+  /// No more sound for that sample. message: what went wrong, if it didn't work.
+  case voiceSampleEnd(id: String, message: String? = nil)
   case turnTranscribed(turnId: String)
   /// A piece of one spoken line at 24 kHz. A line usually arrives in many pieces.
   case turnSpeech(turnId: String, line: Int, pcm: Data)
@@ -429,6 +457,9 @@ public enum HelperMessage: Equatable, Sendable {
 extension HelperMessage: Codable {
   private enum Kind: String, Codable {
     case ready
+    case keyChecked = "key.checked"
+    case voiceSample = "voice.sample"
+    case voiceSampleEnd = "voice.sampleEnd"
     case turnTranscribed = "turn.transcribed"
     case turnSpeech = "turn.speech"
     case turnSpeechEnd = "turn.speechEnd"
@@ -462,6 +493,17 @@ extension HelperMessage: Codable {
     switch kind {  // These don't belong to a turn, so they have no turnId.
     case .ready:
       self = .ready
+      return
+    case .keyChecked:
+      self = .keyChecked(
+        id: try box.decode(String.self, forKey: .id), result: try box.decode(KeyResult.self, forKey: .result))
+      return
+    case .voiceSample:
+      self = .voiceSample(id: try box.decode(String.self, forKey: .id), pcm: try box.decode(Data.self, forKey: .pcm))
+      return
+    case .voiceSampleEnd:
+      self = .voiceSampleEnd(
+        id: try box.decode(String.self, forKey: .id), message: try box.decodeIfPresent(String.self, forKey: .message))
       return
     case .placesFind:
       self = .placesFind(
@@ -499,7 +541,7 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -564,6 +606,18 @@ extension HelperMessage: Codable {
     }
     switch self {
     case .ready: try start(.ready, nil)
+    case .keyChecked(let id, let result):
+      try start(.keyChecked, nil)
+      try box.encode(id, forKey: .id)
+      try box.encode(result, forKey: .result)
+    case .voiceSample(let id, let pcm):
+      try start(.voiceSample, nil)
+      try box.encode(id, forKey: .id)
+      try box.encode(pcm, forKey: .pcm)
+    case .voiceSampleEnd(let id, let message):
+      try start(.voiceSampleEnd, nil)
+      try box.encode(id, forKey: .id)
+      try box.encodeIfPresent(message, forKey: .message)
     case .turnTranscribed(let turnId): try start(.turnTranscribed, turnId)
     case .turnSpeech(let turnId, let line, let pcm):
       try start(.turnSpeech, turnId)

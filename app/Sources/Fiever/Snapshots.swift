@@ -1,5 +1,5 @@
-// Draws Fiever's native parts into PNG files: the notch in each state, the agent dock and a build
-// card. Run with FIEVER_SNAPSHOTS=folder (see main.swift). Nothing here runs in normal use.
+// Draws Fiever's native parts into PNG files: the notch in each state, the agent dock, a build card and
+// Settings. Run with FIEVER_SNAPSHOTS=folder (see main.swift). Nothing here runs in normal use.
 // Each picture is also printed to standard output between SNAPSHOT-BEGIN and SNAPSHOT-END lines, as
 // base64, because some places can read a build's log but not its downloads.
 
@@ -79,7 +79,7 @@ enum Snapshots {
         ],
         url: "https://github.com/jaibhasin/fiever/actions/runs/1", startedAt: minutesAgo(1.5), updatedAt: minutesAgo(0)))
     save(Desktop { LiveCards(model: builds, open: { _ in }, close: { _ in }) }, "build-card", in: folder)
-    renderSettings(to: folder)
+    SettingsSnapshots.render(to: folder)
   }
 
   /// Every card that hangs from the notch, and the docking robot at four moments of its flight.
@@ -129,41 +129,6 @@ enum Snapshots {
       $0.entries = entries
     }
     card("home-empty", .home) { $0.jobs = [] }
-  }
-
-  /// Settings in a real window, because its switches and buttons are AppKit controls that
-  /// ImageRenderer can't draw. Light and dark, with a memory that holds a few things.
-  static func renderSettings(to folder: URL) {
-    for (name, look) in [("settings-light", NSAppearance.Name.aqua), ("settings-dark", .darkAqua)] {
-      let view = SettingsView(settings: SettingsStore(), factCount: 14, onSave: {})
-      let hosting = NSHostingView(rootView: view)
-      let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
-      window.appearance = NSAppearance(named: look)
-      window.contentView = hosting
-      window.setContentSize(hosting.fittingSize)
-      window.setFrameOrigin(NSPoint(x: -20000, y: -20000))
-      window.orderFrontRegardless()
-      hosting.layoutSubtreeIfNeeded()
-      RunLoop.current.run(until: Date().addingTimeInterval(0.5))  // let the form lay itself out
-      // Drawn at twice the size, like a Retina screen, whatever screen the build machine has.
-      let size = hosting.bounds.size
-      guard size.width > 0, size.height > 0,
-        let bitmap = NSBitmapImageRep(
-          bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2), bitsPerSample: 8,
-          samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)
-      else {
-        print("SNAPSHOT-FAILED \(name)")
-        continue
-      }
-      bitmap.size = size
-      hosting.cacheDisplay(in: hosting.bounds, to: bitmap)
-      window.orderOut(nil)
-      guard let png = bitmap.representation(using: .png, properties: [:]) else {
-        print("SNAPSHOT-FAILED \(name)")
-        continue
-      }
-      write(png, "\(name).png", in: folder)
-    }
   }
 
   // ---- the canvas: Fiever's pen over a made-up desktop ----
@@ -477,7 +442,7 @@ enum Snapshots {
   }
 
   /// Saves the picture, and prints it to the build's log too (see the top of this file).
-  private static func write(_ png: Data, _ file: String, in folder: URL) {
+  static func write(_ png: Data, _ file: String, in folder: URL) {
     try? png.write(to: folder.appending(path: file))
     print("SNAPSHOT-BEGIN \(file)")
     let text = png.base64EncodedString()

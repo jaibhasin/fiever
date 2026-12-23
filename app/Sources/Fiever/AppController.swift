@@ -34,6 +34,9 @@ final class AppController {
   @ObservationIgnored var onSettings: () -> Void = {}
 
   @ObservationIgnored private let settings: SettingsStore
+  /// What the Settings window looks at. It lives here because its key checks and voice samples go
+  /// through the helper.
+  @ObservationIgnored let settingsModel: SettingsModel
   @ObservationIgnored private var machine = TurnMachine(makeId: { UUID().uuidString })
   @ObservationIgnored private let hotkey = HotkeyMonitor()
   @ObservationIgnored private let mic = MicRecorder()
@@ -83,6 +86,7 @@ final class AppController {
 
   init(settings: SettingsStore) {
     self.settings = settings
+    settingsModel = SettingsModel(store: settings)
     screen = ScreenWatcher(settings: settings)
   }
 
@@ -180,6 +184,10 @@ final class AppController {
       // The user already knows about a card they cancelled or left alone.
       if status == .done || status == .failed { self?.handle(.cardFinished) }
     }
+    settings.onChanged = { [weak self] in self?.settingsChanged() }
+    settingsModel.keys.send = { [weak self] in self?.helper.send($0) ?? false }
+    settingsModel.preview.send = { [weak self] in self?.helper.send($0) ?? false }
+    settingsModel.disconnectGmail = { [weak self] in _ = self?.helper.send(.googleDisconnect) }
     // The settings must be the helper's first message, or a quick question would miss the keys.
     helper.onStarted = { [weak self] in self?.settingsChanged() }
     helper.onMessage = { [weak self] in self?.received($0) }
@@ -279,12 +287,7 @@ final class AppController {
   }
 
   /// Send the current keys, model and voice. The helper keeps the conversation.
-  /// Settings > Gmail > Disconnect.
-  func disconnectGoogle() {
-    helper.send(.googleDisconnect)
-  }
-
-  func settingsChanged() {
+  private func settingsChanged() {
     let city = cleanCity(settings.city)
     helper.send(
       .configure(
@@ -307,6 +310,9 @@ final class AppController {
         self.helper.send(.appDid(id: id, result: result))
       }
     case .appCancel(let id): actions.cancel(id)
+    case .keyChecked(let id, let result): settingsModel.keys.received(id: id, result: result)
+    case .voiceSample(let id, let pcm): settingsModel.preview.received(id: id, pcm: pcm)
+    case .voiceSampleEnd(let id, let message): settingsModel.preview.ended(id: id, message: message)
     case .jobs(let jobs): robotsChanged(jobs)
     case .history(let entries): if dock.model.entries != entries { dock.model.entries = entries }
     case .widgetUpdate(let widget):
@@ -342,6 +348,7 @@ final class AppController {
     lastWords?.cancel()
     guard action == .commit else {
       guard action == .start else { return handle(.hotkey(action)) }
+      settingsModel.preview.stop()  // or the microphone would hear it
       helper.wakeIfStopped()  // it starts with the settings, so this turn's messages come after them
       onTurnStarted()
       // The user is asking something. The walkthrough waits: the answer may carry it on, or end it.

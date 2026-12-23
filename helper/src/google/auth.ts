@@ -45,7 +45,7 @@ export interface GoogleAuth {
   /** Google refused this access token: don't hand it out again. */
   forget?(token: string): void;
   /**
-   * Settings > Gmail > Disconnect: revoke Fiever's access at Google (best effort), then forget the
+   * Settings > Accounts > Gmail > Disconnect: revoke Fiever's access at Google (best effort), then forget the
    * account here. True if Google confirmed the revoke.
    */
   disconnect?(): Promise<boolean>;

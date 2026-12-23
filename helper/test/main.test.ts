@@ -120,3 +120,13 @@ it("reads an 8 MB screen message quickly, although it arrives in small pieces", 
   // It must have been understood, not thrown away as an unknown line.
   expect(helper.stderr()).not.toContain("ignored");
 });
+
+it("answers Settings: a key that isn't there is missing, and a voice without a key says so", async () => {
+  const helper = startHelper(join(folder, "test.env"));
+  await helper.next(); // ready
+  await helper.next(); // the saved conversation, empty here
+  helper.write({ type: "key.check", id: "k1", service: "sarvam" });
+  expect(await helper.next()).toEqual({ type: "key.checked", id: "k1", result: "missing" });
+  helper.write({ type: "voice.try", id: "v1", voiceId: "ishita" });
+  expect(await helper.next()).toEqual({ type: "voice.sampleEnd", id: "v1", message: "Add your Sarvam key in Settings." });
+});

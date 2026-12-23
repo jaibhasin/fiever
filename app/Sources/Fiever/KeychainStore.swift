@@ -22,6 +22,15 @@ enum KeychainStore {
     return keys
   }
 
+  /// Whether Fiever is signed in to Gmail. The helper keeps that sign-in (helper/src/google/keychain.ts).
+  /// This only looks whether it is there and never reads it, so macOS has nothing to ask.
+  static var hasGmail: Bool {
+    ["app.fiever.google", "app.fievur.google"].contains { service in
+      let query = [kSecClass: kSecClassGenericPassword, kSecAttrService: service, kSecAttrAccount: "gmail"] as CFDictionary
+      return SecItemCopyMatching(query, nil) == errSecSuccess
+    }
+  }
+
   private static func read(_ item: [String: Any]) -> ApiKeys? {
     var query = item
     query[kSecReturnData as String] = true

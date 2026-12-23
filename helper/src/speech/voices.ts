@@ -4,7 +4,7 @@
  *   "ishita", "amelia_en_conversational" ──▶ Sarvam (the default, starts sooner)
  *   "536d3a5e000945adb7038665781a4aca"   ──▶ Fish Audio (its ids are 32 hex digits)
  *
- * The choices shown to the user are in app/Sources/Fiever/SettingsView.swift (VoiceChoice).
+ * The choices shown to the user are in app/Sources/Fiever/Settings/SettingsStore.swift (VoiceChoice).
  */
 import type { ApiKeys } from "../protocol.ts";
 import { createFish } from "./fish.ts";

@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private lazy var controller = AppController(settings: settings)
   private var notch: NotchPanel?
   private var statusItem: NSStatusItem?
-  private var settingsWindow: NSWindow?
+  private lazy var settingsWindow = SettingsWindow(model: controller.settingsModel)
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     // An app that hangs would otherwise hold each Accessibility question for 6 seconds, freezing the
@@ -59,24 +59,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
     let editItem = NSMenuItem()
     editItem.submenu = edit
+    // The same goes for Cmd+W and Cmd+M in the Settings window.
+    let windows = NSMenu(title: "Window")
+    windows.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+    windows.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+    let windowsItem = NSMenuItem()
+    windowsItem.submenu = windows
     let main = NSMenu()
     main.addItem(NSMenuItem())
     main.addItem(editItem)
+    main.addItem(windowsItem)
     NSApp.mainMenu = main
   }
 
-  @objc private func openSettings() {
-    if settingsWindow == nil {
-      var view = SettingsView(settings: settings) { [weak self] in self?.controller.settingsChanged() }
-      view.onDisconnectGmail = { [weak self] in self?.controller.disconnectGoogle() }
-      let window = NSWindow(contentViewController: NSHostingController(rootView: view))
-      window.title = "Fiever Settings"
-      window.styleMask = [.titled, .closable]
-      window.isReleasedWhenClosed = false
-      window.center()
-      settingsWindow = window
-    }
-    NSApp.activate()
-    settingsWindow?.makeKeyAndOrderFront(nil)
-  }
+  @objc private func openSettings() { settingsWindow.show() }
 }

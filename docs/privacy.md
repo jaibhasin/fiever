@@ -13,7 +13,7 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
   are on that list from the start.
 - The menu bar is never in a snapshot, because it names the app in front. While an app on that list
   is running, the Dock and notifications are left out too.
-- To stop all snapshots, switch off **Let Fiever see my screen** in Settings.
+- To stop all snapshots, switch off **Let Fiever see my screen** in Settings > Screen.
 
 ## What it sends when it looks things up
 
@@ -29,6 +29,13 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - Your city, if you saved one, the date and your region go to OpenAI or Anthropic with every question.
 - The AI never sees the links. A page opens only when you click its card.
 - Results are kept only in memory, and are gone when Fiever quits.
+
+## Your keys
+
+- Keys are kept in your Mac's Keychain. Each one goes only to its own service.
+- Settings asks each service whether its key works, when you open Settings and when you add a key. Nothing
+  else is sent, and it costs nothing.
+- Pressing play beside a voice sends one ready-made sentence to Sarvam or Fish Audio, like a very short answer.
 
 ## What it remembers
 

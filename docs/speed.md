@@ -33,7 +33,7 @@ The snapshots were ready-made pictures, so the time the app needs to capture the
 
 ## Normal or fast
 
-GPT-6 Luna at normal speed is the default. Settings > Agent > Speed switches spoken answers to the company's
+GPT-6 Luna at normal speed is the default. Settings > General > Speed switches spoken answers to the company's
 fast mode: the same model, writing sooner, at twice the price. Background robots and learning always run at
 normal speed. Prices are in US dollars per million tokens (input / output), from OpenAI's and Anthropic's own
 pages on 23 December 2026:

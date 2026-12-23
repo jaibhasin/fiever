@@ -17,7 +17,7 @@ export interface ModelInfo {
   fast?: boolean;
 }
 
-/** Keep in step with ModelChoice in app/Sources/Fiever/SettingsView.swift. */
+/** Keep in step with ModelChoice in app/Sources/Fiever/Settings/SettingsStore.swift. */
 export const MODELS: readonly ModelInfo[] = [
   { id: "gpt-6-luna", label: "GPT-6 Luna", vendor: "openai", fast: true },
   { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", vendor: "openai", fast: true },
