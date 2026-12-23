@@ -10,6 +10,9 @@ New to Fiever? Hold **Control + Option**, say one of these, then let go.
 | "Plan four days in Kyoto" | A map of the sights, and photos for each day |
 | "Do I need an umbrella tomorrow?" | The answer, and a card with the week's weather |
 
+After a 3D answer, point at the notch. The answer is in the list with a small picture: the arrow beside it saves a
+video of it, with the voice and captions, to Downloads.
+
 ## Show it what you mean
 
 Keep holding the keys, then press and drag on the trackpad to circle something on your screen.

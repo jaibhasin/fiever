@@ -408,7 +408,8 @@ public enum HelperMessage: Equatable, Sendable {
   case turnTranscribed(turnId: String)
   /// A piece of one spoken line at 24 kHz. A line usually arrives in many pieces.
   case turnSpeech(turnId: String, line: Int, pcm: Data)
-  case turnSpeechEnd(turnId: String, line: Int)
+  /// No more sound for this line. `text` is its words, for the captions of a clip (Take.swift).
+  case turnSpeechEnd(turnId: String, line: Int, text: String? = nil)
   /// One statement of the 3D drawing, such as a part or a label. It appears while `line` is spoken.
   case turnDrawing(turnId: String, line: Int, code: String)
   /// Where card `number` leads. Opened only when the user clicks that card.
@@ -447,6 +448,9 @@ public enum HelperMessage: Equatable, Sendable {
   case walkLook(turnId: String, walkId: String)
   /// The walkthrough is over. It belongs to no turn, because it can end after its turn did.
   case walkEnd(walkId: String, reason: WalkEndReason)
+  /// One short sentence for the notch, such as "Can't reach Sarvam. Using your Mac's voice." It
+  /// belongs to no turn, and an answer that is going on just carries on.
+  case notice(message: String)
   case turnDone(turnId: String)
   /// Nothing was said.
   case turnEmpty(turnId: String)
@@ -482,6 +486,7 @@ extension HelperMessage: Codable {
     case walkStep = "walk.step"
     case walkLook = "walk.look"
     case walkEnd = "walk.end"
+    case notice
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
     case turnFailed = "turn.failed"
@@ -504,6 +509,9 @@ extension HelperMessage: Codable {
     case .voiceSampleEnd:
       self = .voiceSampleEnd(
         id: try box.decode(String.self, forKey: .id), message: try box.decodeIfPresent(String.self, forKey: .message))
+      return
+    case .notice:
+      self = .notice(message: try box.decode(String.self, forKey: .message))
       return
     case .placesFind:
       self = .placesFind(
@@ -541,7 +549,7 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -564,7 +572,9 @@ extension HelperMessage: Codable {
     case .turnSpeech:
       self = .turnSpeech(
         turnId: turnId, line: try box.decode(Int.self, forKey: .line), pcm: try box.decode(Data.self, forKey: .pcm))
-    case .turnSpeechEnd: self = .turnSpeechEnd(turnId: turnId, line: try box.decode(Int.self, forKey: .line))
+    case .turnSpeechEnd:
+      self = .turnSpeechEnd(
+        turnId: turnId, line: try box.decode(Int.self, forKey: .line), text: try box.decodeIfPresent(String.self, forKey: .text))
     case .turnDrawing:
       self = .turnDrawing(
         turnId: turnId, line: try box.decode(Int.self, forKey: .line), code: try box.decode(String.self, forKey: .code))
@@ -618,14 +628,18 @@ extension HelperMessage: Codable {
       try start(.voiceSampleEnd, nil)
       try box.encode(id, forKey: .id)
       try box.encodeIfPresent(message, forKey: .message)
+    case .notice(let message):
+      try start(.notice, nil)
+      try box.encode(message, forKey: .message)
     case .turnTranscribed(let turnId): try start(.turnTranscribed, turnId)
     case .turnSpeech(let turnId, let line, let pcm):
       try start(.turnSpeech, turnId)
       try box.encode(line, forKey: .line)
       try box.encode(pcm, forKey: .pcm)
-    case .turnSpeechEnd(let turnId, let line):
+    case .turnSpeechEnd(let turnId, let line, let text):
       try start(.turnSpeechEnd, turnId)
       try box.encode(line, forKey: .line)
+      try box.encodeIfPresent(text, forKey: .text)
     case .turnDrawing(let turnId, let line, let code):
       try start(.turnDrawing, turnId)
       try box.encode(line, forKey: .line)

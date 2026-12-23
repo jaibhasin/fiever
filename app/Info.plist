@@ -18,7 +18,7 @@
   <key>NSCalendarsFullAccessUsageDescription</key><string>Fiever adds and reads calendar events only when you ask. It never invites anyone.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Fiever tidies your Desktop only when you ask, after you say yes to its plan. It never deletes anything.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Fiever tidies or looks in Documents only when you ask. It never deletes anything.</string>
-  <key>NSDownloadsFolderUsageDescription</key><string>Fiever tidies Downloads only when you ask, after you say yes to its plan. It never deletes anything.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Fiever saves a clip here when you click Download. It tidies Downloads only when you ask, after you say yes to its plan, and never deletes anything.</string>
   <key>NSMicrophoneUsageDescription</key><string>Fiever listens only while you hold Control and Option.</string>
 </dict>
 </plist>

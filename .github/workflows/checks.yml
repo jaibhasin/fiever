@@ -4,7 +4,7 @@ name: Checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, next]
   pull_request:
   workflow_dispatch:
 
@@ -76,10 +76,11 @@ jobs:
           BEFORE: ${{ github.event.before }}
           EVENT: ${{ github.event_name }}
         run: |
-          # Run on a manual start, a pull request, a new branch, or a push that touches the app or protocol.
+          # Run on a manual start, a pull request, a new branch, or a push that touches the app, the
+          # protocol or the clip page, which only a Mac can turn into a video.
           if [ "$EVENT" != "push" ] || [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE" 2>/dev/null; then
             echo "app=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BEFORE" HEAD | grep -qE '^(app/|protocol/|\.github/workflows/)'; then
+          elif git diff --name-only "$BEFORE" HEAD | grep -qE '^(app/|protocol/|panel/(src/)?clip|\.github/workflows/)'; then
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"
@@ -102,9 +103,22 @@ jobs:
         with:
           path: app/.build
           key: swiftpm-${{ runner.os }}-${{ hashFiles('app/Package.swift', 'app/Package.resolved') }}
+      # The helper's backup voice is the Mac's own, so only a Mac can check it. It needs no packages.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Say two sentences with the backup voice
+        run: node ../helper/dev/try-mac-voice.ts
       - run: swift build
       - run: swift test
+      # A saved 3D answer becomes a real mp4 file, with macOS's own voice standing in for Fiever's.
+      - name: Make a clip from a saved 3D answer
+        run: |
+          (cd ../panel && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
+          FIEVER_CLIP="$RUNNER_TEMP/clips" FIEVER_PANEL=../panel/dist \
+            FIEVER_REPLIES=../protocol/replies/rocket.txt:../protocol/replies/heart.txt:../protocol/replies/lock.txt swift run Fiever
+        timeout-minutes: 10
       # Scroll bars that hide themselves, as on a Mac with a trackpad.
       - name: Draw the notch, the dock, a build card and Settings
-        run: FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever -AppleShowScrollBars WhenScrolling
+        run: FIEVER_CLIP_PICTURES="$RUNNER_TEMP/clips" FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever -AppleShowScrollBars WhenScrolling
         timeout-minutes: 3

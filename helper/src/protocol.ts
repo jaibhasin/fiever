@@ -241,7 +241,8 @@ export const HelperMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("turn.transcribed"), turnId }),
   /** A piece of one spoken line at 24 kHz. A line usually arrives in many pieces. */
   z.object({ type: z.literal("turn.speech"), turnId, line, pcm }),
-  z.object({ type: z.literal("turn.speechEnd"), turnId, line }),
+  /** No more sound for this line. text: its words, for the captions when the answer is saved as a clip. */
+  z.object({ type: z.literal("turn.speechEnd"), turnId, line, text: z.string().max(4000).optional() }),
   /** One statement of the 3D drawing, such as a part or a label. It appears while `line` is spoken. */
   z.object({ type: z.literal("turn.drawing"), turnId, line, code: z.string().min(1).max(4000) }),
   /** Where card `number` leads. The app opens it only when the user clicks that card. */
@@ -439,6 +440,11 @@ export const HelperMessage = z.discriminatedUnion("type", [
       .array(z.object({ id: z.string(), at: z.string().max(40), question: z.string().max(2000), reply: z.string().max(4000) }))
       .max(100),
   }),
+  /**
+   * One short sentence for the notch that belongs to no turn, such as "Can't reach Sarvam. Using your
+   * Mac's voice." It is ready to show as it is, and an answer that is going on just carries on.
+   */
+  z.object({ type: z.literal("notice"), message: z.string().min(1).max(200) }),
   z.object({ type: z.literal("turn.done"), turnId }),
   z.object({ type: z.literal("turn.empty"), turnId }),
   /** message is ready to show to the user as it is. */

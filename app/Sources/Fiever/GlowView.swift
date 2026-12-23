@@ -76,10 +76,10 @@ struct GlowView: View {
   private static let textRow: CGFloat = 28
 
   /// A robot that needs the user, while Fiever itself is quiet.
-  private var waiting: JobView? { controller.state == .idle ? controller.waitingRobot : nil }
+  private var waiting: JobView? { controller.shownState == .idle ? controller.waitingRobot : nil }
   /// Robots at work while Fiever itself is quiet and nothing else is shown: the island shows them.
   private var busy: [JobView] {
-    controller.state == .idle && controller.waitingRobot == nil && controller.message == nil ? controller.busyRobots : []
+    controller.shownState == .idle && controller.waitingRobot == nil && controller.message == nil ? controller.busyRobots : []
   }
   private var look: Look? {
     if let first = busy.first {
@@ -90,12 +90,12 @@ struct GlowView: View {
       let lilac = RobotPalette.lilac
       return Look(colors: [lilac, RobotPalette.of(waiting.color).deep, rgb(0xE5D4FF), lilac], turn: 3, word: "\(waiting.robot) needs you")
     }
-    return Look.of(controller.state)
+    return Look.of(controller.shownState)
   }
   private var text: String? { controller.message ?? look?.word }
   private var isOpen: Bool { look != nil || controller.message != nil }
   /// Fiever thinking, with nothing else to show: the sparks take the place of the orb and the bars.
-  private var thinking: Bool { controller.state == .thinking && waiting == nil }
+  private var thinking: Bool { controller.shownState == .thinking && waiting == nil }
 
   private var islandSize: CGSize {
     guard isOpen else { return layout.size }
@@ -107,14 +107,14 @@ struct GlowView: View {
     TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !layout.isShowing)) { timeline in
       let _ = motion.move(
         to: timeline.date, turn: reduceMotion ? 60 : (look?.turn ?? 4),
-        level: controller.state == .listening ? Double(controller.micLevel) : voiceLevel(timeline.date))
+        level: controller.shownState == .listening ? Double(controller.micLevel) : voiceLevel(timeline.date))
       ZStack(alignment: .top) {
         halo
         island
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
-    .animation(.spring(response: 0.42, dampingFraction: 0.78), value: controller.state)
+    .animation(.spring(response: 0.42, dampingFraction: 0.78), value: controller.shownState)
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.message)
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.waitingRobot)
     .accessibilityElement(children: .ignore)
@@ -220,7 +220,7 @@ struct GlowView: View {
   /// The word below the notch. "Thinking" has a light that runs across it.
   private func label(_ text: String) -> some View {
     let base = Text(text).font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.75)
-    let shimmering = controller.state == .thinking && controller.message == nil && !reduceMotion
+    let shimmering = controller.shownState == .thinking && controller.message == nil && !reduceMotion
     return base
       .foregroundStyle(shimmering ? Color(white: 0.55) : .white.opacity(0.92))
       .overlay {
@@ -239,7 +239,7 @@ struct GlowView: View {
 
   /// Fiever's own voice has no meter yet, so speaking gets a lively made-up level.
   private func voiceLevel(_ date: Date) -> Double {
-    guard controller.state == .speaking else { return controller.state == .thinking ? 0.25 : 0 }
+    guard controller.shownState == .speaking else { return controller.shownState == .thinking ? 0.25 : 0 }
     let t = date.timeIntervalSinceReferenceDate
     return 0.45 + 0.25 * sin(t * 7.3) + 0.15 * sin(t * 13.1 + 1)
   }

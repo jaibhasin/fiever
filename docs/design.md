@@ -64,7 +64,7 @@ Details:
 |---|---|
 | Speech to text | Sarvam |
 | Thinking | GPT by default, Claude as a setting |
-| Text to speech | Sarvam, streaming (Fish Audio until 20 December 2026, now a second voice in Settings) |
+| Text to speech | Sarvam, streaming (Fish Audio until 20 December 2026, now a second voice in Settings). The Mac's own voice takes over when it doesn't answer |
 | Web search | Brave Search API |
 
 Each kind of work has its own model setting: **main agent**, **background jobs** and **coding jobs**.
@@ -110,6 +110,19 @@ One black card grows out of the notch. `NotchStage` in FieverCore decides which 
 - The home shows a greeting, the open question, the robots, and the latest conversations: what you said and the words
   Fiever really spoke.
 - While you talk, every card steps aside for the listening island.
+
+### Saving a 3D answer as a clip (added 22 December 2026)
+
+Nothing about sharing shows on the screen or on the 3D panel. It waits in the home:
+
+- The first time you open the home after a new 3D answer, the trackpad taps once.
+- That answer has a small picture of the model in **Recent**, with a download button beside it. One click saves the
+  clip in Downloads. The answer opened, it shows the clip playing, with **Copy** and **Share**, and it can be dragged
+  straight into a post.
+- The clip is a square mp4 (1080 x 1080, 30 pictures a second). It opens on the finished model, then builds it up again
+  as it did live, with Fiever's voice and with captions, because most people watch without sound.
+- It is not a recording of the screen. The answer is played again on a hidden page with a pretend clock
+  (`panel/src/clip`), so it takes seconds, drops no picture, and can't show anything private.
 
 ### The robot list in the home
 
@@ -191,6 +204,8 @@ Say("The hot gas squeezes through the throat")
 5. The blue cursor glides to the newest part and points at it.
 6. The model keeps writing later lines meanwhile, like a video buffering.
 7. If the model falls behind, the voice pauses between sentences, never in the middle of one.
+8. While a 3D model is still being planned, a short opening line is spoken first (`helper/src/opening.ts`). It is
+   line 0, and no parts belong to it.
 
 Sync is per sentence, so lines should be short: about 10 to 15 words, or 4 to 5 seconds.
 

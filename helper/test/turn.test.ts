@@ -14,7 +14,10 @@ import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../src/models/type
 import type { HelperMessage } from "../src/protocol.ts";
 import type { ScreenInfo } from "../src/screen.ts";
 import type { SpeechToText, TextToSpeech } from "../src/speech/types.ts";
+import { NOTE_FOR_THE_ANSWER } from "../src/opening.ts";
+import type { OpeningAsk } from "../src/opening.ts";
 import { systemPrompt } from "../src/prompt.ts";
+import { VoiceBackup } from "../src/speech/backup.ts";
 import { mergeKeys, SCREEN_WAIT_MS, TurnRunner } from "../src/turn.ts";
 
 /** A stream the test controls by hand: push items, then end it or make it fail. */
@@ -837,6 +840,147 @@ describe("drawings", () => {
     call.reply.push("x\n").end();
     await over;
     expect(t.voiceCalls.map((c) => c.text)).toEqual(["One.", "a = Box"]);
+  });
+});
+
+describe("the opening line of a 3D answer", () => {
+  const ENGINE = "How does a jet engine work?";
+  const OPENING = "Picture a jet engine sliced open.";
+  /** A runner whose opening line comes when the test says so. */
+  function withOpening() {
+    const asks: { ask: OpeningAsk; signal: AbortSignal; write: (text: string | undefined) => void }[] = [];
+    const t = setup({
+      opening: (ask, signal) => new Promise((resolve) => void asks.push({ ask, signal, write: resolve })),
+    });
+    return { ...t, asks, speechEnds: () => t.order().filter((m) => m.startsWith("speechEnd")).length };
+  }
+
+  it("is spoken while the model still plans, and everything after it counts one line further", async () => {
+    const t = withOpening();
+    const { over, call } = await t.ask("a", ENGINE);
+    t.asks[0]!.write(OPENING);
+    await t.until(() => t.speechEnds() === 1); // heard before the model wrote a word
+    call.reply.push('Air rushes in.\nroot = Stack([fig])\nfan = Box([1])\nspot = Spot(1, 2, 3, 4)\nCircle(fan)\nIt is squeezed.\ncore = Box([2])\n').end();
+    await over;
+    expect(t.voiceCalls.map((c) => c.text)).toEqual([OPENING, "Air rushes in.", "It is squeezed."]);
+    expect(t.sent.flatMap((m) => (m.type === "turn.drawing" ? [[m.line, m.code.split(" ")[0]]] : []))).toEqual([[1, "root"], [1, "fan"], [2, "core"]]);
+    expect(t.sent.flatMap((m) => (m.type === "canvas.draw" ? [m.line] : []))).toEqual([1, 1]);
+    expect(t.order().at(-1)).toBe("done");
+    expect(t.logs).toContain("answer_audio");
+  });
+
+  it("is dropped when the answer begins first, and nothing shifts", async () => {
+    const t = withOpening();
+    const { over, call } = await t.ask("a", ENGINE);
+    call.reply.push("Air rushes in.\nfan = Box([1])\n").end();
+    await over;
+    t.asks[0]!.write(OPENING); // too late
+    expect(t.asks[0]!.signal.aborted).toBe(true);
+    expect(t.voiceCalls.map((c) => c.text)).toEqual(["Air rushes in."]);
+    expect(t.sent.find((m) => m.type === "turn.drawing")).toMatchObject({ line: 0 });
+  });
+
+  it("costs nothing when the quick request finds nothing to say", async () => {
+    const t = withOpening();
+    const { over, call } = await t.ask("a", ENGINE);
+    t.asks[0]!.write(undefined);
+    call.reply.push("Air rushes in.").end();
+    await over;
+    expect(t.voiceCalls.map((c) => c.text)).toEqual(["Air rushes in."]);
+  });
+
+  it("tells the model not to introduce the thing again, only when an opening may come", async () => {
+    const t = withOpening();
+    await t.converse("a", ENGINE, "Air rushes in.");
+    await t.converse("b", "What's the capital of Japan?", "Tokyo.");
+    expect(t.asks).toHaveLength(1);
+    expect(t.modelCalls[0]!.messages.at(-1)!).toMatchObject({ content: `${NOTE_FOR_THE_ANSWER}The user said: ${ENGINE}` });
+    expect(t.modelCalls[1]!.messages.at(-1)!).toEqual(asked("What's the capital of Japan?"));
+  });
+
+  it("stays out of what the model reads back later, but the next opening knows it", async () => {
+    const t = withOpening();
+    const { over, call } = await t.ask("a", ENGINE);
+    t.asks[0]!.write(OPENING);
+    await t.until(() => t.speechEnds() === 1);
+    call.reply.push("Air rushes in.").end();
+    await over;
+    await t.ask("b", "And how does the turbine work?");
+    expect(t.modelCalls[1]!.messages.slice(0, 2)).toEqual([
+      { role: "user", content: ENGINE },
+      { role: "assistant", content: "Air rushes in." },
+    ]);
+    expect(t.asks[1]!.ask.used).toEqual([OPENING]);
+    expect(t.asks[1]!.ask.past).toHaveLength(2);
+    t.runner.cancel("b", 0);
+  });
+
+  it("stops with everything else when the user interrupts, and is what they heard", async () => {
+    const heard: unknown[] = [];
+    const t = withOpening();
+    Object.assign(t.deps, { said: (exchange: unknown) => heard.push(exchange) });
+    const { over, call } = await t.ask("a", ENGINE);
+    t.asks[0]!.write(OPENING);
+    await t.until(() => t.speechEnds() === 1);
+    t.runner.cancel("a", 1);
+    await over;
+    expect(call.signal.aborted).toBe(true);
+    expect(t.order().at(-1)).toBe("speechEnd 0");
+    expect(heard).toEqual([{ turnId: "a", question: ENGINE, lines: [OPENING] }]);
+    // Interrupted before it was ready: the quick request stops too.
+    const second = await t.ask("b", ENGINE);
+    t.runner.cancel("b", 0);
+    await second.over;
+    expect(t.asks[1]!.signal.aborted).toBe(true);
+  });
+
+  it("alone is no answer: a model that then writes nothing, or fails, still ends as a failure", async () => {
+    for (const error of [undefined, new ServiceError("OpenAI", "unavailable")]) {
+      const t = withOpening();
+      const { over, call } = await t.ask("a", ENGINE);
+      t.asks[0]!.write(OPENING);
+      await t.until(() => t.speechEnds() === 1);
+      if (error) call.reply.fail(error);
+      else call.reply.end();
+      await over;
+      expect(t.sent.at(-1)).toMatchObject({ type: "turn.failed" });
+    }
+  });
+
+  it("isn't said when the model fails before it is ready", async () => {
+    const t = withOpening();
+    const { over, call } = await t.ask("a", ENGINE);
+    call.reply.fail(new ServiceError("OpenAI", "limit"));
+    await over;
+    expect(t.voiceCalls).toEqual([]);
+    expect(t.sent.at(-1)).toMatchObject({ type: "turn.failed", message: "You've reached your OpenAI limit." });
+  });
+});
+
+describe("the backup voice in an answer", () => {
+  it("reads the rest when the voice fails halfway, with the drawings still on their lines", async () => {
+    const t = setup();
+    t.script.autoVoice = false;
+    const chosen = t.deps.tts();
+    const macSaid: string[] = [];
+    const backup = new VoiceBackup({
+      mac: { async *speak(text) { macSaid.push(text); yield new Uint8Array([9, 9]); } },
+      tell: (message) => t.deps.send({ type: "notice", message }),
+    });
+    t.deps.tts = () => backup.behind(chosen);
+    const { over, call } = await t.ask("a");
+    call.reply.push("One.\na = Box([1])\nTwo.\nb = Box([2])\nThree.\nc = Box([3])\n").end();
+    await t.until(() => t.voiceCalls.length === 2);
+    t.voiceCalls[0]!.sound.push(new Uint8Array([1, 1])).end();
+    t.voiceCalls[1]!.sound.push(new Uint8Array([1, 1])).fail(new ServiceError("Sarvam", "limit"));
+    await over;
+    expect(macSaid).toEqual(["Two.", "Three."]);
+    expect(t.voiceCalls).toHaveLength(2);
+    // Every line is there once, in order, and the turn ends well.
+    expect(t.order().filter((m) => m.startsWith("speechEnd"))).toEqual(["speechEnd 0", "speechEnd 1", "speechEnd 2"]);
+    expect(t.sent.flatMap((m) => (m.type === "turn.drawing" ? [m.line] : []))).toEqual([0, 1, 2]);
+    expect(t.sent.filter((m) => m.type === "notice")).toEqual([{ type: "notice", message: "Sarvam limit reached. Using your Mac's voice." }]);
+    expect(t.order().at(-1)).toBe("done");
   });
 });
 

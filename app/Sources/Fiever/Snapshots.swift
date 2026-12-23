@@ -22,6 +22,7 @@ enum Snapshots {
       ("notch-listening", .listening, nil, nil, []),
       ("notch-thinking", .thinking, nil, nil, []),
       ("notch-speaking", .speaking, nil, nil, []),
+      ("notch-backup-voice", .speaking, "Can't reach Sarvam. Using your Mac's voice.", nil, []),
       ("notch-message", .idle, "No microphone yet. Allow it in System Settings.", nil, []),
       ("notch-robot-waiting", .idle, nil, robots[0], []),
       ("notch-robots-working", .idle, nil, nil, working),
@@ -90,7 +91,8 @@ enum Snapshots {
       model.stage = stage
       change(model)
       save(
-        Desktop { StageView(model: model, actions: DockActions(), still: true).frame(width: 640, height: height) }, name, in: folder)
+        Desktop { StageView(model: model, actions: DockActions(), still: true).environment(\.isStill, true).frame(width: 640, height: height) },
+        name, in: folder)
     }
     let mochi = JobView(
       id: "n", robot: "Mochi", name: "Toothbrush landing page", kind: .coding, state: .running, color: 0, line: "Planning it",
@@ -129,6 +131,74 @@ enum Snapshots {
       $0.entries = entries
     }
     card("home-empty", .home) { $0.jobs = [] }
+    renderClips(to: folder) { card($0, .home, $1) }
+  }
+
+  /// 3D answers in the list: quiet, with the pointer on one, being saved, saved, and opened. The little
+  /// pictures come from FIEVER_CLIP's run, if the build did that first. Without it they are cubes.
+  private static func renderClips(to folder: URL, card: (String, (DockModel) -> Void) -> Void) {
+    let made = ProcessInfo.processInfo.environment["FIEVER_CLIP_PICTURES"].map { URL(filePath: $0) }
+    let picture = { (name: String) in made.flatMap { NSImage(contentsOf: $0.appending(path: "clip-\(name)-thumb.jpg")) } }
+    let rocketWords =
+      "A rocket engine burns propellants inside a chamber connected to a widening nozzle. Propellant lines feed fuel and "
+      + "oxidizer into the chamber, where ignition starts combustion. Hot, high-pressure gas forms and accelerates as it "
+      + "squeezes through the nozzle throat. Exhaust rushes backward out the nozzle, pushing the rocket forward by equal reaction."
+    let answers: [(String, String, String?, Double)] = [
+      ("How does a rocket engine work?", rocketWords, "rocket", 2),
+      ("What's the weather like tonight?", "Clear and cool, about 12 degrees. Take a light jacket.", nil, 20),
+      ("Show me how the heart pumps blood.", "The heart has four chambers, with upper atria receiving blood and lower ventricles pumping it onward.", "heart", 64),
+      ("How does a key open a lock?", "In a common pin tumbler lock, the key slides into a round plug.", "lock", 130),
+      ("Find me a good monitor.", "Nova is looking into it. Which size do you want?", nil, 1500),
+    ]
+    let entries = answers.enumerated().map { i, words in
+      ConversationEntry(
+        id: "\(i)", at: Date().addingTimeInterval(-60 * words.3).formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)),
+        question: words.0, reply: words.1)
+    }
+    func shot(_ name: String, _ change: @escaping (DockModel, ClipItem) -> Void) {
+      let items = answers.enumerated().compactMap { i, words in
+        words.2.map { clip in
+          let item = ClipItem(id: "\(i)", thumbnail: picture(clip))
+          item.title = ["rocket": "Rocket engine", "heart": "How the heart pumps blood"][clip] ?? "How a pin tumbler lock opens"
+          return item
+        }
+      }
+      let library = ClipLibrary()
+      library.showForSnapshot(items)
+      card(name) {
+        $0.entries = entries
+        $0.jobs = [sampleRobots[1]]
+        $0.clips = library
+        change($0, items[0])
+      }
+    }
+    let file = made?.appending(path: "clip-rocket.mp4") ?? URL(filePath: "/tmp/clip.mp4")
+    let poster = NSImage(contentsOf: made?.appending(path: "clip-rocket-poster.jpg") ?? file)
+    shot("home-clips") { _, _ in }
+    shot("home-clips-hover") { model, _ in model.pointedEntry = "0" }
+    shot("home-clips-saving") { model, item in
+      model.pointedEntry = "0"
+      (item.isWanted, item.progress) = (true, 0.62)
+    }
+    shot("home-clips-saved") { _, item in (item.file, item.saved) = (file, file) }
+    shot("home-clip-making") { model, item in
+      model.openEntry = "0"
+      item.progress = 0.38
+    }
+    shot("home-clip-ready") { model, item in
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    // The fullest the home gets with a clip open. It must stay under DockPanel's 860 points.
+    shot("home-clip-full") { model, item in
+      model.jobs = sampleRobots
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds) = (file, poster, 25)
+    }
+    shot("home-clip-saved") { model, item in
+      model.openEntry = "0"
+      (item.file, item.poster, item.seconds, item.saved) = (file, poster, 25, file)
+    }
   }
 
   // ---- the canvas: Fiever's pen over a made-up desktop ----

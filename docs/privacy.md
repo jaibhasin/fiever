@@ -47,6 +47,10 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - Your last 1,000 questions, with the words Fiever really spoke, are saved in
   `~/Library/Application Support/Fiever/conversations`, so the notch can show them. Only your Mac account can read that
   file, and it is never sent anywhere. **Clear** in the notch's home deletes it.
+- Your last 100 answers in 3D are kept beside it, in `conversations/drawings`, so you can save them as clips: the
+  drawing, the words and Fiever's own voice, about a quarter of a megabyte each. Your question, your voice, your
+  screen and your red marks are not in there, and so never in a clip. **Clear** deletes these too.
+- A clip is made on your Mac, with no upload. Fiever saves it to Downloads when you click, and never posts it.
 
 ## What robots can do
 

@@ -166,6 +166,9 @@ public struct TurnMachine: Sendable {
   public private(set) var state: AgentState = .idle
   /// The live turn's ID, empty before the first. For the app's watchdog.
   public var liveTurnId: String { turnId }
+  /// Fiever has spoken, nothing is playing now, and more is coming: it is still planning the 3D model
+  /// after its opening line, say, or looking something up.
+  public var isPausedMidAnswer: Bool { state == .speaking && speakerIdle && !helperDone }
 
   private let makeId: @Sendable () -> String
 
@@ -466,7 +469,7 @@ public struct TurnMachine: Sendable {
     case .widgetPlace(let id, let anchor, let besideVideo, let size):
       guard id == turnId, !panelClosed else { return [] }
       return [.placeWidgets(anchor, besideVideo: besideVideo, size)]
-    case .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
+    case .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
       return []  // AppController handles these itself. They don't change the turn.
     case .keyChecked, .voiceSample, .voiceSampleEnd:
       return []  // for the Settings window
@@ -491,7 +494,7 @@ public struct TurnMachine: Sendable {
       guard id == turnId, pcm.count >= 2 else { return [] }
       speakerIdle = false  // sound is now playing or queued
       return [.play(line: line, pcm: pcm)]
-    case .turnSpeechEnd(let id, let line):
+    case .turnSpeechEnd(let id, let line, _):
       guard id == turnId else { return [] }
       return [.endLine(line)]
     case .turnDone(let id):

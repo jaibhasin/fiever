@@ -13,6 +13,13 @@ if let folder = ProcessInfo.processInfo.environment["FIEVER_SNAPSHOTS"] {
   exit(0)
 }
 
+// FIEVER_CLIP=folder makes a real clip from a saved reply, then quits. Only for the GitHub build too.
+if let folder = ProcessInfo.processInfo.environment["FIEVER_CLIP"] {
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in exit(await ClipSample.run(to: URL(filePath: folder)) ? 0 : 1) }
+  NSApplication.shared.run()
+}
+
 // Before anything reads a setting: bring over what the app saved when it was called Fievur.
 OldName.moveOver()
 

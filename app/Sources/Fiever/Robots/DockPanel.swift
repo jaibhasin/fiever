@@ -33,6 +33,12 @@ final class DockModel {
   /// True once the user closes the open row, so no row opens by itself until the home reopens.
   var allClosed = false
   var entries: [ConversationEntry] = []
+  /// The 3D answers among them, which can be saved as clips.
+  var clips: ClipLibrary?
+  /// The exchange whose every word shows.
+  var openEntry: String?
+  /// Only for the snapshot pictures: this row looks as if the pointer is on it.
+  var pointedEntry: String?
   /// Fiever's own question, which the home shows too.
   var question: OpenQuestion?
   var draft = ""
@@ -235,6 +241,7 @@ final class DockPanel: NSPanel {
     guard homeIsOpen else { return }
     homeIsOpen = false
     model.selected = nil
+    model.openEntry = nil
     model.allClosed = false
     onHomeChanged()
   }

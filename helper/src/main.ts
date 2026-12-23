@@ -43,7 +43,10 @@ import { BuildWatcher } from "./builds/watcher.ts";
 import { AppPlaces } from "./places/appPlaces.ts";
 import { createBrave } from "./search/brave.ts";
 import { createSarvam } from "./speech/sarvam.ts";
+import { VoiceBackup } from "./speech/backup.ts";
+import { createMacVoice } from "./speech/macVoice.ts";
 import { createVoice } from "./speech/voices.ts";
+import { writeOpening } from "./opening.ts";
 import { mergeKeys, TurnRunner } from "./turn.ts";
 import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
@@ -232,13 +235,29 @@ function logWalk(what: string): void {
   log(`walk ${new Date().toTimeString().slice(0, 8)} ${what}`);
 }
 
+/** When the chosen voice doesn't answer, the Mac's own voice reads the rest. */
+const backup = new VoiceBackup({
+  mac: createMacVoice(),
+  tell: (message) => {
+    log("the Mac's voice took over");
+    send({ type: "notice", message });
+  },
+});
+
 // The runner asks for its services at each turn, so it always gets the newest settings. It lives as
 // long as the helper does, so changing a setting doesn't make it forget the conversation.
 const runner = new TurnRunner({
   stt: () => createSarvam({ key: keys.sarvam }),
-  tts: () => createVoice(voiceId, keys),
+  tts: () => backup.behind(createVoice(voiceId, keys)),
   model: () =>
     createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
+  // The same model as the answer, so it needs no other key.
+  opening: (ask, signal) =>
+    writeOpening(
+      createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
+      ask,
+      signal,
+    ),
   modelService: () => {
     // createModel uses the default model for an ID it doesn't know, so we do the same here.
     const id = MODELS.some((m) => m.id === modelId) ? modelId : DEFAULT_MODEL;
@@ -313,6 +332,7 @@ function handle(message: AppMessage): void {
       region = message.region;
       city = message.city;
       learns = message.learn ?? true;
+      backup.reset(); // perhaps there is a new key
       break;
     case "turn.start":
       runner.start(message.turnId, message.jobId);
