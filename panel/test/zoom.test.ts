@@ -96,6 +96,41 @@ describe("limits", () => {
   });
 });
 
+describe("the + and - buttons", () => {
+  /** A MutationObserver adds the buttons, and it runs just after the current code. */
+  const settle = () => new Promise((done) => setTimeout(done, 0));
+  const button = (figure: Element, label: string) => figure.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+
+  it("zoom in and out with a click, inside the same limits", async () => {
+    const { figure, zoom } = addFigure();
+    await settle();
+    button(figure, "Zoom in").click();
+    expect(zoom()).toBeGreaterThan(1.2);
+    button(figure, "Zoom out").click();
+    expect(zoom()).toBeCloseTo(1);
+    for (let i = 0; i < 30; i++) button(figure, "Zoom in").click();
+    expect(zoom()).toBeCloseTo(MAX_ZOOM);
+  });
+
+  it("are added once to every figure, outside the part that turns when dragged", async () => {
+    const first = addFigure();
+    await settle();
+    const second = addFigure();
+    await settle();
+    for (const { figure, viewport } of [first, second]) {
+      expect(figure.querySelectorAll("button")).toHaveLength(2);
+      expect(viewport.querySelectorAll("button")).toHaveLength(0);
+    }
+  });
+
+  it("zoom the figure too when scrolling with the pointer on a button", async () => {
+    const { figure, zoom } = addFigure();
+    await settle();
+    wheel(button(figure, "Zoom in"), -60);
+    expect(zoom()).toBeGreaterThan(1.1);
+  });
+});
+
 describe("what it leaves alone", () => {
   it("does not count zooming while the answer is still being drawn", () => {
     const { viewport, controls, zoom } = addFigure();
