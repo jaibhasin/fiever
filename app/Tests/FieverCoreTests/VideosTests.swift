@@ -37,6 +37,16 @@ private let id = VideoID("abc_DEF-123")!
   #expect(rules.shouldPlay)
 }
 
+@Test func aVideoHeldForFieverStillCountsAsPlaying() {
+  var rules = VideoRules()
+  rules.opened()
+  rules.fiever(isBusy: true)
+  #expect(!rules.shouldPlay)
+  #expect(rules.isPlayingForUser)
+  rules.asked(for: .pause)
+  #expect(!rules.isPlayingForUser)
+}
+
 @Test func aVideoTheUserPausedStaysPaused() {
   var byHand = VideoRules()
   byHand.opened()

@@ -62,6 +62,10 @@ public struct VideoRules: Equatable, Sendable {
 
   public var shouldPlay: Bool { userWantsIt && !fieverIsBusy }
 
+  /// Playing as far as the user is concerned. The AI is asked while Fiever is busy, when every video is
+  /// held for a moment. Telling it "paused" then would make a playing video look like a paused one.
+  public var isPlayingForUser: Bool { userWantsIt }
+
   /// A new video was opened. It starts by itself, as soon as Fiever is quiet.
   public mutating func opened() { userWantsIt = true }
   public mutating func closed() { userWantsIt = false }
