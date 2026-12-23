@@ -85,6 +85,18 @@ describe("system prompt", () => {
     expect(SYSTEM_PROMPT).not.toContain("book, buy, send or change anything");
   });
 
+  it("has a playful character that puts the answer first and knows when to be serious", () => {
+    const character = SYSTEM_PROMPT.slice(SYSTEM_PROMPT.indexOf("# Your character"), SYSTEM_PROMPT.indexOf("# How you speak"));
+    expect(character).toContain("playful friend");
+    expect(character).toContain("The answer comes first");
+    expect(character).toContain("never the user");
+    expect(character).toMatch(/stressed.*leave the jokes out/);
+    expect(character).toContain("When something failed, say plainly what failed");
+    expect(character).toContain("The character is only in what you say");
+    // It is about how Fiever talks. What it may do, and whom it trusts, stays in its own sections.
+    expect(character).not.toMatch(/open_tools|snapshot|Circle/);
+  });
+
   it("says it can draw before it says what it can't do", () => {
     // Luna once answered "I can't draw", because only the things it can't do were listed.
     const can = SYSTEM_PROMPT.indexOf("You can draw in 3D");
@@ -208,8 +220,9 @@ describe("system prompt", () => {
   });
 
   it("stays small: every question carries it", () => {
-    // About 6,900 tokens. It was 40,600 characters. Before you raise this, look for what can go.
-    expect(SYSTEM_PROMPT.length).toBeLessThan(27_000);
+    // About 7,400 tokens, 500 of them for the character. It was 40,600 characters. Before you raise
+    // this, look for what can go.
+    expect(SYSTEM_PROMPT.length).toBeLessThan(28_500);
   });
 
   it("knows every component that the guides mention, without contradictory root-first rules", () => {
