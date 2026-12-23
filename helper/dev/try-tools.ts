@@ -234,8 +234,10 @@ console.log("                     calls  first request   all requests   from cac
 for (const name of names) {
   const { ask, uses, draws } = questions[name]!;
   console.log(`\n${name}: ${ask}`);
-  for (const [i, { label, ask: run }] of versions.entries()) {
-    const got = await run(name);
+  // Both at the same time, so a slow moment at the service counts for both, and it takes half as long.
+  const answers = await Promise.all(versions.map(({ ask: run }) => run(name)));
+  for (const [i, { label }] of versions.entries()) {
+    const got = answers[i]!;
     const missing = uses.filter(([tool]) => !got.tools.includes(tool)).map(([tool]) => tool);
     const wrong = got.problem ?? (missing.length ? `didn't use ${missing.join(", ")}` : draws && !got.drew && !dry ? "drew nothing" : undefined);
     const total = totals[i]!;
