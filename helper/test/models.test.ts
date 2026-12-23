@@ -284,7 +284,7 @@ describe("openai request", () => {
     expect(body.model).toBe("gpt-6-luna");
     expect(body.store).toBe(false);
     expect(body.include).toEqual(["reasoning.encrypted_content"]);
-    expect(body.instructions).toBe("s");
+    expect(body.input[0]).toMatchObject({ role: "developer", content: [{ type: "input_text", text: "s" }] });
   });
 
   it("asks for high reasoning so tool calls and layouts are planned carefully", async () => {
@@ -340,6 +340,19 @@ describe("openai prompt cache", () => {
     expect(first.prompt_cache_key).toMatch(/^fiever-[0-9a-f]{16}$/);
     expect(second.prompt_cache_key).toBe(first.prompt_cache_key);
     expect(cacheKey("other")).not.toBe(first.prompt_cache_key);
+  });
+
+  it("puts the system prompt first and marks its end, so the next question reads it from the cache", async () => {
+    const fetch = vi.fn(async () => sse(openaiEvents(["x"])));
+    await collectAll(createModel("gpt-6.2-sol", { openai: "k" }, { fetch }));
+    const body = JSON.parse(String((fetch.mock.calls[0] as unknown as [unknown, RequestInit])[1].body));
+    // In `instructions`, GPT-6.2 and later would charge the whole prompt in full every time.
+    expect(body.instructions).toBeUndefined();
+    expect(body.input[0]).toEqual({
+      role: "developer",
+      content: [{ type: "input_text", text: "s", prompt_cache_breakpoint: { mode: "explicit" } }],
+    });
+    expect(body.input[1]).toMatchObject({ role: "user" });
   });
 });
 
@@ -446,7 +459,7 @@ describe("continuing after tools", () => {
     const second = vi.fn(async () => sse(openaiEvents(["Done."])));
     await collectAll(createModel("gpt-6-luna", { openai: "k" }, { fetch: second }), undefined, history(toolCalls), { tools: [TOOL] });
     const body = JSON.parse(String((second.mock.calls[0] as unknown as [unknown, RequestInit])[1].body));
-    expect(body.input).toEqual([
+    expect(body.input.slice(1)).toEqual([
       { role: "user", content: "news?" },
       ...output,
       { type: "function_call_output", call_id: "c1", output: "result one" },
@@ -515,7 +528,8 @@ describe("images", () => {
     await collect(createModel(v.id, v.keys, { fetch }), undefined, input);
     const [, init] = fetch.mock.calls[0] as unknown as [unknown, RequestInit];
     const body = JSON.parse(String(init.body));
-    return v.name === "openai" ? body.input : body.messages;
+    // OpenAI's list starts with the system prompt.
+    return v.name === "openai" ? body.input.slice(1) : body.messages;
   }
 
   it.each([

@@ -70,6 +70,22 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
   });
 }
 
+/**
+ * The system prompt, as the first message, with a mark that says "keep everything up to here".
+ *
+ * Why not the `instructions` field: from GPT-6.2 on, OpenAI puts that text after the conversation and
+ * charges it in full on every request. And without a mark, only the end of the newest question is
+ * kept, which never comes back, because each question carries its own time, notes and snapshots.
+ * With the mark, the tools and this text are read back for the next question, up to 30 minutes later,
+ * sooner and at a tenth of the price or less. https://developers.openai.com/api/docs/guides/prompt-caching
+ */
+function standingInstructions(system: string): OpenAI.Responses.ResponseInputItem {
+  return {
+    role: "developer",
+    content: [{ type: "input_text", text: system, prompt_cache_breakpoint: { mode: "explicit" } }],
+  };
+}
+
 /** Every function call in a finished response, plus the whole output to send back later. */
 function toToolCalls(output: OpenAI.Responses.ResponseOutputItem[]): ToolCalls | undefined {
   const calls = output.flatMap((item) => {
@@ -128,9 +144,6 @@ export function createOpenAIModel(
             // This limit also counts the model's hidden reasoning, so give plenty of room for
             // thinking plus custom widget or 3D output.
             max_output_tokens: 16000,
-            instructions: system,
-            // Requests with the same instructions go to the same cache, so the long system prompt is
-            // read back on later turns and tool rounds instead of processed again.
             prompt_cache_key: cacheKey(system),
             ...(tools?.length
               ? {
@@ -144,7 +157,7 @@ export function createOpenAIModel(
                   ...(toolsOff ? { tool_choice: "none" as const } : {}),
                 }
               : {}),
-            input: toInput(messages),
+            input: [standingInstructions(system), ...toInput(messages)],
           },
           { signal },
         );
