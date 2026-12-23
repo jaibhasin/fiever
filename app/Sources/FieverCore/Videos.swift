@@ -46,9 +46,9 @@ public struct VideoID: Codable, Equatable, Sendable {
   public var page: URL { URL(string: "https://www.youtube.com/watch?v=\(text)")! }
 }
 
-/// What the user can ask for by voice.
-public enum VideoAction: String, Codable, Sendable {
-  case pause, resume, close
+/// What the user can ask of an open video by voice. Closing it is closed(), as for the ✕.
+public enum VideoAction: Sendable {
+  case pause, resume
 }
 
 /// Decides whether the open video should be playing right now.
@@ -73,7 +73,7 @@ public struct VideoRules: Equatable, Sendable {
 
   public mutating func asked(for action: VideoAction) {
     switch action {
-    case .pause, .close: userWantsIt = false
+    case .pause: userWantsIt = false
     case .resume: userWantsIt = true
     }
   }

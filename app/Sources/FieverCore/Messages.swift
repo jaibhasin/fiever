@@ -438,7 +438,6 @@ public enum HelperMessage: Equatable, Sendable {
   case placesCancel(id: String)
   /// Play this YouTube video in its own window, once the answer has been spoken.
   case videoPlay(turnId: String, VideoID, title: String)
-  case videoControl(turnId: String, VideoAction)
   /// One line of the red pen (see Canvas.swift). It appears while `line` is spoken.
   case canvasDraw(turnId: String, line: Int, item: CanvasItem)
   /// Put this answer's widgets next to `anchor` (if any), or next to the video window, at this size.
@@ -487,7 +486,6 @@ extension HelperMessage: Codable {
     case placesFind = "places.find"
     case placesCancel = "places.cancel"
     case videoPlay = "video.play"
-    case videoControl = "video.control"
     case canvasDraw = "canvas.draw"
     case widgetPlace = "widget.place"
     case widgetUpdate = "widget.update"
@@ -605,8 +603,6 @@ extension HelperMessage: Codable {
     case .videoPlay:
       self = .videoPlay(
         turnId: turnId, try box.decode(VideoID.self, forKey: .videoId), title: try box.decode(String.self, forKey: .title))
-    case .videoControl:
-      self = .videoControl(turnId: turnId, try box.decode(VideoAction.self, forKey: .action))
     case .canvasDraw:
       self = .canvasDraw(
         turnId: turnId, line: try box.decode(Int.self, forKey: .line), item: try box.decode(CanvasItem.self, forKey: .item))
@@ -725,9 +721,6 @@ extension HelperMessage: Codable {
       try start(.videoPlay, turnId)
       try box.encode(video, forKey: .videoId)
       try box.encode(title, forKey: .title)
-    case .videoControl(let turnId, let action):
-      try start(.videoControl, turnId)
-      try box.encode(action, forKey: .action)
     case .canvasDraw(let turnId, let line, let item):
       try start(.canvasDraw, turnId)
       try box.encode(line, forKey: .line)

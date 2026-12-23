@@ -528,7 +528,6 @@ final class AppController {
     case .askQuestion(let new): question = new
     case .endQuestion: question = nil
     case .playVideo(let id, let title): video.play(id, title: title)
-    case .controlVideo(let action): video.control(action)
     case .watchWalk(let step):
       guard let target = screen.lastCapturedScreen ?? NSScreen.main else { return }
       walker.watch(step, targets: step.marks.map { screenRect(for: $0, in: target.frame) }, on: target)

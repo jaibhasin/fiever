@@ -319,7 +319,6 @@ export const HelperMessage = z.discriminatedUnion("type", [
     videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
     title: z.string().max(200),
   }),
-  z.object({ type: z.literal("video.control"), turnId, action: z.enum(["pause", "resume", "close"]) }),
   /**
    * One pen stroke on the see-through layer over the whole screen, or a Spot on the user's screen
    * that later strokes can point at. It appears while `line` is spoken. See docs/canvas.md.

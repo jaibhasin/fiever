@@ -101,10 +101,8 @@ private func thinking() -> TurnMachine {
   }
 }
 
-@Test func oldTurnsCannotPlayOrControlAVideo() {
+@Test func oldTurnsCannotPlayAVideo() {
   var m = thinking()
   _ = m.handle(.helper(.videoPlay(turnId: "old", id, title: "")))
-  #expect(m.handle(.helper(.videoControl(turnId: "old", .close))).isEmpty)
-  #expect(m.handle(.helper(.videoControl(turnId: "t1", .close))) == [.controlVideo(.close)])
   #expect(m.handle(.helper(.turnDone(turnId: "t1"))).isEmpty)
 }
