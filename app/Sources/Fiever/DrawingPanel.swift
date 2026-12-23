@@ -297,7 +297,7 @@ private final class WidgetWindow: NSPanel {
   /// Set while this window is one column of an answer with many parts. Columns win over an anchor,
   /// because stacking many parts beside one spot is what made them scroll.
   private var column: Int?
-  private let web: WKWebView
+  private let web: PanelWebView
   private let page = Bundle.main.resourceURL?.appending(path: "panel/index.html")
   private var calls: [Call] = []
   private var pageIsReady = false
@@ -327,6 +327,7 @@ private final class WidgetWindow: NSPanel {
     settings.websiteDataStore = .nonPersistent()
     settings.preferences.javaScriptCanOpenWindowsAutomatically = false
     web = PanelWebView(frame: .zero, configuration: settings)
+    web.forwardPinchZoom = true
     super.init(
       contentRect: CGRect(x: 0, y: 0, width: 540, height: Self.initialCardHeight),
       styleMask: [.borderless, .nonactivatingPanel],
