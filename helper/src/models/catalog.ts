@@ -7,6 +7,7 @@
 import { createAnthropicModel } from "./anthropic.ts";
 import { fastFirst } from "./fast.ts";
 import { createOpenAIModel } from "./openai.ts";
+import { withOpenedTools } from "./openedTools.ts";
 import type { ChatModel } from "./types.ts";
 
 export interface ModelInfo {
@@ -46,6 +47,8 @@ export interface ModelOptions {
   fast?: boolean | undefined;
   /** Called when the company refused fast mode, so the answer comes at normal speed. */
   onFastRefused?: () => void;
+  /** Called when the company refused tools opened in the middle, so they go at the start instead. */
+  onOpenedRefused?: () => void;
   /** Lets a test replace the network with a fake. */
   fetch?: typeof fetch;
 }
@@ -57,8 +60,12 @@ export interface ModelOptions {
 export function createModel(id: string, keys: ModelKeys, options: ModelOptions = {}): ChatModel {
   const info = MODELS.find((m) => m.id === id) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
   const build = (fast: boolean) =>
-    info.vendor === "openai"
-      ? createOpenAIModel(info.id, keys.openai, { fetch: options.fetch, fast })
-      : createAnthropicModel(info.id, keys.anthropic, { fetch: options.fetch, fast });
+    withOpenedTools(
+      info.id,
+      info.vendor === "openai"
+        ? createOpenAIModel(info.id, keys.openai, { fetch: options.fetch, fast })
+        : createAnthropicModel(info.id, keys.anthropic, { fetch: options.fetch, fast }),
+      options.onOpenedRefused,
+    );
   return options.fast && info.fast ? fastFirst(build(true), build(false), options.onFastRefused) : build(false);
 }

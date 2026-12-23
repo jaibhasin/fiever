@@ -254,7 +254,11 @@ const runner = new TurnRunner({
   stt: () => createSarvam({ key: keys.sarvam }),
   tts: () => backup.behind(createVoice(voiceId, keys)),
   model: () =>
-    createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
+    createModel(modelId, keys, {
+      fast,
+      onFastRefused: () => log("fast mode refused, answering at normal speed"),
+      onOpenedRefused: () => log("opened tools refused behind the question, sending them at the start"),
+    }),
   // The same model as the answer, so it needs no other key.
   opening: (ask, signal) =>
     writeOpening(

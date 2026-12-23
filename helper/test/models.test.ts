@@ -537,6 +537,41 @@ describe("tools opened in the middle of a conversation", () => {
   });
 });
 
+describe("a model that refuses tools opened in the middle", () => {
+  const OPENED: Tool = { name: "search_mail", description: "Search mail.", parameters: { type: "object", properties: {} } };
+  const messages: ChatMessage[] = [{ role: "user", content: "any mail?" }, { role: "opened", tools: [OPENED] }];
+  const refusal = () => new Response(JSON.stringify({ error: { message: "no", type: "invalid_request_error" } }), { status: 400 });
+  /** Refuses the new kind of message, and answers anything else. Each test uses its own model, because a refusal is remembered. */
+  const picky = (openai: boolean) =>
+    vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = String(init?.body);
+      if (body.includes("additional_tools") || body.includes("tool_addition")) return refusal();
+      return sse(openai ? openaiEvents(["Hi."]) : anthropicEvents(["Hi."]));
+    });
+  const bodies = (fetch: ReturnType<typeof picky>) => fetch.mock.calls.map(([, init]) => JSON.parse(String(init!.body)));
+
+  it.each(["gpt-6.3-astra", "claude-fable-5-2"])("%s: asks again with them at the start, and remembers it", async (id) => {
+    const fetch = picky(id.startsWith("gpt"));
+    const onOpenedRefused = vi.fn();
+    const ask = () => collectAll(createModel(id, { openai: "k", anthropic: "k" }, { fetch: fetch as never, onOpenedRefused }), undefined, messages, { tools: [TOOL] });
+    expect(await ask()).toEqual(["Hi."]);
+    expect(bodies(fetch)[1].tools.map(({ name }: { name: string }) => name)).toEqual([TOOL.name, "search_mail"]);
+    expect(await ask()).toEqual(["Hi."]);
+    expect(fetch).toHaveBeenCalledTimes(3); // the second question didn't try in vain
+    expect(onOpenedRefused).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives the ordinary error when the request is refused either way, and never retries a wrong key", async () => {
+    const all = vi.fn(async () => refusal());
+    const run = (fetch: unknown) => collectAll(createModel("gpt-6.2-sol", { openai: "k" }, { fetch: fetch as never }), undefined, messages, { tools: [TOOL] });
+    await expect(run(all)).rejects.toMatchObject({ problem: "refused" });
+    expect(all).toHaveBeenCalledTimes(2);
+    const locked = vi.fn(async () => new Response("{}", { status: 401 }));
+    await expect(run(locked)).rejects.toMatchObject({ problem: "bad_key" });
+    expect(locked).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("images", () => {
   // An earlier exchange without images, then a question with two.
   const messages: ChatMessage[] = [
