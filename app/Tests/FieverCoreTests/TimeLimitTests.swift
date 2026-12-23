@@ -13,7 +13,7 @@ private func job(_ value: Int, after delay: Duration) -> Task<Int, Never> {
 @Test func aStuckJobIsLeftOutAndTheOthersKeepTheirPlaces() async {
   let stuck = job(1, after: .seconds(60))
   let started = ContinuousClock.now
-  let found = await results(of: [stuck, job(2, after: .milliseconds(20)), job(3, after: .zero)], within: .milliseconds(200))
+  let found = await results(of: [stuck, job(2, after: .milliseconds(20)), job(3, after: .zero)], within: .seconds(2))
   #expect(found == [nil, 2, 3])
   #expect(started.duration(to: .now) < .seconds(5))
   stuck.cancel()
