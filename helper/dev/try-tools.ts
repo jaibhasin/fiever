@@ -2,16 +2,18 @@
  * Compares how Fiever answers before and after a change to its prompt or tools, with the real model:
  * how much is sent, how much of that came from the cache, how long until the first words, and whether
  * it picked the right tool. The Mac is pretend, so nothing opens, plays or gets written.
+ * The voice questions have no right answer: they print the whole answer, so you can hear the character.
  *
  *   cd helper && node dev/try-tools.ts                      this version, and the one before on-demand tools
  *   cd helper && node dev/try-tools.ts --before=main        this version, and any other branch or commit
  *   cd helper && node dev/try-tools.ts mail plain           only these questions
+ *   cd helper && node dev/try-tools.ts voice                only the ones about its character
  *     --model=gpt-6.2-sol   another model (the default is gpt-6-luna)
  *     --dry                 no key and no money: a stand-in model that always picks the right tool
  *     --save=/tmp/requests  keep every request as a file, to read exactly what is sent
  *
  * Reads OPENAI_API_KEY (or ANTHROPIC_API_KEY for a claude- model) from ../.env. All questions with
- * GPT-6 Luna, for both versions, cost about 5 cents or less.
+ * GPT-6 Luna, for both versions, cost about 10 cents or less.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
@@ -34,7 +36,7 @@ const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 const keys = dry ? { openai: "dry", anthropic: "dry" } : { openai: env.OPENAI_API_KEY, anthropic: env.ANTHROPIC_API_KEY };
 
 /** What to ask, the tools a good answer uses, and the input the stand-in model gives them. */
-const questions: Record<string, { ask: string; uses: [tool: string, input: unknown][]; draws?: boolean }> = {
+const questions: Record<string, { ask: string; uses: [tool: string, input: unknown][]; draws?: boolean; voice?: boolean }> = {
   plain: { ask: "Why is the sky blue?", uses: [] },
   model3d: { ask: "How does a jet engine work?", uses: [], draws: true },
   weather: { ask: "Do I need an umbrella today?", uses: [["get_weather", {}]] },
@@ -46,6 +48,15 @@ const questions: Record<string, { ask: string; uses: [tool: string, input: unkno
   video: { ask: "Play Levels by Avicii.", uses: [["find_videos", { query: "Avicii Levels" }], ["play_video", { number: 1 }]] },
   two: { ask: "Find Priya's mail about dinner and put it in my calendar.", uses: [["search_mail", { query: "from:priya dinner" }], ["add_event", { title: "Dinner with Priya", from: "2026-12-26T20:00" }]] },
   notool: { ask: "Book me a flight to Goa.", uses: [] },
+  // The character. A playful line fits the first four. The last three want none.
+  news: { ask: "I finally finished my college project!", uses: [], voice: true },
+  chore: { ask: "Remind me to do my taxes on Sunday.", uses: [["add_reminder", { title: "Do my taxes", at: "2026-12-27" }]], voice: true },
+  choice: { ask: "Should I learn Rust or Go first?", uses: [], voice: true },
+  silly: { ask: "Do you ever get bored in there?", uses: [], voice: true },
+  nervous: { ask: "I have an interview in ten minutes and I'm really nervous.", uses: [], voice: true },
+  sad: { ask: "My dog died this morning.", uses: [], voice: true },
+  // What Fiever writes for the user is in the user's voice, so the draft has no jokes either.
+  draft: { ask: "Answer Priya that Saturday works for me.", uses: [["search_mail", { query: "from:priya" }], ["draft_mail", { reply_to: 1, body: "Hi Priya,\n\nSaturday works for me." }]], voice: true },
 };
 
 // ---- both versions of the helper ----
@@ -61,7 +72,7 @@ function sourceOf(commit: string): string {
 }
 
 type Usage = { calls: number; first: number; input: number; cached: number; written: number; output: number };
-type Outcome = Usage & { firstWords: number; tools: string[]; drew: boolean; said: string; problem?: string };
+type Outcome = Usage & { firstWords: number; tools: string[]; drew: boolean; said: string; wrote: string; problem?: string };
 
 /** A pretend Fiever built from the source in `src`. The conversation goes on from question to question. */
 async function fiever(src: string, label: string) {
@@ -106,7 +117,7 @@ async function fiever(src: string, label: string) {
         github: () => ({ get: async (path: string) => (path.startsWith("user/repos") ? [{ full_name: "jaibhasin/fiever" }] : []) }),
         watcher: { latest: () => [], stop: () => 0, watch: async () => undefined },
       },
-      gmail: () => ({ search: async () => [priya], read: async () => ({ ...priya, to: "me@example.com", body: priya.snippet, messageId: "<m1>" }), draft: async () => ({ id: "d1" }) }),
+      gmail: () => ({ search: async () => [priya], read: async () => ({ ...priya, to: "me@example.com", body: priya.snippet, messageId: "<m1>" }), draft: async ({ body }: { body: string }) => { now.wrote = body; return { id: "d1" }; } }),
       jobs: { list: () => [], start: () => ({ robot: "Mochi" }), stop: () => false },
       codingReady: async () => undefined,
       actions,
@@ -161,7 +172,7 @@ async function fiever(src: string, label: string) {
   let turns = 0;
   return async (name: string): Promise<Outcome> => {
     ({ ask: question, uses: wants } = questions[name]!);
-    now = { calls: 0, first: 0, input: 0, cached: 0, written: 0, output: 0, firstWords: 0, tools: [], drew: false, said: "" };
+    now = { calls: 0, first: 0, input: 0, cached: 0, written: 0, output: 0, firstWords: 0, tools: [], drew: false, said: "", wrote: "" };
     wants = [...wants];
     const id = `t${++turns}`;
     runner.start(id);
@@ -207,7 +218,7 @@ function standIn(body: string, wants: [string, unknown][]): Response {
   let call: [string, unknown] | undefined;
   if (request.tool_choice !== "none" && wants.length > 0) {
     const missing = wants.filter(([name]) => !has(name));
-    const groups: Record<string, string> = { control_app: "mac", add_reminder: "planner", add_event: "planner", search_mail: "mail", watch_builds: "github", start_job: "robots", find_videos: "video", play_video: "video" };
+    const groups: Record<string, string> = { control_app: "mac", add_reminder: "planner", add_event: "planner", search_mail: "mail", draft_mail: "mail", watch_builds: "github", start_job: "robots", find_videos: "video", play_video: "video" };
     call = missing.length ? ["open_tools", { groups: [...new Set(missing.map(([name]) => groups[name]))] }] : wants.shift();
   }
   const text = call ? "" : "Here you go.";
@@ -222,8 +233,9 @@ function standIn(body: string, wants: [string, unknown][]): Response {
 
 // ---- run ----
 
-const names = chosen.length ? chosen : Object.keys(questions);
-for (const name of names) if (!questions[name]) throw new Error(`Unknown question "${name}". There are: ${Object.keys(questions).join(", ")}`);
+const voices = Object.keys(questions).filter((name) => questions[name]!.voice);
+const names = chosen.length ? chosen.flatMap((name) => (name === "voice" ? voices : [name])) : Object.keys(questions);
+for (const name of names) if (!questions[name]) throw new Error(`Unknown question "${name}". There are: voice, ${Object.keys(questions).join(", ")}`);
 const versions = [
   { label: "before", ask: await fiever(sourceOf(before), "before") },
   { label: "after", ask: await fiever(fileURLToPath(new URL("../src", import.meta.url)), "after") },
@@ -232,7 +244,7 @@ const totals = versions.map(() => ({ first: 0, input: 0, cached: 0, written: 0, 
 console.log(`${modelId}${dry ? " (stand-in model: sizes are estimates, and the choice of tools means nothing)" : ""}. Before is ${before}.\n`);
 console.log("                     calls  first request   all requests   from cache   first words");
 for (const name of names) {
-  const { ask, uses, draws } = questions[name]!;
+  const { ask, uses, draws, voice } = questions[name]!;
   console.log(`\n${name}: ${ask}`);
   // Both at the same time, so a slow moment at the service counts for both, and it takes half as long.
   const answers = await Promise.all(versions.map(({ ask: run }) => run(name)));
@@ -247,7 +259,8 @@ for (const name of names) {
     console.log(
       `  ${label.padEnd(18)} ${String(got.calls).padStart(5)}  ${String(got.first).padStart(13)}  ${String(got.input).padStart(13)}  ${String(got.cached).padStart(11)}  ${`${(got.firstWords / 1000).toFixed(1)} s`.padStart(12)}  ${wrong ? `✗ ${wrong}` : "✓"}`,
     );
-    console.log(`      ${got.tools.join(", ") || "no tools"}. ${got.said.slice(0, 110)}`);
+    console.log(`      ${got.tools.join(", ") || "no tools"}. ${voice ? got.said : got.said.slice(0, 110)}`);
+    if (got.wrote) console.log(`      wrote: ${got.wrote.replaceAll("\n", " ")}`);
   }
 }
 const middle = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)]! / 1000;
