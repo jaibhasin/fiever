@@ -128,6 +128,8 @@ final class AppController {
     }
     panel.onClosed = { [weak self] in
       self?.handle(.drawingClosed)
+      // Every way of closing it (✕, Esc, Clear, voice) ends here, so the helper always hears of it.
+      _ = self?.helper.send(.widgetClosed(id: "drawing"))
       self?.refreshClear()
     }
     canvas.onChanged = { [weak self] in self?.refreshClear() }
