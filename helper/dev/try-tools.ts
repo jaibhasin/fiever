@@ -29,14 +29,14 @@ const modelId = flag("model") ?? "gpt-6-luna";
 const save = flag("save");
 const chosen = args.filter((a) => !a.startsWith("--"));
 /** The last commit that sent every tool with every question. */
-const before = flag("before") ?? "17121db";
+const before = flag("before") ?? "46ab339";
 
 const envFile = new URL("../../.env", import.meta.url);
 const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 const keys = dry ? { openai: "dry", anthropic: "dry" } : { openai: env.OPENAI_API_KEY, anthropic: env.ANTHROPIC_API_KEY };
 
 /** What to ask, the tools a good answer uses, and the input the stand-in model gives them. */
-const questions: Record<string, { ask: string; uses: [tool: string, input: unknown][]; draws?: boolean; voice?: boolean }> = {
+const questions: Record<string, { ask: string; uses: [tool: string, input: unknown][]; draws?: boolean; voice?: boolean; widgets?: unknown[] }> = {
   plain: { ask: "Why is the sky blue?", uses: [] },
   model3d: { ask: "How does a jet engine work?", uses: [], draws: true },
   weather: { ask: "Do I need an umbrella today?", uses: [["get_weather", {}]] },
@@ -46,6 +46,10 @@ const questions: Record<string, { ask: string; uses: [tool: string, input: unkno
   build: { ask: "Is my build passing on fiever?", uses: [["watch_builds", { repository: "fiever" }]] },
   robot: { ask: "Build me a small to-do list web page on my desktop.", uses: [["start_job", { kind: "coding", name: "Build to-do page", brief: "A to-do list web page." }]] },
   video: { ask: "Play Levels by Avicii.", uses: [["find_videos", { query: "Avicii Levels" }], ["play_video", { number: 1 }]] },
+  widget: {
+    ask: "Close that video.", uses: [["control_widgets", { do: "close", target: "video" }]],
+    widgets: [{ id: "video", title: "Avicii - Levels", state: "playing", size: "medium", box: { x: 20, y: 620, width: 320, height: 210 } }],
+  },
   two: { ask: "Find Priya's mail about dinner and put it in my calendar.", uses: [["search_mail", { query: "from:priya dinner" }], ["add_event", { title: "Dinner with Priya", from: "2026-12-26T20:00" }]] },
   notool: { ask: "Book me a flight to Goa.", uses: [] },
   // The character. A playful line fits the first four. The last three want none.
@@ -115,7 +119,7 @@ async function fiever(src: string, label: string) {
       send,
       builds: {
         github: () => ({ get: async (path: string) => (path.startsWith("user/repos") ? [{ full_name: "jaibhasin/fiever" }] : []) }),
-        watcher: { latest: () => [], stop: () => 0, watch: async () => undefined },
+        watcher: { latest: () => [], stop: () => 0, stopMatching: () => 0, watch: async () => undefined },
       },
       gmail: () => ({ search: async () => [priya], read: async () => ({ ...priya, to: "me@example.com", body: priya.snippet, messageId: "<m1>" }), draft: async ({ body }: { body: string }) => { now.wrote = body; return { id: "d1" }; } }),
       jobs: { list: () => [], start: () => ({ robot: "Mochi" }), stop: () => false },
@@ -171,12 +175,13 @@ async function fiever(src: string, label: string) {
   let question = "";
   let turns = 0;
   return async (name: string): Promise<Outcome> => {
+    const { widgets } = questions[name]!;
     ({ ask: question, uses: wants } = questions[name]!);
     now = { calls: 0, first: 0, input: 0, cached: 0, written: 0, output: 0, firstWords: 0, tools: [], drew: false, said: "", wrote: "" };
     wants = [...wants];
     const id = `t${++turns}`;
     runner.start(id);
-    runner.screen(id, { status: "shown", images: [] });
+    runner.screen(id, { status: "shown", images: [], ...(widgets ? { widgets } : {}) });
     await runner.end(id);
     await Promise.all(reading.splice(0));
     return now;
@@ -218,7 +223,7 @@ function standIn(body: string, wants: [string, unknown][]): Response {
   let call: [string, unknown] | undefined;
   if (request.tool_choice !== "none" && wants.length > 0) {
     const missing = wants.filter(([name]) => !has(name));
-    const groups: Record<string, string> = { control_app: "mac", add_reminder: "planner", add_event: "planner", search_mail: "mail", draft_mail: "mail", watch_builds: "github", start_job: "robots", find_videos: "video", play_video: "video" };
+    const groups: Record<string, string> = { control_app: "mac", add_reminder: "planner", add_event: "planner", search_mail: "mail", draft_mail: "mail", watch_builds: "github", start_job: "robots", find_videos: "video", play_video: "video", control_widgets: "widgets" };
     call = missing.length ? ["open_tools", { groups: [...new Set(missing.map(([name]) => groups[name]))] }] : wants.shift();
   }
   const text = call ? "" : "Here you go.";
