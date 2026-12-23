@@ -48,6 +48,31 @@ Looking something up, measured once each on 19 December 2026 with GPT-6 Luna:
 
 The snapshots were ready-made pictures, so the time the app needs to capture the screen isn't included.
 
+## What is sent with every question
+
+Counted on 23 December 2026 with OpenAI's public tokenizer (o200k), so the real numbers can differ a little.
+Snapshots, memory and the conversation come on top, the same before and after.
+
+| | All tools every time | Tools on demand |
+|---|---|---|
+| Tools with a plain question | 30 | 4 |
+| Tokens for a plain or 3D question | 14,790 | 7,900 |
+| Tokens for "open Notion", all calls together | 29,580 in 2 calls | 26,020 in 3 calls |
+| Tokens for a mail and a calendar event, all calls | 44,560 in 3 calls | 35,630 in 4 calls |
+
+- **App tools** are opened when a request needs them (`helper/src/abilities/groups.ts`). That is one more call to the AI.
+- **The start of a request never changes:** the same tools and the same prompt every time. Tools that are opened go
+  behind the question. So the AI companies can read the start back from their cache, sooner and for a tenth of the price.
+- **GPT gets the prompt as its first message, with a mark at its end.** By OpenAI's description of its cache, the
+  prompt was not reused from one question to the next before that, and GPT-6.2 and later charged it in full each time.
+
+The wait for the first words, the share that comes from the cache and the choice of tools haven't been measured with a
+real AI yet. To compare them with the version before (it needs the key in `.env` and costs a few cents):
+
+```
+cd helper && node dev/try-tools.ts
+```
+
 ## Normal or fast
 
 GPT-6 Luna at normal speed is the default. Settings > General > Speed switches spoken answers to the company's

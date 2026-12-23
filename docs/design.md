@@ -366,21 +366,38 @@ waits for the approvals in section 10.
 
 ### Keeping the main agent light
 
-It always sees a short menu of tools, not every detail:
+With every question it sees four tools: `search_web`, `get_weather`, `find_places` and `open_tools`. The first three are
+quick lookups that people wait for. `open_tools` lists eight **groups** with one line each, and the agent opens the ones
+a request needs, with their tools and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 
-`show`, `control_app`, `run_command`, `use_service`, `search_web`, `start_job`, `type_text`
+| Group | What is in it |
+|---|---|
+| `walkthrough` | Guiding you through a how-to on the screen |
+| `mac` | Typing, apps, websites, music, volume, windows, browser tabs, scripts and commands |
+| `planner` | Reminders, calendar and notes |
+| `mail` | Search, read and draft in Gmail |
+| `github` | Builds, pull requests and issues |
+| `robots` | Start, check, answer and stop background robots |
+| `video` | Find, play, pause and close YouTube videos |
+| `memory` | Remember something when you ask |
 
-It opens a detailed **guide** only when needed, such as "how to build 3D scenes" or "how to use GitHub". The pressing
-tools from section 6 live in the `control_app` guide. Opening a guide adds a short delay, which its first spoken
-sentence can cover.
+```
+"did Priya reply?" ──▶ open_tools(["mail"]) ──▶ search_mail("from:priya") ──▶ the answer
+```
+
+Opening costs one more call to the AI, which the first spoken sentence can cover. A group comes with the question, with
+no extra call, when something of it is going on (a robot at work or with news, a walkthrough, a watched build, a video),
+when the last answer used it, or when the question is a how-to for the screen.
+
+The 3D guide is not in a group: a drawn answer already has the longest wait before its first word.
 
 `search_web` is there for news and current facts. Every result it shows names its source.
 It uses the **Brave Search API**, so search works the same whether GPT or Claude is the main agent. It sits behind one
 small interface, so the provider can be swapped. It fetches few results and short extracts, because page text can cost
 more in AI tokens than the search itself.
 
-`show` only opens the drawing guide. The drawing itself is written in the main reply, between the `Say` lines, so speech
-and drawing still come from one agent in one stream.
+The drawing itself is written in the main reply, between the spoken lines, so speech and drawing still come from one
+agent in one stream.
 
 ---
 
