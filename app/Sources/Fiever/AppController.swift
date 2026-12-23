@@ -101,13 +101,14 @@ final class AppController {
     hotkey.onEscape = { [weak self] in
       guard let self else { return }
       // Esc is watched in every app, so it only means "stop" while Fiever is plainly doing something
-      // the user can see: listening, speaking, showing a card, or asking a question. While it only
-      // thinks, Esc in the user's own app (Vim, a dialog) is theirs.
+      // the user can see: listening, speaking, showing a card, asking a question, or showing a widget.
+      // While it only thinks, Esc in the user's own app (Vim, a dialog) is theirs.
       if self.actions.hasCard { self.actions.escape() }
       // While a walkthrough is on, Esc is the plain way out of it.
       if self.walk != nil { return self.stopWalk(.esc) }
       guard self.machine.state != .thinking else { return }
       if case .question = self.stage { self.closeQuestion() }
+      if self.panel.isVisible { self.panel.closeAll() }
       self.lastWords?.cancel()
       self.handle(.escape)
     }
