@@ -127,13 +127,12 @@ describe("demo flows, end to end", () => {
       [call("play_video", { number: 1 })],
       [
         "Playing Levels.\n",
-        'place = Place("video", "small")\nroot = Stack([remote])\n',
-        'remote = Card("Now playing", [Stack([Control("pause", "hold it"), Control("close", "done")], "row")])\n',
+        'place = Place("video", "small")\nroot = Stack([facts])\n',
+        'facts = Card("Levels", [Fact("Artist", "Avicii", "2011")])\n',
       ],
     ]);
     expect(t.sent).toContainEqual({ type: "video.play", turnId: "t", videoId: "_ovdm2yX4MA", title: "Avicii - Levels" });
     expect(t.sent).toContainEqual(expect.objectContaining({ type: "widget.place", besideVideo: true, size: "small" }));
-    expect(t.drawn.join("\n")).toContain('Control("pause"');
     expect(t.drawn.join("\n")).not.toMatch(/Video\(/); // no video card on top of the video
   });
 

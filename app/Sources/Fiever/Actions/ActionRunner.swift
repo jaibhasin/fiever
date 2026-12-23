@@ -18,6 +18,9 @@ final class ActionRunner {
   /// What became of a card: a short summary such as "Quit Docker", how it ended, and what it printed.
   var onOutcome: (String, CardOutcome, String?) -> Void = { _, _, _ in }
 
+  /// Changes Fiever's own widgets. AppController connects it to WidgetDesk.
+  var changeWidgets: (WidgetChange) -> ActionResult = { _ in ActionResult(.failed) }
+
   private let cards = ActionCards()
   private let planner = Planner()
   /// Actions the helper gave up on before they started. They never run.
@@ -70,6 +73,7 @@ final class ActionRunner {
     case .music(let command): return await AppControl.music(command)
     case .volume(let percent): return await AppControl.setVolume(percent)
     case .windows(let moves): return await WindowMover.arrange(moves)
+    case .widgets(let change): return changeWidgets(change)
     case .reminder(let title, let at): return added(await planner.addReminder(title: title, at: at))
     case .event(let title, let from, let to, let place): return added(await planner.addEvent(title: title, from: from, to: to, place: place))
     case .note(let title, let text): return added(await planner.addNote(title: title, text: text))

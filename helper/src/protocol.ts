@@ -54,6 +54,16 @@ const box = z.object({
   height: z.number().min(0).max(1000),
 });
 
+/** Where one of Fiever's own widgets can go. It keeps its size there. */
+export const WIDGET_SPOTS = ["left", "right", "top", "bottom", "center", "topLeft", "topRight", "bottomLeft", "bottomRight"] as const;
+/** What can be done with a widget. pause and resume are for the video. */
+export const WIDGET_ACTIONS = ["close", "move", "resize", "pause", "resume"] as const;
+/** A size by name, or one step from the present one. */
+export const WIDGET_RESIZES = ["small", "medium", "large", "bigger", "smaller"] as const;
+
+/** How big a widget is. The app turns it into points for the screen in use. */
+const widgetSize = z.enum(["small", "medium", "large"]);
+
 /** What the pen can point at: a block or card of the answer (`day1`), a Day's stop (`day1.2`), or a Spot. */
 export const ANCHOR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,39}(\.[0-9]{1,2})?$/;
 const anchor = z.string().regex(ANCHOR_NAME);
@@ -148,6 +158,24 @@ export const AppMessage = z.discriminatedUnion("type", [
       .array(z.object({ app: z.string().max(60), box, front: z.literal(true).optional() }))
       .max(12)
       .optional(),
+    /**
+     * Fiever's own windows that are open: "video", "drawing:1" … and "build:owner/name". Sent whatever
+     * `status` is, because Fiever put them there itself. Left out when nothing is open.
+     */
+    widgets: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(200),
+          title: z.string().max(120).optional(),
+          /** "playing" or "paused" for the video, "running", "passed" … for a build. */
+          state: z.string().max(20).optional(),
+          size: widgetSize,
+          /** Left out when it is on another display than the snapshot. */
+          box: box.optional(),
+        }),
+      )
+      .max(12)
+      .optional(),
   }),
   /** linesPlayed: how many spoken lines the user heard, so we remember only those. */
   z.object({ type: z.literal("turn.cancel"), turnId, linesPlayed: line }),
@@ -181,7 +209,10 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("key.check"), id: z.string().max(60), service: keyService, key: z.string().max(500).optional() }),
   /** Settings: say one short sentence in this voice. A new one stops the one before. */
   z.object({ type: z.literal("voice.try"), id: z.string().max(60), voiceId: z.string().max(100) }),
-  /** The user closed a live widget, such as a build. Stop updating it. */
+  /**
+   * A widget is gone from the screen, whoever closed it. "build:owner/name": stop updating that build
+   * card. "drawing": the last window of the drawing closed, so the AI should no longer talk about it.
+   */
   z.object({ type: z.literal("widget.closed"), id: z.string().max(200) }),
   /** The user pressed a button on a robot in the dock. The helper checks that it is really offered. */
   z.object({ type: z.literal("job.do"), id: z.string().max(60), button: z.enum(JOB_BUTTONS) }),
@@ -288,7 +319,6 @@ export const HelperMessage = z.discriminatedUnion("type", [
     videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
     title: z.string().max(200),
   }),
-  z.object({ type: z.literal("video.control"), turnId, action: z.enum(["pause", "resume", "close"]) }),
   /**
    * One pen stroke on the see-through layer over the whole screen, or a Spot on the user's screen
    * that later strokes can point at. It appears while `line` is spoken. See docs/canvas.md.
@@ -324,7 +354,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
     anchor: box.optional(),
     /** Next to the video window instead of a spot on the snapshot. */
     besideVideo: z.literal(true).optional(),
-    size: z.enum(["small", "medium", "large"]),
+    size: widgetSize,
   }),
   /**
    * A live widget, such as a GitHub build. The same id updates the same card. It belongs to no turn:
@@ -372,6 +402,18 @@ export const HelperMessage = z.discriminatedUnion("type", [
       z.object({
         kind: z.literal("windows"),
         moves: z.array(z.object({ app: z.string().min(1).max(100), spot: z.enum(WINDOW_SPOTS) })).min(1).max(4),
+      }),
+      /**
+       * Change Fiever's own widgets. target: an id from turn.screen's widgets, a kind ("video",
+       * "drawing", "build") or "all". move needs a spot, or a point in the snapshot's 0..1000 units.
+       */
+      z.object({
+        kind: z.literal("widgets"),
+        do: z.enum(WIDGET_ACTIONS),
+        target: z.string().min(1).max(200),
+        spot: z.enum(WIDGET_SPOTS).optional(),
+        at: z.object({ x: z.number().min(0).max(1000), y: z.number().min(0).max(1000) }).optional(),
+        size: z.enum(WIDGET_RESIZES).optional(),
       }),
       /** Times are local, such as "2026-12-20T18:00". A date alone means all day. */
       z.object({ kind: z.literal("reminder"), title: z.string().min(1).max(200), at: localTime.optional() }),

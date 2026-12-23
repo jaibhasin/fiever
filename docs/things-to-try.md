@@ -20,6 +20,14 @@ Keep holding the keys, then press and drag on the trackpad to circle something o
 - Circle part of a chart and ask, "What does this mean?"
 - Circle a word and ask, "Explain this simply."
 
+## Move things around by voice
+
+Drawings, the video and build cards are all widgets. You can drag them, or just say it.
+
+- "Play a video about knots." Then: "Put it on the right", "Make it bigger", "Pause", "Close it."
+- Circle an empty part of the screen and say, "Move the map here."
+- "Close everything", or "Draw that again with more detail."
+
 ## Let it guide you
 
 Open the page or app first, then ask. Fiever circles each step, and you do the clicks. When the next button is

@@ -226,6 +226,12 @@ public struct WidgetSplitter: Sendable {
     return 1
   }
 
+  /// The names of the blocks in this slot's window, in the order the AI wrote them, so it can tell its
+  /// own windows apart ("map", "day1"). Empty when the answer didn't split: then one window has it all.
+  public func partNames(in slot: Int) -> [String] {
+    rootChildren.filter { childSlots[$0] == slot }
+  }
+
   /// Feed one statement and receive the ordered window updates to perform.
   public mutating func ingest(_ code: String) -> [WidgetUpdate] {
     let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -419,10 +425,35 @@ public func figureSize(_ size: WidgetSize, in visibleFrame: CGRect, margin: CGFl
 
 /// The video window: 16:9 plus its title bar, about a third of the screen's width, so on a big
 /// display it sits in proportion beside the widgets instead of looking like a postcard.
-public func videoSize(in visibleFrame: CGRect, bar: CGFloat, margin: CGFloat = 24) -> CGSize {
-  let width = min(clamped(visibleFrame.width * 0.32, 560, 880), visibleFrame.width - margin * 2)
+/// "Bigger" and "smaller" by voice give the other two sizes.
+public func videoSize(
+  _ size: WidgetSize = .medium, in visibleFrame: CGRect, bar: CGFloat, margin: CGFloat = 24
+) -> CGSize {
+  let wanted: CGFloat
+  switch size {
+  case .small: wanted = clamped(visibleFrame.width * 0.24, 420, 620)
+  case .medium: wanted = clamped(visibleFrame.width * 0.32, 560, 880)
+  case .large: wanted = clamped(visibleFrame.width * 0.48, 760, 1280)
+  }
+  let width = min(wanted, visibleFrame.width - margin * 2)
   let height = min(width * 9 / 16 + bar, visibleFrame.height - margin * 2)
   return CGSize(width: max(0, width), height: max(0, height))
+}
+
+/// Which of the three sizes a video window is closest to. The user can also drag its edge to any size,
+/// so the window's real width decides, not what was last asked for.
+public func videoSizeName(width: CGFloat, in visibleFrame: CGRect, bar: CGFloat) -> WidgetSize {
+  let off = { (size: WidgetSize) in abs(videoSize(size, in: visibleFrame, bar: bar).width - width) }
+  return [WidgetSize.medium, .small, .large].min { off($0) < off($1) } ?? .medium
+}
+
+/// How wide the live build cards are.
+public func liveCardWidth(_ size: WidgetSize) -> CGFloat {
+  switch size {
+  case .small: 290
+  case .medium: 340
+  case .large: 420
+  }
 }
 
 /// A frame for a widget of `size` beside `anchor` (AppKit coordinates), on the side with the most

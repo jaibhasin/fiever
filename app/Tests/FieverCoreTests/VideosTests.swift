@@ -37,6 +37,16 @@ private let id = VideoID("abc_DEF-123")!
   #expect(rules.shouldPlay)
 }
 
+@Test func aVideoHeldForFieverStillCountsAsPlaying() {
+  var rules = VideoRules()
+  rules.opened()
+  rules.fiever(isBusy: true)
+  #expect(!rules.shouldPlay)
+  #expect(rules.isPlayingForUser)
+  rules.asked(for: .pause)
+  #expect(!rules.isPlayingForUser)
+}
+
 @Test func aVideoTheUserPausedStaysPaused() {
   var byHand = VideoRules()
   byHand.opened()
@@ -91,10 +101,8 @@ private func thinking() -> TurnMachine {
   }
 }
 
-@Test func oldTurnsCannotPlayOrControlAVideo() {
+@Test func oldTurnsCannotPlayAVideo() {
   var m = thinking()
   _ = m.handle(.helper(.videoPlay(turnId: "old", id, title: "")))
-  #expect(m.handle(.helper(.videoControl(turnId: "old", .close))).isEmpty)
-  #expect(m.handle(.helper(.videoControl(turnId: "t1", .close))) == [.controlVideo(.close)])
   #expect(m.handle(.helper(.turnDone(turnId: "t1"))).isEmpty)
 }

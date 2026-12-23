@@ -385,7 +385,9 @@ function handle(message: AppMessage): void {
       places.answer(message);
       break;
     case "widget.closed":
-      builds.closed(message.id);
+      // The app has two kinds of widgets the helper keeps facts about: the drawing and build cards.
+      if (message.id === "drawing") runner.drawingClosed();
+      else builds.closed(message.id);
       break;
     case "key.check":
       // checkKey never throws, whatever the service answers.

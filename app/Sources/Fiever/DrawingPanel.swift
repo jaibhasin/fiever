@@ -15,8 +15,6 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
-  /// Called when the user clicks a hand-drawn Control button for the video.
-  var onVideo: (VideoAction) -> Void = { _ in }
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
 
@@ -41,7 +39,6 @@ final class DrawingPanel {
       let window = WidgetWindow(corner: corner)
       window.onClosed = { [weak self] in self?.slotClosed(corner.rawValue) }
       window.onOpen = { [weak self] in self?.onOpen($0) }
-      window.onVideo = { [weak self] in self?.onVideo($0) }
       window.onAnchorsChanged = { [weak self] in self?.onAnchorsChanged() }
       return window
     }
@@ -98,6 +95,23 @@ final class DrawingPanel {
   /// The widget windows on screen, in global AppKit coordinates.
   var visibleFrames: [CGRect] {
     windows.filter(\.isVisible).map(\.frame)
+  }
+
+  /// One open window of the drawing: what the AI is told about it, and where it is.
+  struct OpenPart {
+    let slot: Int
+    let widget: OpenWidget
+    let frame: CGRect
+  }
+
+  /// The drawing's windows on screen, for the list the AI gets (WidgetDesk). They count from 1.
+  var openParts: [OpenPart] {
+    windows.indices.filter { windows[$0].isVisible }.map { slot in
+      let names = splitter.partNames(in: slot).joined(separator: ", ")
+      return OpenPart(
+        slot: slot, widget: OpenWidget(id: "drawing:\(slot + 1)", title: names, size: windows[slot].widgetSize),
+        frame: windows[slot].frame)
+    }
   }
 
   var effectiveAppearance: NSAppearance {
@@ -275,6 +289,17 @@ final class DrawingPanel {
     onClosed()
   }
 
+  // ---- changes by voice, asked for by WidgetDesk ----
+
+  func close(slot: Int) {
+    windows[slot].orderOut(nil)
+    slotClosed(slot)
+  }
+
+  func resize(slot: Int, to size: WidgetSize) { windows[slot].resize(to: size) }
+
+  func window(slot: Int) -> any VoiceMovable { windows[slot] }
+
   private func slotClosed(_ slot: Int) {
     activeSlots.remove(slot)
     if !windows.contains(where: \.isVisible) {
@@ -294,7 +319,6 @@ private final class WidgetWindow: NSPanel {
   var onClosed: () -> Void = {}
   var onOpen: (Int) -> Void = { _ in }
 
-  var onVideo: (VideoAction) -> Void = { _ in }
   /// Frames this window must not cover, given by DrawingPanel.
   var taken: () -> [CGRect] = { [] }
   /// Called after this window changed its size.
@@ -322,12 +346,14 @@ private final class WidgetWindow: NSPanel {
   private var opened = false
   private var crashed = false
   private var movedByUser = false
+  /// It was put there by voice, so only until it closes. See VoiceMovable (WidgetDesk.swift).
+  private var movedByVoice = false
   private var compact = false
   private var lastLoneFigure = false
   private var lastMeasuredHeight: CGFloat = initialCardHeight
   private var preferredScreen: NSScreen?
   private var anchor: CGRect?
-  private var widgetSize: WidgetSize = .medium
+  private(set) var widgetSize: WidgetSize = .medium
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
   private var moveWatch: [NSObjectProtocol] = []
@@ -412,6 +438,13 @@ private final class WidgetWindow: NSPanel {
     widgetSize = size
     guard replace, changed, !movedByUser else { return }
     if lastLoneFigure { resizeTo(height: lastMeasuredHeight, loneFigure: true) } else { placeInitial() }
+  }
+
+  /// A new size, asked for by voice. Cards get a new width, and the page then says how tall that makes
+  /// them. A lone 3D figure has no height of its own, so it gets both here.
+  func resize(to size: WidgetSize) {
+    widgetSize = size
+    resizeTo(height: lastMeasuredHeight, loneFigure: lastLoneFigure)
   }
 
   /// Find its place beside the anchor again, keeping its size, because a widget above it grew.
@@ -519,7 +552,10 @@ private final class WidgetWindow: NSPanel {
     let bar = DragBar(
       frame: CGRect(x: 0, y: content.bounds.maxY - Self.barHeight, width: content.bounds.width, height: Self.barHeight))
     bar.autoresizingMask = [.width, .minYMargin]
-    bar.onMoved = { [weak self] in self?.movedByUser = true }
+    bar.onMoved = { [weak self] in
+      self?.movedByUser = true
+      self?.movedByVoice = false
+    }
     bar.addSubview(FirstClickButton.close("Close widget", target: self, action: #selector(closePressed)))
 
     content.addSubview(web)
@@ -600,10 +636,20 @@ private final class WidgetWindow: NSPanel {
 
   override func orderOut(_ sender: Any?) {
     super.orderOut(sender)
+    if movedByVoice { (movedByUser, movedByVoice) = (false, false) }
     if !pageAnchors.isEmpty {
       pageAnchors = [:]
       onAnchorsChanged()
     }
+  }
+}
+
+extension WidgetWindow: VoiceMovable {
+  /// From here on it counts as moved by the user, so nothing the AI draws next pushes it away.
+  func moveByVoice(to frame: CGRect, on screen: NSScreen) {
+    (movedByUser, movedByVoice) = (true, true)
+    preferredScreen = screen
+    setFrame(frame, display: true, animate: true)
   }
 }
 
@@ -612,11 +658,6 @@ extension WidgetWindow: WKScriptMessageHandler {
     if let note = message.body as? [String: Any] {
       if let number = note["open"] as? Int {
         onOpen(number)
-        return
-      }
-      // Only these three words are accepted, whatever the page sends.
-      if let word = note["video"] as? String, let action = VideoAction(rawValue: word) {
-        onVideo(action)
         return
       }
       if let parts = note["anchors"] as? [String: Any] {

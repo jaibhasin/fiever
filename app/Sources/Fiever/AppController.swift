@@ -51,6 +51,8 @@ final class AppController {
   @ObservationIgnored private let video = VideoPanel()
   /// Live cards such as a GitHub build, under the menu bar.
   @ObservationIgnored private let live = WidgetPanel()
+  /// All three kinds of widgets above as one list, for the AI.
+  @ObservationIgnored private let desk: WidgetDesk
   /// Background robots, in the dock that opens from the notch.
   @ObservationIgnored private let dock = DockPanel()
   @ObservationIgnored private var robots = JobList()
@@ -94,6 +96,7 @@ final class AppController {
     self.settings = settings
     settingsModel = SettingsModel(store: settings)
     screen = ScreenWatcher(settings: settings)
+    desk = WidgetDesk(drawing: panel, video: video, live: live)
   }
 
   func start() {
@@ -123,11 +126,13 @@ final class AppController {
     voice.onLinePlayed = { [weak self] in self?.handle(.linePlayed($0)) }
     voice.onFinished = { [weak self] in self?.handle(.playbackFinished) }
     voice.onFailed = { [weak self] in self?.handle(.playbackFailed($0)) }
-    screen.drawingWindows = { [weak self] in
-      Set(self?.panel.visibleWindowNumbers.map { CGWindowID($0) } ?? [])
+    screen.ownWidgets = { [weak self] in
+      Set(self?.desk.windowNumbers.map { CGWindowID($0) } ?? [])
     }
     panel.onClosed = { [weak self] in
       self?.handle(.drawingClosed)
+      // Every way of closing it (✕, Esc, Clear, voice) ends here, so the helper always hears of it.
+      _ = self?.helper.send(.widgetClosed(id: "drawing"))
       self?.refreshClear()
     }
     canvas.onChanged = { [weak self] in self?.refreshClear() }
@@ -166,8 +171,6 @@ final class AppController {
       }
     }
     panel.onOpen = { [weak self] in self?.openCard($0) }
-    // A hand-drawn Control button on a widget works the video window, like asking by voice.
-    panel.onVideo = { [weak self] in self?.video.control($0) }
     video.onMessage = { [weak self] in self?.show($0) }
     live.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: id)) }
     dock.actions.press = { [weak self] id, button in _ = self?.helper.send(.jobDo(id: id, button: button)) }
@@ -202,6 +205,10 @@ final class AppController {
       if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
     }
     dock.ignoresHover = { [weak self] in self?.machine.state == .listening }
+    actions.changeWidgets = { [weak self] change in
+      guard let self else { return ActionResult(.failed) }
+      return self.desk.change(change, display: self.screen.lastCapturedScreen)
+    }
     actions.onCardsChanged = { [weak self] in self?.refreshStage() }
     actions.onOutcome = { [weak self] summary, status, text in
       _ = self?.helper.send(.appOutcome(summary: summary, status: status, text: text))
@@ -304,6 +311,12 @@ final class AppController {
   /// The display the island is on, so questions and robots appear there too.
   func islandMoved(to screen: NSScreen) {
     dock.display = screen
+  }
+
+  /// Fiever's open widgets, with their places on the display in the pictures. Nil when there are none.
+  private func openWidgets() -> [OpenWidget]? {
+    let open = desk.list(on: screen.lastCapturedScreen?.frame)
+    return open.isEmpty ? nil : open
   }
 
   private func refreshClear() {
@@ -486,6 +499,8 @@ final class AppController {
         var screen = await pictures.value
         // Where the cursor was when the keys went down, so the agent knows whether it can type.
         screen.textBox = self?.actions.typer.box
+        // Also when the screen isn't shared: these are Fiever's own windows, not the user's.
+        screen.widgets = self?.openWidgets()
         self?.handle(.screenReady(turnId: turnId, screen))
       }
     case .send(let message):
@@ -513,7 +528,6 @@ final class AppController {
     case .askQuestion(let new): question = new
     case .endQuestion: question = nil
     case .playVideo(let id, let title): video.play(id, title: title)
-    case .controlVideo(let action): video.control(action)
     case .watchWalk(let step):
       guard let target = screen.lastCapturedScreen ?? NSScreen.main else { return }
       walker.watch(step, targets: step.marks.map { screenRect(for: $0, in: target.frame) }, on: target)

@@ -29,6 +29,8 @@ final class VideoPanel: NSPanel {
   private var rules = VideoRules()
   private var video: VideoID?
   private var movedByUser = false
+  /// It was put there by voice, so only until it closes. See VoiceMovable.
+  private var movedByVoice = false
 
   init() {
     let settings = WKWebViewConfiguration()
@@ -71,6 +73,15 @@ final class VideoPanel: NSPanel {
     orderFrontRegardless()
   }
 
+  /// The open video, for the list the AI gets (WidgetDesk). Nil while there is none.
+  var open: OpenWidget? {
+    guard video != nil, isVisible else { return nil }
+    let room = (screen ?? NSScreen.main)?.visibleFrame ?? frame
+    return OpenWidget(
+      id: "video", title: name.stringValue, state: rules.isPlayingForUser ? "playing" : "paused",
+      size: videoSizeName(width: frame.width, in: room, bar: Self.barHeight))
+  }
+
   /// Where the video window is, or where it will open next. Widgets can stand beside it.
   var placementFrame: CGRect? {
     if isVisible { return frame }
@@ -84,9 +95,15 @@ final class VideoPanel: NSPanel {
 
   func control(_ action: VideoAction) {
     guard video != nil else { return }
-    if action == .close { return closeVideo() }
     rules.asked(for: action)
     apply()
+  }
+
+  /// A new size, asked for by voice.
+  func resize(to size: WidgetSize) {
+    guard video != nil, let screen = screen ?? NSScreen.main else { return }
+    let target = videoSize(size, in: screen.visibleFrame, bar: Self.barHeight, margin: Self.margin)
+    setFrame(resizedInPlace(frame, to: target, in: screen.visibleFrame, margin: Self.margin), display: true, animate: true)
   }
 
   /// Fiever began or stopped listening, thinking or speaking.
@@ -100,6 +117,7 @@ final class VideoPanel: NSPanel {
     video = nil
     rules.closed()
     orderOut(nil)
+    if movedByVoice { (movedByUser, movedByVoice) = (false, false) }
     web.loadHTMLString("", baseURL: nil)  // an empty page, so no sound can go on
   }
 
@@ -186,7 +204,10 @@ final class VideoPanel: NSPanel {
     let bar = DragBar(
       frame: CGRect(x: 0, y: size.height - Self.barHeight, width: size.width, height: Self.barHeight))
     bar.autoresizingMask = [.width, .minYMargin]
-    bar.onMoved = { [weak self] in self?.movedByUser = true }
+    bar.onMoved = { [weak self] in
+      self?.movedByUser = true
+      self?.movedByVoice = false
+    }
     bar.addSubview(FirstClickButton.close("Close video", target: self, action: #selector(closePressed)))
     name.font = .systemFont(ofSize: 12, weight: .medium)
     name.lineBreakMode = .byTruncatingTail
@@ -218,6 +239,13 @@ final class VideoPanel: NSPanel {
   }
 
   @objc private func closePressed() { closeVideo() }
+}
+
+extension VideoPanel: VoiceMovable {
+  func moveByVoice(to frame: CGRect, on screen: NSScreen) {
+    (movedByUser, movedByVoice) = (true, true)
+    setFrame(frame, display: true, animate: true)
+  }
 }
 
 extension VideoPanel: WKScriptMessageHandler {
