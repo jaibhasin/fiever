@@ -181,7 +181,10 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("key.check"), id: z.string().max(60), service: keyService, key: z.string().max(500).optional() }),
   /** Settings: say one short sentence in this voice. A new one stops the one before. */
   z.object({ type: z.literal("voice.try"), id: z.string().max(60), voiceId: z.string().max(100) }),
-  /** The user closed a live widget, such as a build. Stop updating it. */
+  /**
+   * A widget is gone from the screen, whoever closed it. "build:owner/name": stop updating that build
+   * card. "drawing": the last window of the drawing closed, so the AI should no longer talk about it.
+   */
   z.object({ type: z.literal("widget.closed"), id: z.string().max(200) }),
   /** The user pressed a button on a robot in the dock. The helper checks that it is really offered. */
   z.object({ type: z.literal("job.do"), id: z.string().max(60), button: z.enum(JOB_BUTTONS) }),

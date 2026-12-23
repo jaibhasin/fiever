@@ -63,6 +63,7 @@
     },
     { "type": "places.found", "id": "p2", "error": "asking" },
     { "type": "widget.closed", "id": "build:jaibhasin/example" },
+    { "type": "widget.closed", "id": "drawing" },
     { "type": "google.disconnect" },
     { "type": "key.check", "id": "k1", "service": "sarvam", "key": "example-a" },
     { "type": "key.check", "id": "k2", "service": "brave" },

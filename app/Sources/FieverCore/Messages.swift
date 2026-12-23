@@ -178,7 +178,8 @@ public enum AppMessage: Equatable, Sendable {
   case keyCheck(id: String, service: KeyService, key: String? = nil)
   /// Settings: say one short sentence in this voice. Answered by voiceSample and voiceSampleEnd.
   case voiceTry(id: String, voiceId: String)
-  /// The user closed a live widget. The helper stops updating it.
+  /// A widget left the screen: a build card (the helper stops updating it), or "drawing" once the
+  /// last window of the drawing closed (the AI stops talking about it).
   case widgetClosed(id: String)
   /// The user pressed a button on a robot in the dock.
   case jobDo(id: String, button: JobButton)
