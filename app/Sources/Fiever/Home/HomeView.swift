@@ -120,7 +120,7 @@ struct HomeView: View {
     if clipIsOpen {
       if !model.jobs.isEmpty {
         HStack {
-          SectionTitle("Robots")
+          SectionTitle("Minions")
           Spacer()
           MoreButton("Show \(model.jobs.count)") { model.openEntry = nil }
         }
@@ -132,7 +132,7 @@ struct HomeView: View {
 
   private var robotList: some View {
     VStack(alignment: .leading, spacing: 8) {
-      SectionTitle("Robots")
+      SectionTitle("Minions")
       if model.jobs.isEmpty {
         noRobots
       } else if showsAllRobots {
