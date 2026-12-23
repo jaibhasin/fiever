@@ -122,7 +122,6 @@
     { "type": "voice.sample", "id": "v1", "pcm": "AAEC/w==" },
     { "type": "voice.sampleEnd", "id": "v1" },
     { "type": "voice.sampleEnd", "id": "v2", "message": "Can't reach Sarvam. Check your internet." },
-    { "type": "video.control", "turnId": "t1", "action": "pause" },
     { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "spot", "id": "btn", "box": { "x": 580, "y": 640, "width": 70, "height": 34 } } },
     { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "connect", "id": "c1", "from": "day1", "to": "map", "style": "dotted", "note": "start here" } },
     { "type": "canvas.draw", "turnId": "t1", "line": 2, "item": { "kind": "callout", "id": "n1", "at": "day1.2", "text": "Book ahead" } },

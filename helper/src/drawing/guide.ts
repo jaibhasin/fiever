@@ -77,6 +77,6 @@ lPath = Label(path, "<what moves>", {tone: "peach", side: "left"})
  * Goes right before the language list, after all our guides. That list is written for a general screen builder (forms, charts, buttons)
  * and asks for root first. Here, our rules take priority.
  */
-export const PRIORITY = `The list of components after this guide comes from the renderer. Use its 3D parts, Paper sketch components (Paper, Node, Arrow, Sketch, Note, Badge), Tabs, layout/display components, the optional Show/Map/Day/Fact blocks and the canvas verbs described above. Where anything disagrees with these guides, these guides win: your reply starts with a spoken sentence, root comes after it, and you never write buttons, forms or actions, except the Control buttons for a playing video.`;
+export const PRIORITY = `The list of components after this guide comes from the renderer. Use its 3D parts, Paper sketch components (Paper, Node, Arrow, Sketch, Note, Badge), Tabs, layout/display components, the optional Show/Map/Day/Fact blocks and the canvas verbs described above. Where anything disagrees with these guides, these guides win: your reply starts with a spoken sentence, root comes after it, and you never write buttons, forms or actions.`;
 
 export const DRAWING_GUIDE = [KINDS, ORDER, SCENE_RULES, EXAMPLE, CHANGES].join("\n\n");

@@ -171,8 +171,6 @@ final class AppController {
       }
     }
     panel.onOpen = { [weak self] in self?.openCard($0) }
-    // A hand-drawn Control button on a widget works the video window, like asking by voice.
-    panel.onVideo = { [weak self] in self?.video.control($0) }
     video.onMessage = { [weak self] in self?.show($0) }
     live.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: id)) }
     dock.actions.press = { [weak self] id, button in _ = self?.helper.send(.jobDo(id: id, button: button)) }

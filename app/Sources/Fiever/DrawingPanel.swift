@@ -15,8 +15,6 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
-  /// Called when the user clicks a hand-drawn Control button for the video.
-  var onVideo: (VideoAction) -> Void = { _ in }
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
 
@@ -41,7 +39,6 @@ final class DrawingPanel {
       let window = WidgetWindow(corner: corner)
       window.onClosed = { [weak self] in self?.slotClosed(corner.rawValue) }
       window.onOpen = { [weak self] in self?.onOpen($0) }
-      window.onVideo = { [weak self] in self?.onVideo($0) }
       window.onAnchorsChanged = { [weak self] in self?.onAnchorsChanged() }
       return window
     }
@@ -322,7 +319,6 @@ private final class WidgetWindow: NSPanel {
   var onClosed: () -> Void = {}
   var onOpen: (Int) -> Void = { _ in }
 
-  var onVideo: (VideoAction) -> Void = { _ in }
   /// Frames this window must not cover, given by DrawingPanel.
   var taken: () -> [CGRect] = { [] }
   /// Called after this window changed its size.
@@ -662,11 +658,6 @@ extension WidgetWindow: WKScriptMessageHandler {
     if let note = message.body as? [String: Any] {
       if let number = note["open"] as? Int {
         onOpen(number)
-        return
-      }
-      // Only these three words are accepted, whatever the page sends.
-      if let word = note["video"] as? String, let action = VideoAction(rawValue: word) {
-        onVideo(action)
         return
       }
       if let parts = note["anchors"] as? [String: Any] {

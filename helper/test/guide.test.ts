@@ -152,8 +152,9 @@ describe("system prompt", () => {
     expect(CARD_GUIDE).toContain("Place(btn, \"large\") stands next to a Spot");
   });
 
-  it("says the video's Control buttons are real, as a fact", () => {
-    expect(CARD_GUIDE).toContain("It really works: a click pauses, plays or closes that video");
+  it("offers no buttons: the video window has its own, and control_widgets works it by voice", () => {
+    expect(CARD_GUIDE).not.toContain("Control(");
+    expect(CARD_GUIDE).toContain("never add a card for the video that plays");
   });
 
   it("explains the Place line for size and position", () => {
