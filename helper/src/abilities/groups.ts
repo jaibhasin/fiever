@@ -1,15 +1,15 @@
 /**
  * Abilities the model opens when it needs them, instead of reading all of them with every question.
  *
- * Most questions need no app, but the tools for mail, GitHub, robots and the Mac made up most of the
- * tool text sent each time. So only the quick lookups are always there. The rest sit in named groups,
- * and the model sees one short line about each, in the description of open_tools:
+ * Most questions need no mail, calendar or GitHub, but those tools were sent each time. So only what is
+ * used most is always there: the web, places, the Mac, walkthroughs and subagents. The rest sit in
+ * named groups, and the model sees one short line about each, in the description of open_tools:
  *
  *   "did Priya reply?" ──▶ open_tools(["mail"]) ──▶ search_mail, read_mail and draft_mail appear
  *                          ──▶ search_mail("from:priya") ──▶ the answer
  *
  * Opening costs one extra call to the model. Three things avoid it (see alreadyOpen):
- *   - a group with something going on, such as a robot at work, a walkthrough or an open widget
+ *   - a group with something going on, such as a watched build or a widget on the screen
  *   - a group the last answer used, because the next question is often about the same thing
  *   - a question that can only mean one group (the group's `asks`)
  *
@@ -17,7 +17,12 @@
  * the files in models/ add the tools at the end of the conversation. The start of the request never
  * changes, so the AI company can keep reading it from its cache.
  *
- * To add a group: one line in GROUPS, and `group` on each of its abilities.
+ * A tool that is always there and could do the same job in a worse way must say which group to open
+ * instead, because the model can't see that group's tools. So "play Levels" doesn't go to Spotify, and
+ * "is my build passing?" isn't answered with a terminal command.
+ *
+ * To add a group: one line in GROUPS, and `group` on each of its abilities. To make a tool always
+ * there, leave its `group` out.
  */
 import { z } from "zod";
 import type { Tool } from "../models/types.ts";
@@ -31,21 +36,15 @@ interface Group {
 }
 
 export const GROUPS = {
-  walkthrough: {
-    about: "guide the user through a how-to on their screen, circling one thing to click at a time",
-    // The user is looking at the screen and waiting for the first circle.
-    asks: /\bhow (?:do|can|could|should|would) (?:i|we)\b|\b(?:walk|guide) me through\b|\bwhere (?:do|can|should) (?:i|we) (?:click|find|go|change|set|turn)\b/i,
-  },
-  mac: {
-    about: "type or rewrite text where the cursor is, open or quit apps, open websites, play music on Spotify, set the volume, arrange windows, browser tabs, scripts and terminal commands",
+  weather: {
+    about: "the weather now and for the next 7 days, also for a trip",
+    // A quick lookup that the user waits for. Opening it for a song about rain costs almost nothing.
+    asks: /\b(?:weather|forecast|umbrella|rain(?:s|ing|y)?|snow(?:s|ing|y)?|thunderstorms?|humid(?:ity)?|temperature|how (?:hot|cold|warm|windy) (?:is|will|does) it|(?:hot|cold|warm|chilly|sunny|windy|cloudy) (?:outside|out there|today|tonight|tomorrow))\b/i,
   },
   planner: { about: "add or read reminders and calendar events, and add notes" },
   mail: { about: "search and read the user's Gmail, and save draft mails and replies" },
   github: { about: "watch builds and deploys, and read pull requests and issues" },
-  robots: {
-    about: "background robots, also called minions, for longer work: build something new, fix or change code, research and report back or write a document, sort files into folders. Also check on, answer or stop one",
-  },
-  video: { about: "find and play YouTube videos" },
+  video: { about: "find and play YouTube videos, also when the user asks for a song without naming Spotify" },
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
 } satisfies Record<string, Group>;

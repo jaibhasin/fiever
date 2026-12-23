@@ -580,7 +580,7 @@ export class TurnRunner {
   private answerRobot(turn: Turn, jobId: string, words: string): HelperMessage {
     const told = this.deps.answerRobot?.(jobId, words);
     if (told?.ok) return { type: "turn.done", turnId: turn.id };
-    const who = told?.robot ? plain(told.robot) : "That robot";
+    const who = told?.robot ? plain(told.robot) : "That subagent";
     return { type: "turn.failed", turnId: turn.id, message: `${who} isn't waiting for an answer any more.` };
   }
 
@@ -647,8 +647,8 @@ export class TurnRunner {
       for (const name of added) turn.open.add(name);
       messages.push({ role: "opened", tools: abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool) });
     };
-    // After a card the tools are off, so there is nothing to open.
-    if (!turn.card) open(alreadyOpen(abilities, turn.walk ? "" : turn.question, turn.walk ? [] : this.lastUsed, turn.walk ? undefined : turn.screen?.widgets));
+    // After a card the tools are off, and a walkthrough step has its tools already: nothing to open.
+    if (!turn.card && !turn.walk) open(alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets));
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.

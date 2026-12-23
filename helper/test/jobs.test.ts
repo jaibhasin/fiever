@@ -51,14 +51,14 @@ describe("rows in the dock", () => {
     expect(buttonsFor({ ...finished, merged: "main" })).toEqual(["dismiss"]);
     expect(rowFor({ ...finished, merged: "main" }).line).toBe("Merged into main");
   });
-  it("says what a running or waiting robot is doing", () => {
+  it("says what a running or waiting subagent is doing", () => {
     expect(rowFor(job({ progress: "Editing Login.tsx" })).line).toBe("Editing Login.tsx");
     expect(rowFor(job({ state: "question", question: { text: "Which bug?", options: [] } }))).toMatchObject({ line: "Needs you", buttons: ["stop"] });
     expect(buttonsFor(job({ state: "failed" }))).toEqual(["retry", "dismiss"]);
   });
 });
 
-describe("answering a robot through the main agent", () => {
+describe("answering a subagent through the main agent", () => {
   function manager(jobs: Job[]) {
     const answered: [string, string][] = [];
     const fake = {
@@ -66,34 +66,34 @@ describe("answering a robot through the main agent", () => {
       answer: (id: string, text: string) => (answered.push([id, text]), jobs.find((j) => j.id === id)?.state === "question"),
       stop: () => true,
     } as unknown as JobManager;
-    const answer = jobAbilities(fake).find((a) => a.name === "answer_robot")!;
-    const run = (input: { robot: string; answer: string }, question = "") =>
+    const answer = jobAbilities(fake).find((a) => a.name === "answer_subagent")!;
+    const run = (input: { subagent: string; answer: string }, question = "") =>
       answer.run(input, { signal: new AbortController().signal, turnId: "t", question } as never);
     return { answered, run };
   }
 
   it("moves files only on the user's own yes, never on one the AI wrote", async () => {
     const m = manager([job({ id: "f", kind: "files", robot: "Kiwi", name: "Tidy desktop", state: "question", question: { text: "Go ahead?", options: [] } })]);
-    expect(await m.run({ robot: "kiwi", answer: "Go ahead" }, "what's on my desktop?")).toContain("only the user can say yes");
-    expect(await m.run({ robot: "kiwi", answer: "Go ahead" }, "ok wait")).toContain("only the user can say yes");
+    expect(await m.run({ subagent: "kiwi", answer: "Go ahead" }, "what's on my desktop?")).toContain("only the user can say yes");
+    expect(await m.run({ subagent: "kiwi", answer: "Go ahead" }, "ok wait")).toContain("only the user can say yes");
     expect(m.answered).toEqual([]);
-    expect(await m.run({ robot: "kiwi", answer: "Go ahead" }, "tell Kiwi to go ahead")).toBe("Told Kiwi. It carries on now.");
-    expect(await m.run({ robot: "kiwi", answer: "leave the PDFs out" }, "leave the PDFs out")).toBe("Told Kiwi. It carries on now.");
+    expect(await m.run({ subagent: "kiwi", answer: "Go ahead" }, "tell Kiwi to go ahead")).toBe("Told Kiwi. It carries on now.");
+    expect(await m.run({ subagent: "kiwi", answer: "leave the PDFs out" }, "leave the PDFs out")).toBe("Told Kiwi. It carries on now.");
   });
 
-  it("finds the waiting robot by its name or its job, and passes the words on", async () => {
+  it("finds the waiting subagent by its name or its job, and passes the words on", async () => {
     const m = manager([
       job({ id: "a", robot: "Nova", name: "Find monitors", state: "question", question: { text: "Which size?", options: [] } }),
       job({ id: "b", robot: "Mochi", name: "Fix it", state: "running" }),
     ]);
-    expect(await m.run({ robot: "nova", answer: "27 inch" })).toBe("Told Nova. It carries on now.");
-    expect(await m.run({ robot: "monitors", answer: "32 inch" })).toBe("Told Nova. It carries on now.");
+    expect(await m.run({ subagent: "nova", answer: "27 inch" })).toBe("Told Nova. It carries on now.");
+    expect(await m.run({ subagent: "monitors", answer: "32 inch" })).toBe("Told Nova. It carries on now.");
     expect(m.answered).toEqual([["a", "27 inch"], ["a", "32 inch"]]);
   });
 
-  it("never answers a robot that isn't asking", async () => {
+  it("never answers a subagent that isn't asking", async () => {
     const m = manager([job({ id: "b", robot: "Mochi", state: "running" })]);
-    expect(await m.run({ robot: "Mochi", answer: "yes" })).toContain("No robot with that name is waiting");
+    expect(await m.run({ subagent: "Mochi", answer: "yes" })).toContain("No subagent with that name is waiting");
     expect(m.answered).toEqual([]);
   });
 });
@@ -137,7 +137,7 @@ describe("making something new", () => {
     expect(t.started.every((s) => s.fresh === true && existsSync(s.place as string))).toBe(true);
   });
 
-  it("starts no coding robot when Claude Code can't work, and says why", async () => {
+  it("starts no coding subagent when Claude Code can't work, and says why", async () => {
     const desktop = join(realpathSync(mkdtempSync(join(tmpdir(), "home-"))), "Desktop");
     mkdirSync(desktop);
     const started: unknown[] = [];

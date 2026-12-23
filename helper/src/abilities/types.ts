@@ -38,8 +38,8 @@ export interface Ability<Input = unknown> {
   /** The group the model opens to get this ability (groups.ts). Left out: it is always there. */
   group?: GroupName;
   /**
-   * Something is going on that the user may talk about next, such as a robot at work. The whole group
-   * then comes with the question, so "stop it" needs no extra call.
+   * Something is going on that the user may talk about next, such as a video on the screen. The whole
+   * group then comes with the question, so "close it" needs no extra call.
    */
   inUse?(widgets?: AbilityContext["widgets"]): boolean;
   /**

@@ -62,10 +62,9 @@ function wordsOf(text: string): string[] {
 export function controlAbilities(deps: { actions: AppActions; search: () => WebSearch }): Ability<any>[] {
   const typing: Ability<z.infer<typeof typeInput>> = {
     name: "type_text",
-    group: "mac",
     description: "Type text where the user's cursor is, such as a reply in a chat or an email. It never presses Enter or Send.",
     input: typeInput,
-    rules: `When the user asks you to write, reply, fill in or rewrite something and [From the app] says the cursor is in a text box. Write only the text itself, in the user's voice and without your own humour. Fit it to where it goes: a chat message is short and has no greeting, a mail has a greeting and a name at the end. If text is selected, give the whole replacement. Don't read it aloud: say one short sentence such as "Done, have a look." If there is no text box, the app shows it on a card with Copy.`,
+    rules: `When the user asks you to write, reply, fill in or rewrite something and [From the app] says the cursor is in a text box. Write only the text itself, in the user's voice and without your own humour. Fit it to where it goes: a chat message is short and has no greeting, a mail has a greeting and a name at the end. If text is selected, give the whole replacement. Don't read it aloud: say one short sentence such as "Done, have a look." If there is no text box, the app shows it on a card with Copy. Answering a mail that isn't open in front of them, such as "answer Priya's mail", is a Gmail draft instead: open the mail tools.`,
     async run({ text }, { signal, turnId }) {
       return (await deps.actions.do(turnId, { kind: "type", text }, signal)).text;
     },
@@ -73,10 +72,9 @@ export function controlAbilities(deps: { actions: AppActions; search: () => WebS
 
   const control: Ability<z.infer<typeof controlInput>> = {
     name: "control_app",
-    group: "mac",
     description: "Open or quit an app, arrange windows, open a website, play a song on Spotify, control the music, or set the volume.",
     input: controlInput,
-    rules: `control_app: "open Notion" is open_app, "quit Docker" is quit_app (a card asks the user first), "open github.com" is open_site, "play Kesariya on Spotify" is play_song (name holds the song and its artist: add the best-known artist yourself when the user names only the song, such as "Kesariya Arijit Singh"), "next song", "what's playing" and "pause" are music (but "pause" is control_widgets while Fiever's own video is open), "volume to 30" is volume, "Chrome on the left and Notion on the right" is arrange_windows. Songs go to Spotify only when the user names Spotify; otherwise "play" a song or a video is find_videos and play_video. Say one short sentence.`,
+    rules: `"open Notion" is open_app, "quit Docker" is quit_app (a card asks the user first), "open github.com" is open_site, "play Kesariya on Spotify" is play_song (name holds the song and its artist: add the best-known artist yourself when the user names only the song, such as "Kesariya Arijit Singh"), "next song", "what's playing" and "pause" are music (but "pause" means Fiever's own video while one is open), "volume to 30" is volume, "Chrome on the left and Notion on the right" is arrange_windows. play_song is only for when the user names Spotify. Any other "play", also of a song, is a YouTube video: open the video tools for it. Say one short sentence.`,
     async run(input, { signal, turnId, question, widgets }) {
       const ask = (action: Parameters<AppActions["do"]>[1]) => deps.actions.do(turnId, action, signal).then((r) => r.text);
       switch (input.do) {

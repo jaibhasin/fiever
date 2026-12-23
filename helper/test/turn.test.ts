@@ -1382,7 +1382,7 @@ describe("looking things up in the middle of an answer", () => {
   });
 });
 
-describe("answering a robot by voice", () => {
+describe("answering a subagent by voice", () => {
   function withRobot(waiting: boolean) {
     const t = setup();
     const told: { id: string; words: string }[] = [];
@@ -1397,7 +1397,7 @@ describe("answering a robot by voice", () => {
     return { ...t, runner, told };
   }
 
-  it("gives the words to the robot, not the model, and ends quietly", async () => {
+  it("gives the words to the subagent, not the model, and ends quietly", async () => {
     const t = withRobot(true);
     t.script.transcript = async () => " The 27 inch one ";
     t.runner.start("a", "job-1");
@@ -1408,7 +1408,7 @@ describe("answering a robot by voice", () => {
     expect(t.order()).toEqual(["done"]);
   });
 
-  it("says so when that robot isn't waiting any more", async () => {
+  it("says so when that subagent isn't waiting any more", async () => {
     const t = withRobot(false);
     t.runner.start("a", "job-1");
     await t.runner.end("a");
@@ -1661,8 +1661,7 @@ describe("guided walkthroughs", () => {
     await t.until(() => t.modelCalls.length === 2);
     const asked = t.modelCalls[1]!;
     expect(asked.effort).toBe("low");
-    // No old talk, only the step and the tools for the next one.
-    expect(asked.messages.map(({ role }) => role)).toEqual(["user", "opened"]);
+    expect(asked.messages).toHaveLength(1); // no old talk, only the step
     expect(JSON.stringify(asked.messages[0])).toContain("clicked the circled «Pull requests tab»");
     expect(JSON.stringify(asked.messages[0])).not.toContain("Pulls"); // the window title never reaches the model
     asked.reply.push("Now click New pull request.", stepCall("c2", "Open a pull request", "New pull request")).end();
@@ -1773,8 +1772,7 @@ describe("guided walkthroughs", () => {
     first.call.reply.push("Click Pull requests.", stepCall("c1", "Open a pull request", "Pull requests tab")).end();
     await first.over;
     const { over, call } = await t.ask("b", "What's the weather?", SAFARI);
-    expect(JSON.stringify(call.messages.at(-2))).toContain("A walkthrough is on. Goal: «Open a pull request»");
-    expect(call.messages.at(-1)!.role).toBe("opened"); // and the tools to go on with it
+    expect(JSON.stringify(call.messages.at(-1))).toContain("A walkthrough is on. Goal: «Open a pull request»");
     call.reply.push("It's sunny.").end();
     await over;
     expect(t.sent).toContainEqual({ type: "walk.end", walkId: "w-1", reason: "stopped" });

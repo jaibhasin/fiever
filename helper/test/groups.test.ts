@@ -14,6 +14,7 @@ import type { Ability } from "../src/abilities/types.ts";
 import { walkthroughAbilities } from "../src/abilities/walkthrough.ts";
 import { MemoryBook } from "../src/memory/book.ts";
 import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../src/models/types.ts";
+import { SYSTEM_PROMPT } from "../src/prompt.ts";
 import type { HelperMessage } from "../src/protocol.ts";
 import type { ScreenInfo } from "../src/screen.ts";
 import { TurnRunner } from "../src/turn.ts";
@@ -96,10 +97,16 @@ function setup() {
   return { state, abilities, ask, sent, runner };
 }
 
-const ALWAYS = ["search_web", "get_weather", "find_places", OPEN_TOOLS];
+const ALWAYS = [
+  "search_web", "find_places",
+  "start_job", "check_jobs", "stop_job", "answer_subagent",
+  "type_text", "control_app", "browser_tabs", "run_script", "run_command",
+  "walkthrough_step", "walkthrough_end",
+  OPEN_TOOLS,
+];
 
 describe("what every question carries", () => {
-  it("only the three quick lookups and open_tools, for a question that no app tool fits", async () => {
+  it("the lookups, the Mac, walkthroughs, subagents and open_tools, always in the same order", async () => {
     const [first] = await setup().ask("Why is the sky blue?");
     expect(first!.tools).toEqual(ALWAYS);
     expect(first!.added).toEqual([]);
@@ -108,7 +115,6 @@ describe("what every question carries", () => {
   it("the same start for every question, or the AI companies' caches would be lost", async () => {
     const t = setup();
     const [plain] = await t.ask("Why is the sky blue?");
-    t.state.robots = [{ state: "running", unread: false }];
     const calls = await t.ask("Did Priya reply?", [open("mail")], [call(["search_mail", { query: "from:priya" }])]);
     for (const { sentTools, system } of calls) {
       expect(JSON.stringify(sentTools)).toBe(JSON.stringify(plain!.sentTools));
@@ -123,6 +129,24 @@ describe("what every question carries", () => {
       expect(group ? listed.includes(`- ${group}: `) : ALWAYS.includes(name), name).toBe(true);
     }
     expect(groupsIn(abilities)).toEqual(Object.keys(GROUPS));
+  });
+
+  it("never names a tool that the model can't see, only the group to open", () => {
+    const { abilities } = setup();
+    const always = [...abilities.filter(({ group }) => !group).map(toGuidedTool), openTool(abilities)!];
+    const seen = [SYSTEM_PROMPT, ...always.map((tool) => JSON.stringify(tool))].join("\n");
+    // "remember" is also an ordinary word.
+    for (const { name, group } of abilities) if (group && name !== "remember") expect(seen, name).not.toContain(name);
+  });
+
+  it.each([
+    ["control_app", '"play", also of a song, is a YouTube video: open the video tools'],
+    ["type_text", "is a Gmail draft instead: open the mail tools"],
+    ["run_command", "are in the github tools, so open those instead of running gh"],
+    ["run_script", "Reminders, the calendar, notes, mail and videos have tools of their own: open those"],
+    ["start_job", "one look at a mail, a build or the calendar, do it yourself instead"],
+  ])("%s, which is always in view, sends the model to the better tool", (name, words) => {
+    expect(toGuidedTool(setup().abilities.find((ability) => ability.name === name)!).description).toContain(words);
   });
 
   it("a rule goes with its own tool, not with every question", () => {
@@ -143,17 +167,12 @@ describe("what every question carries", () => {
 
 describe("opening tools when a request needs them", () => {
   const requests: [question: string, group: GroupName, tool: string, input: unknown][] = [
-    ["Open Notion", "mac", "control_app", { do: "open_app", name: "Notion" }],
-    ["Set the volume to 30", "mac", "control_app", { do: "volume", percent: 30 }],
-    ["Write a polite reply here saying I'll be late", "mac", "type_text", { text: "I'll be a little late." }],
-    ["Close the YouTube tab", "mac", "browser_tabs", { do: "close", query: "YouTube" }],
-    ["Turn on dark mode", "mac", "run_script", { about: "Turn on dark mode", script: "tell application" }],
+    ["What should I wear in Goa this weekend?", "weather", "get_weather", { place: "Goa" }], // doesn't name the weather
     ["Remind me to call mom at six", "planner", "add_reminder", { title: "Call mom", at: "2026-12-23T18:00" }],
     ["What's on my calendar tomorrow?", "planner", "read_calendar", { from: "2026-12-24", to: "2026-12-25" }],
     ["Did Priya reply?", "mail", "search_mail", { query: "from:priya" }],
     ["Is my build passing?", "github", "watch_builds", {}],
     ["Any open pull requests on fiever?", "github", "github_list", { kind: "pulls" }],
-    ["Research monitors and put a document on my desktop", "robots", "start_job", {}],
     ["Play Levels by Avicii", "video", "find_videos", { query: "Avicii Levels" }],
     ["Stop watching my build", "widgets", "control_widgets", { do: "close", target: "build" }], // it has no card yet
     ["Remember that I like aisle seats", "memory", "remember", { text: "Likes aisle seats", about: "user" }],
@@ -195,7 +214,8 @@ describe("opening tools when a request needs them", () => {
 
   it("runs a tool that the model calls without opening it first", async () => {
     const t = setup();
-    await t.ask("Open Notion", [call(["control_app", { do: "open_app", name: "Notion" }])]);
+    const calls = await t.ask("Remind me to buy milk", [call(["add_reminder", { title: "Buy milk" }])]);
+    expect(calls[0]!.tools).not.toContain("add_reminder");
     expect(t.sent).toContainEqual(expect.objectContaining({ type: "app.do" }));
   });
 
@@ -213,35 +233,21 @@ describe("opening tools when a request needs them", () => {
 });
 
 describe("tools that are there without opening them", () => {
-  it.each(["queued", "running", "question"])("a robot that is %s: stop it or answer it at once", async (state) => {
-    const t = setup();
-    t.state.robots = [{ state, unread: false }];
-    const [first] = await t.ask("Stop that");
-    expect(first!.added).toEqual(expect.arrayContaining(["stop_job", "answer_robot", "check_jobs"]));
+  it.each([
+    "What's the weather like?", "Do I need an umbrella today?", "Will it rain tomorrow?", "Is it cold outside?",
+    "How hot is it in Goa?", "What's the forecast for Saturday?",
+  ])("the weather, because the user waits for that answer: %s", async (question) => {
+    expect((await setup().ask(question))[0]!.added).toEqual(["get_weather"]);
   });
 
-  it("a robot with news, but not one that was finished and told long ago", async () => {
+  it("the weather for one more question: \"and in Mumbai?\"", async () => {
     const t = setup();
-    t.state.robots = [{ state: "done", unread: true }];
-    expect((await t.ask("What did it find?"))[0]!.added).toContain("check_jobs");
-    t.state.robots = [{ state: "done", unread: false }];
-    expect((await t.ask("Tell me a joke"))[0]!.added).toEqual([]);
+    await t.ask("Will it rain today?", [call(["get_weather", {}])]);
+    expect((await t.ask("And in Mumbai?"))[0]!.added).toEqual(["get_weather"]);
+    expect((await t.ask("Thanks"))[0]!.added).toEqual([]);
   });
 
-  it("a walkthrough that is on", async () => {
-    const t = setup();
-    t.state.walking = true;
-    expect((await t.ask("Skip that one"))[0]!.added).toEqual(["walkthrough_step", "walkthrough_end"]);
-  });
-
-  it.each(["How do I make a pull request?", "Walk me through exporting this", "Where do I change the font?"])(
-    "a how-to, because the user is waiting for the first circle: %s",
-    async (question) => {
-      expect((await setup().ask(question))[0]!.added).toContain("walkthrough_step");
-    },
-  );
-
-  it.each(["How does a jet engine work?", "How are you?", "How tall is the Eiffel Tower?", "What's the capital of Japan?"])(
+  it.each(["How does a jet engine work?", "How are you?", "Train to Pune, how long?", "What's the capital of Japan?", "Open Notion"])(
     "but nothing for: %s",
     async (question) => {
       expect((await setup().ask(question))[0]!.added).toEqual([]);

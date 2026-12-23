@@ -36,13 +36,11 @@ const endInput = z.object({
 export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: string) => { app?: string; spoken: boolean }): Ability<any>[] {
   const step: Ability<z.infer<typeof stepInput>> = {
     name: "walkthrough_step",
-    group: "walkthrough",
-    inUse: () => guide.isOn,
     description:
       "Circle the next step of a multi-step how-to on the user's live screen. Fiever then watches what they do (a click, typing, a menu, a new window or page) and asks you for the step after, with a fresh snapshot, until you call walkthrough_end. Coordinates are 0 to 1000 on the snapshot (0,0 top-left).",
     input: stepInput,
     rules:
-      "When the user asks how to do something on their screen that takes more than one click or field, guide them through it instead of describing every step: first say one short sentence about the first thing to do, then call walkthrough_step with the goal and only that first thing. Every step circles one thing that is visible in the snapshot right now, such as a button, menu, tab or box, never a keyboard shortcut or something not on screen yet. When the next thing is further down or up the page, not in the snapshot, use waitFor scroll_down or scroll_up and say to scroll: never circle something else in its place. When the window or page itself has a way, such as its own button or tools menu, use it rather than the app's menu bar. Fiever watches what they do and asks you for each next step with a fresh snapshot. For a single thing to point at, just circle it. You never click: the user does.",
+      "When the user asks how to do something on their screen that takes more than one click or field, guide them through it instead of reading out a list of steps or shortcuts: first say one short sentence about the first thing to do, then call walkthrough_step with the goal and only that first thing. Every step circles one thing that is visible in the snapshot right now, such as a button, menu, tab or box, never a keyboard shortcut or something not on screen yet. When the next thing is further down or up the page, not in the snapshot, use waitFor scroll_down or scroll_up and say to scroll: never circle something else in its place. When the window or page itself has a way, such as its own button or tools menu, use it rather than the app's menu bar. Fiever watches what they do and asks you for each next step with a fresh snapshot. For a single thing to point at, just circle it. You never click: the user does.",
     final: true,
     async run(input, { signal, turnId }) {
       signal.throwIfAborted();
@@ -55,7 +53,6 @@ export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: stri
   };
   const end: Ability<z.infer<typeof endInput>> = {
     name: "walkthrough_end",
-    group: "walkthrough",
     description: "End the walkthrough that is on: its goal is reached, or the user wants to stop.",
     input: endInput,
     rules: "Call it when a walkthrough's goal is reached on the snapshot, or the user says stop.",
