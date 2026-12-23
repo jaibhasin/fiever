@@ -226,6 +226,12 @@ public struct WidgetSplitter: Sendable {
     return 1
   }
 
+  /// The names of the blocks in this slot's window, in the order the AI wrote them, so it can tell its
+  /// own windows apart ("map", "day1"). Empty when the answer didn't split: then one window has it all.
+  public func partNames(in slot: Int) -> [String] {
+    rootChildren.filter { childSlots[$0] == slot }
+  }
+
   /// Feed one statement and receive the ordered window updates to perform.
   public mutating func ingest(_ code: String) -> [WidgetUpdate] {
     let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
