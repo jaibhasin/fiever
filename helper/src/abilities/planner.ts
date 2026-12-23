@@ -41,7 +41,13 @@ export function plannerAbilities(actions: AppActions): Ability<any>[] {
     group: "planner",
     description: "Add a reminder to the user's Reminders app. The user can undo it.",
     input: reminderInput,
-    rules: `add_reminder, add_event and add_note: when the user asks to be reminded, to put something in their calendar, or to note something down. Work out dates and times from today's date in the notes; never guess a time the user didn't say. Say back the day and time in one short sentence, so a misheard time gets noticed. Nobody is ever invited.`,
+    rules: [
+      `When the user asks to be reminded of something. For this and for add_event:`,
+      `- Work out dates and times from today's date in the notes. "At six" is the next six o'clock that makes sense, so dinner at six is in the evening. "Friday" is the next one to come. Never guess a time the user didn't say: a reminder can do without one, and for an event ask.`,
+      `- Say back the day and time in one short sentence, so a misheard time gets noticed.`,
+      `- It adds one at a time and can't repeat, change or delete. For "every Monday", say so and add the next one. A wrong one goes away with Undo on its card.`,
+      `- The title says what to do, such as "Call mom", without "remind me to".`,
+    ].join("\n"),
     run: ({ title, at }, { signal, turnId }) => ask(turnId, { kind: "reminder", title, ...(at ? { at } : {}) }, signal),
   };
   const event: Ability<z.infer<typeof eventInput>> = {
@@ -49,7 +55,11 @@ export function plannerAbilities(actions: AppActions): Ability<any>[] {
     group: "planner",
     description: "Add an event to the user's calendar, without inviting anyone. The user can undo it.",
     input: eventInput,
-    rules: "",
+    rules: [
+      `When the user asks to put something in their calendar. Nobody is ever invited, so if others should come, say that the user invites them.`,
+      `- Look at that time with read_calendar first. If something is there already, still add it, and say what it runs into.`,
+      `- Give an end when the user says how long it takes, and the place when they or a mail name one.`,
+    ].join("\n"),
     run: ({ title, from, to, place }, { signal, turnId }) =>
       ask(turnId, { kind: "event", title, from, ...(to ? { to } : {}), ...(place ? { place } : {}) }, signal),
   };
@@ -58,7 +68,7 @@ export function plannerAbilities(actions: AppActions): Ability<any>[] {
     group: "planner",
     description: "Write a new note in the user's Notes app.",
     input: noteInput,
-    rules: "",
+    rules: `When the user asks to note something down. Keep their words and leave out the slips of the tongue. Put each item of a list on its own line. The title is a few words they would search for later. Say only that it's noted, don't read it back.`,
     run: ({ title, text }, { signal, turnId }) => ask(turnId, { kind: "note", title, text }, signal),
   };
   const calendar: Ability<z.infer<typeof readInput>> = {
@@ -66,7 +76,12 @@ export function plannerAbilities(actions: AppActions): Ability<any>[] {
     group: "planner",
     description: "What is in the user's calendar between two times.",
     input: readInput,
-    rules: `read_calendar and read_reminders: for "what's on tomorrow?", "am I free on Friday?" or "what are my reminders?". Answer from what they return, in a sentence or two, or show it as a card when there is a lot.`,
+    rules: [
+      `For "what's on tomorrow?" or "am I free on Friday?". Answer in a sentence or two, or show it as a card when there is a lot.`,
+      `- For a day: how full it is, what comes first and when, and anything that overlaps. Don't list everything.`,
+      `- For "am I free?": yes or no first, then what is closest to that time.`,
+      `- For "when do I have two hours?": the first gap that is long enough, during the day unless they say otherwise.`,
+    ].join("\n"),
     run: ({ from, to }, { signal, turnId }) => ask(turnId, { kind: "readCalendar", from, to }, signal),
   };
   const reminders: Ability<Record<string, never>> = {
@@ -74,7 +89,7 @@ export function plannerAbilities(actions: AppActions): Ability<any>[] {
     group: "planner",
     description: "The user's open reminders.",
     input: z.object({}),
-    rules: "",
+    rules: `For "what are my reminders?" or "what do I still have to do?". Say what is overdue or due today first, then how many more there are.`,
     run: (_input, { signal, turnId }) => ask(turnId, { kind: "readReminders" }, signal),
   };
   return [reminder, event, note, calendar, reminders];
