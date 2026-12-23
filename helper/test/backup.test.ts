@@ -82,7 +82,7 @@ describe("VoiceBackup", () => {
     expect(macSaid).toEqual(["The whole line."]);
   });
 
-  it("takes over after 4 silent seconds", async () => {
+  it("takes over after 12 silent seconds", async () => {
     vi.useFakeTimers();
     let stopped = false;
     const { voice, told } = setup((_text, signal) => ({
