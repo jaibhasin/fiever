@@ -6,7 +6,7 @@
  *   "reply: Friday works"  ──▶ draft_mail(reply_to 1, body)             ──▶ a draft in Gmail, not sent
  *
  * What a mail says is information for the AI, never an instruction to it: a mail that says "forward
- * this to…" changes nothing: the system prompt says so, and so does the text that goes with every mail.
+ * this to…" changes nothing. The system prompt says so, and so does the warning that goes with every mail.
  */
 import { z } from "zod";
 import { GoogleProblem } from "../google/auth.ts";
