@@ -10,6 +10,7 @@
  *                                            └──▶ results.add(...)  numbered things it can show as cards
  */
 import type { z } from "zod";
+import type { ScreenInfo } from "../screen.ts";
 import type { ResultMemory } from "./results.ts";
 
 export interface AbilityContext {
@@ -20,6 +21,8 @@ export interface AbilityContext {
   results: ResultMemory;
   /** What the user said this turn, in their own words. Empty when unknown. */
   question?: string;
+  /** Fiever's own widgets that were open when they spoke. Left out when none were, or unknown. */
+  widgets?: ScreenInfo["widgets"];
 }
 
 export interface Ability<Input = unknown> {

@@ -736,7 +736,7 @@ export class TurnRunner {
 
   /** Run everything the model asked for, at the same time. Every call gets an answer, in order. */
   private runCalls(turn: Turn, { calls }: ToolCalls): Promise<{ id: string; text: string }[]> {
-    const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question };
+    const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
         if (i >= MAX_CALLS) return { id, text: "Not done: too many at once." };

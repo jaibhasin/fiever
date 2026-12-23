@@ -1023,6 +1023,22 @@ describe("remembering the drawing", () => {
     expect(call.messages.at(-1)).toEqual(withDrawing("Why?", "root = Stack([other])", "z = Box([5])"));
   });
 
+  it("tells an ability which widgets are open", async () => {
+    const t = setup();
+    const seen: unknown[] = [];
+    t.abilities.push({
+      name: "look", description: "", input: z.object({}), rules: "",
+      run: async (_input, { widgets }) => (seen.push(widgets), "ok"),
+    });
+    const widgets: ScreenInfo["widgets"] = [{ id: "video", state: "playing", size: "medium" }];
+    const { over, call } = await t.ask("a", "Pause", { ...PLAIN, widgets });
+    call.reply.push({ calls: [{ id: "1", name: "look", input: {} }] } as ToolCalls).end();
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.reply.push("Done.").end();
+    await over;
+    expect(seen).toEqual([widgets]);
+  });
+
   it("forgets a drawing the user closed, so the next plain question is short and quick again", async () => {
     const t = setup();
     await t.converse("a", "How?", ANSWER);
