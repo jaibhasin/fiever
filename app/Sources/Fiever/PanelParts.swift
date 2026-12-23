@@ -17,14 +17,22 @@ final class PanelWebView: WKWebView {
       super.magnify(with: event)
       return
     }
-    let deltaY = -Double(event.magnification) * 1800
-    guard deltaY.isFinite, deltaY != 0 else { return }
     let point = convert(event.locationInWindow, from: nil)
+    handlePinchZoom(magnification: Double(event.magnification), at: point)
+  }
+
+  /// Dispatches a synthetic wheel event onto the 3D viewport at the given view-local point.
+  func handlePinchZoom(magnification: Double, at point: CGPoint) {
+    guard forwardPinchZoom else { return }
+    let deltaY = -magnification * 1800
+    guard deltaY.isFinite, deltaY != 0 else { return }
+    guard bounds.contains(point) else { return }
     let clientX = Double(point.x)
     let clientY = Double(isFlipped ? point.y : bounds.height - point.y)
     let script = """
       const target = document.elementFromPoint(x, y);
-      const viewport = target && target.closest ? target.closest('.oui3-figure-viewport') : null;
+      const viewport = (target && target.closest ? target.closest('.oui3-figure-viewport') : null)
+        || document.querySelector('.oui3-figure-viewport');
       if (viewport) {
         viewport.dispatchEvent(new WheelEvent('wheel', {
           clientX: x,

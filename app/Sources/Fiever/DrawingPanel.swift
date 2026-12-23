@@ -34,6 +34,7 @@ final class DrawingPanel {
   /// Where the AI wants this answer's widgets: beside this spot (screen coordinates), at this size.
   private var anchor: CGRect?
   private var size: WidgetSize = .medium
+  private var magnifyMonitor: Any?
 
   init() {
     windows = WidgetCorner.allCases.map { corner in
@@ -58,6 +59,21 @@ final class DrawingPanel {
         for later in self.activeSlots.sorted() where later > slot { self.windows[later].restack() }
       }
     }
+    // Fiever is a non-activating panel, so macOS routes trackpad pinch gestures to the active app
+    // instead of the floating 3D window. Watch magnify events globally and forward them when the
+    // pointer is over a visible widget window.
+    magnifyMonitor = NSEvent.addGlobalMonitorForEvents(matching: .magnify) { [weak self] event in
+      MainActor.assumeIsolated {
+        self?.handleGlobalMagnify(event)
+      }
+    }
+  }
+
+  private func handleGlobalMagnify(_ event: NSEvent) {
+    guard isVisible else { return }
+    let mouse = NSEvent.mouseLocation
+    guard let window = windows.first(where: { $0.isVisible && $0.frame.contains(mouse) }) else { return }
+    window.handlePinchZoom(magnification: Double(event.magnification), atScreenPoint: mouse)
   }
 
   var isVisible: Bool {
@@ -370,6 +386,12 @@ private final class WidgetWindow: NSPanel {
 
   func hasRevealed(line: Int) -> Bool {
     line <= spokenLine
+  }
+
+  func handlePinchZoom(magnification: Double, atScreenPoint screenPoint: CGPoint) {
+    let inWindow = convertPoint(fromScreen: screenPoint)
+    let inWeb = web.convert(inWindow, from: nil)
+    web.handlePinchZoom(magnification: magnification, at: inWeb)
   }
 
   func setCorner(_ corner: WidgetCorner) {
