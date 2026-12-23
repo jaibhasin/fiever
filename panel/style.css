@@ -1241,3 +1241,36 @@ body .openui-three-root .fv-control-icon {
   body .openui-three-root .fv-control,
   body .openui-three-root .fv-control:hover { transform: none; transition: none; }
 }
+
+/* ---------- + and - on a 3D figure (src/zoom.ts) ---------- */
+/* The buttons are placed in the corner of their figure, so the figure has to be the frame they
+   measure from. */
+body .oui3-figure { position: relative; }
+.fv-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  /* The 3D picture is one canvas laid over the page, with the labels one layer above it. Go one higher. */
+  z-index: calc(var(--oui3-canvas-z, 10) + 2);
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--fv-line);
+  border-radius: 9px;
+  background: var(--fv-surface);
+}
+.fv-zoom button {
+  appearance: none;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--oui3-ink);
+  font: 500 16px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.fv-zoom button + button { border-left: 1px solid var(--fv-line); }
+.fv-zoom button:hover { background: var(--fv-surface-hover); }
+.fv-zoom button:focus-visible { outline: 2px solid var(--fv-blue, #0a84ff); outline-offset: -2px; }
+/* The figure can't be moved while Fiever is still drawing it, so don't offer it yet. */
+.oui3-streaming .fv-zoom { display: none; }
