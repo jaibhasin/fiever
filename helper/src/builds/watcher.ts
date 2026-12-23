@@ -131,6 +131,11 @@ export class BuildWatcher {
     return stopped;
   }
 
+  /** Stop every watch whose id the test accepts, also those that have no card yet. Gives how many. */
+  stopMatching(test: (id: string) => boolean): number {
+    return [...this.watches.keys()].filter(test).reduce((stopped, id) => stopped + this.stop(id), 0);
+  }
+
   /** The user closed the card. */
   closed(id: string): void {
     this.stop(id);

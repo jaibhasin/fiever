@@ -32,6 +32,7 @@ import { searchAbility } from "./search.ts";
 import type { Ability, AbilityContext } from "./types.ts";
 import { videoAbilities, type VideoDeps } from "./videos.ts";
 import { weatherAbility } from "./weather.ts";
+import { widgetsAbility } from "./widgets.ts";
 
 export type AbilityDeps = {
   search: Parameters<typeof searchAbility>[0];
@@ -65,6 +66,7 @@ export function createAbilities(deps: AbilityDeps): Ability<any>[] {
     ...(deps.jobs ? jobAbilities(deps.jobs, undefined, undefined, deps.codingReady) : []),
     ...(deps.actions
       ? [
+          widgetsAbility({ actions: deps.actions, watcher: deps.builds?.watcher }),
           ...controlAbilities({ actions: deps.actions, search: deps.search }),
           ...plannerAbilities(deps.actions),
           tabsAbility(deps.actions),

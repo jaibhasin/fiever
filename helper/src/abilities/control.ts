@@ -12,7 +12,7 @@ import { z } from "zod";
 import type { AppActions } from "../actions/appActions.ts";
 import { WINDOW_SPOTS } from "../protocol.ts";
 import type { WebSearch } from "../search/brave.ts";
-import type { Ability } from "./types.ts";
+import type { Ability, AbilityContext } from "./types.ts";
 
 const typeInput = z.object({
   text: z.string().min(1).max(4000).describe("Only the text to type, exactly as it should appear. For selected text, the whole replacement"),
@@ -76,8 +76,8 @@ export function controlAbilities(deps: { actions: AppActions; search: () => WebS
     group: "mac",
     description: "Open or quit an app, arrange windows, open a website, play a song on Spotify, control the music, or set the volume.",
     input: controlInput,
-    rules: `control_app: "open Notion" is open_app, "quit Docker" is quit_app (a card asks the user first), "open github.com" is open_site, "play Kesariya on Spotify" is play_song (name holds the song and its artist: add the best-known artist yourself when the user names only the song, such as "Kesariya Arijit Singh"), "pause", "next song" and "what's playing" are music, "volume to 30" is volume, "Chrome on the left and Notion on the right" is arrange_windows. Songs go to Spotify only when the user names Spotify; otherwise "play" a song or a video is find_videos and play_video. Say one short sentence.`,
-    async run(input, { signal, turnId, question }) {
+    rules: `control_app: "open Notion" is open_app, "quit Docker" is quit_app (a card asks the user first), "open github.com" is open_site, "play Kesariya on Spotify" is play_song (name holds the song and its artist: add the best-known artist yourself when the user names only the song, such as "Kesariya Arijit Singh"), "next song", "what's playing" and "pause" are music (but "pause" is control_widgets while Fiever's own video is open), "volume to 30" is volume, "Chrome on the left and Notion on the right" is arrange_windows. Songs go to Spotify only when the user names Spotify; otherwise "play" a song or a video is find_videos and play_video. Say one short sentence.`,
+    async run(input, { signal, turnId, question, widgets }) {
       const ask = (action: Parameters<AppActions["do"]>[1]) => deps.actions.do(turnId, action, signal).then((r) => r.text);
       switch (input.do) {
         case "open_app":
@@ -95,6 +95,9 @@ export function controlAbilities(deps: { actions: AppActions; search: () => WebS
           return ask({ kind: "playTrack", trackId: track.trackId, title: track.title });
         }
         case "music":
+          if (input.command === "pause" && meansOurVideo(question ?? "", widgets)) {
+            return `Not done: Fiever's own video is playing, so "pause" means that. Use control_widgets with target "video".`;
+          }
           return ask({ kind: "music", command: input.command ?? "play" });
         case "arrange_windows":
           if (!input.windows?.length) return "Not done: say which app goes where.";
@@ -106,6 +109,20 @@ export function controlAbilities(deps: { actions: AppActions; search: () => WebS
     },
   };
   return [typing, control];
+}
+
+/**
+ * "Pause" said while Fiever's own video plays is about that video, unless the user names a music app.
+ * Decided here and not only in the rules above, because pausing Spotify instead looks like nothing
+ * happened: the video simply goes on.
+ *
+ *   "pause"          + video playing  ──▶ true   (control_widgets)
+ *   "pause Spotify"  + video playing  ──▶ false  (the music app)
+ *   "pause"          + no video       ──▶ false
+ */
+function meansOurVideo(question: string, widgets: AbilityContext["widgets"]): boolean {
+  if (/\b(spotify|apple music|music app|itunes)\b/i.test(question)) return false;
+  return widgets?.some(({ id, state }) => id === "video" && state === "playing") ?? false;
 }
 
 /**

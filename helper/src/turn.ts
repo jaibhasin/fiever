@@ -363,6 +363,11 @@ export class TurnRunner {
     this.lastUsed.clear();
   }
 
+  /** The user closed the drawing on the Mac (✕, Esc, Clear or by voice), so stop talking about it. */
+  drawingClosed(): void {
+    this.drawing.close();
+  }
+
   /**
    * After 15 quiet minutes the old conversation, the drawing it made and the things it found are
    * dropped, so a new question isn't answered with an old one in mind. What Fiever has learned
@@ -643,7 +648,7 @@ export class TurnRunner {
       messages.push({ role: "opened", tools: abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool) });
     };
     // After a card the tools are off, so there is nothing to open.
-    if (!turn.card) open(alreadyOpen(abilities, turn.walk ? "" : turn.question, turn.walk ? [] : this.lastUsed));
+    if (!turn.card) open(alreadyOpen(abilities, turn.walk ? "" : turn.question, turn.walk ? [] : this.lastUsed, turn.walk ? undefined : turn.screen?.widgets));
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
@@ -771,7 +776,7 @@ export class TurnRunner {
    * groups it wants open are added to `opened`.
    */
   private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string }[]> {
-    const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question };
+    const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
         if (i >= MAX_CALLS) return { id, text: "Not done: too many at once." };

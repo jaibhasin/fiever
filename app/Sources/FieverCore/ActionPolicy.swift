@@ -4,7 +4,7 @@
 // app, not words in the AI's instructions, so nothing the AI reads on a web page can talk its way past
 // it. The words on a card come from the action's own values, never from anything the AI wrote about it.
 //
-//   type, open an app, music, volume        free
+//   type, open an app, music, widgets …      free
 //   open a plain web address (github.com)   free
 //   a link with ?, # or a name and password  a click: it could carry the user's information out
 //   quit an app                              a click: work that isn't saved could be lost
@@ -41,7 +41,8 @@ public struct Ask: Equatable, Sendable {
 /// `switch` with no `default`, so a new kind of action doesn't compile until someone decides its rule.
 public func permission(for action: AppAction) -> Permission {
   switch action {
-  case .type, .openApp, .playTrack, .music, .volume, .windows:
+  // Fiever's own widgets are only windows it opened itself, and any of them can be asked for again.
+  case .type, .openApp, .playTrack, .music, .volume, .windows, .widgets:
     return .free
   // Added items get a card with Undo, because a misheard time is easy to fix. Nobody is invited.
   case .reminder, .event, .note, .readCalendar, .readReminders, .tabs, .goToTab:

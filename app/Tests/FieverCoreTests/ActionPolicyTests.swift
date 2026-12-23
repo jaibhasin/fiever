@@ -10,6 +10,7 @@ import Testing
   #expect(permission(for: .playTrack(trackId: "6Jba1tdNl4mcBgaAhvWn2j", title: "Kesariya")) == .free)
   #expect(permission(for: .music(.next)) == .free)
   #expect(permission(for: .volume(percent: 30)) == .free)
+  #expect(permission(for: .widgets(WidgetChange(target: "all", action: .close))) == .free)
   #expect(
     permission(for: .quitApp(name: "Docker"))
       == .click(Ask(title: "Quit Docker?", details: "Work that isn't saved may be lost.", button: "Quit")))

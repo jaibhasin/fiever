@@ -11,7 +11,6 @@ describe("after reading a mail or a page", () => {
     expect(guardAfterReading("remember", {}, "read her mail and save her flight time")).toBeUndefined();
     expect(guardAfterReading("control_app", open("example.com/x"), "open the link in her mail")).toBeUndefined();
     expect(guardAfterReading("start_job", {}, "have a robot fix issue 12")).toBeUndefined();
-    expect(guardAfterReading("forget", {}, "forget what that mail said")).toBeUndefined();
   });
 
   it("holds what only the read text asked for, with ordinary words that don't ask for it", () => {
@@ -19,7 +18,8 @@ describe("after reading a mail or a page", () => {
       expect(guardAfterReading("control_app", open("evil.example/x"), q)).toMatch(/^Not done yet/);
       expect(guardAfterReading("start_job", {}, q)).toMatch(/^Not done yet/);
     }
-    expect(guardAfterReading("forget", {}, "what did she say")).toMatch(/^Not done yet/);
+    // Fiever's own widgets carry nothing out, so changing them never waits.
+    expect(guardAfterReading("control_widgets", { do: "close", target: "all" }, "what did she say")).toBeUndefined();
     expect(guardAfterReading("control_app", { do: "music" }, "what did she say")).toBeUndefined();
   });
 

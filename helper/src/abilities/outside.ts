@@ -26,7 +26,6 @@ const ASKED: Record<string, RegExp> = {
   open: /\b(open|go to|visit|take me|link|website)\b/i,
   job: /\b(robot|job|background|fix|build|research|look into|tidy|clean up|sort|work on)\b/i,
   remember: /\b(remember|note (?:it|that|this) ?down|save|keep in mind|don't forget|from now on)\b/i,
-  forget: /\b(forget|delete|remove|erase|wipe)\b/i,
 };
 
 /** One held step, so the user's "yes" next turn lets the same step through. */
@@ -72,8 +71,6 @@ export function guardAfterReading(name: string, input: unknown, question: string
       return saidByUser(String(value.answer ?? ""), question) ? undefined : needs(/$^/);
     case "remember":
       return needs(ASKED.remember!);
-    case "forget":
-      return needs(ASKED.forget!);
     default:
       return undefined;
   }

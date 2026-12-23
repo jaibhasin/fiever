@@ -15,6 +15,7 @@ import { walkthroughAbilities } from "../src/abilities/walkthrough.ts";
 import { MemoryBook } from "../src/memory/book.ts";
 import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../src/models/types.ts";
 import type { HelperMessage } from "../src/protocol.ts";
+import type { ScreenInfo } from "../src/screen.ts";
 import { TurnRunner } from "../src/turn.ts";
 
 type Step = string | ToolCalls;
@@ -26,7 +27,7 @@ const open = (...groups: string[]) => call([OPEN_TOOLS, { groups }]);
 
 /** Every tool Fiever has, on a pretend Mac. `state` is what is going on in the background. */
 function setup() {
-  const state = { robots: [] as { state: string; unread: boolean }[], builds: 0, walking: false };
+  const state = { robots: [] as { state: string; unread: boolean }[], builds: 0, walking: false, widgets: undefined as ScreenInfo["widgets"] };
   const sent: HelperMessage[] = [];
   const send = (message: HelperMessage) => {
     sent.push(message);
@@ -42,7 +43,7 @@ function setup() {
       city: () => "Pune",
       places: { find: async () => ({ error: "not_found" }) } as never,
       send,
-      builds: { github: () => ({ get: async () => [] }), watcher: { latest: () => Array(state.builds).fill({}), stop: () => 1 } as never },
+      builds: { github: () => ({ get: async () => [] }), watcher: { latest: () => Array(state.builds).fill({}), stop: () => 1, stopMatching: () => 1 } as never },
       gmail: () => ({ search: async () => [], read: async () => ({}), draft: async () => ({ id: "d" }) }) as never,
       jobs: {
         list: () => state.robots.map((robot) => ({ robot: "Nova", name: "Fix it", id: "j", kind: "coding", ...robot })),
@@ -87,7 +88,7 @@ function setup() {
     calls.length = 0;
     const id = `t${++turns}`;
     runner.start(id);
-    runner.screen(id, { status: "shown", images: [] });
+    runner.screen(id, { status: "shown", images: [], ...(state.widgets ? { widgets: state.widgets } : {}) });
     await runner.end(id);
     expect(sent.at(-1)?.type).toBe("turn.done");
     return [...calls];
@@ -154,6 +155,7 @@ describe("opening tools when a request needs them", () => {
     ["Any open pull requests on fiever?", "github", "github_list", { kind: "pulls" }],
     ["Research monitors and put a document on my desktop", "robots", "start_job", {}],
     ["Play Levels by Avicii", "video", "find_videos", { query: "Avicii Levels" }],
+    ["Stop watching my build", "widgets", "control_widgets", { do: "close", target: "build" }], // it has no card yet
     ["Remember that I like aisle seats", "memory", "remember", { text: "Likes aisle seats", about: "user" }],
   ];
   it.each(requests)("%s", async (question, group, tool, input) => {
@@ -249,15 +251,16 @@ describe("tools that are there without opening them", () => {
   it("a build that is being watched", async () => {
     const t = setup();
     t.state.builds = 1;
-    expect((await t.ask("Stop watching it"))[0]!.added).toContain("stop_watching");
+    expect((await t.ask("How's it going now?"))[0]!.added).toContain("watch_builds");
   });
 
-  it("a video that is playing, until the user asks to close it", async () => {
+  it.each(["video", "drawing:1", "build:me/app"])("an open widget, for as long as it is on the screen: %s", async (id) => {
     const t = setup();
-    await t.ask("Play Levels", [open("video")], [call(["find_videos", { query: "levels" }])], [call(["play_video", { number: 1 }])]);
-    await t.ask("Who made this song?");
-    expect((await t.ask("Pause it"))[0]!.added).toContain("control_video"); // two questions later
-    await t.ask("Close it", [call(["control_video", { action: "close" }])]);
+    t.state.widgets = [{ id, size: "medium" }];
+    expect((await t.ask("Close it"))[0]!.added).toEqual(["control_widgets"]);
+    expect((await t.ask("Make it bigger", [call(["control_widgets", { do: "resize", target: id, size: "bigger" }])]))[0]!.added).toEqual(["control_widgets"]);
+    expect(t.sent).toContainEqual(expect.objectContaining({ type: "app.do", action: expect.objectContaining({ kind: "widgets", target: id }) }));
+    t.state.widgets = undefined;
     await t.ask("Thanks");
     expect((await t.ask("What's the time in Tokyo?"))[0]!.added).toEqual([]);
   });

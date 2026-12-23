@@ -35,7 +35,7 @@ export function describeScreen(
 
 /** What the model should know besides the pictures. Undefined means there is nothing to add. */
 function noteAbout(screen: ScreenInfo | undefined): string | undefined {
-  const parts = [screenNote(screen), windowsNote(screen), textBoxNote(screen?.textBox)].filter(Boolean);
+  const parts = [screenNote(screen), windowsNote(screen), widgetsNote(screen?.widgets), textBoxNote(screen?.textBox)].filter(Boolean);
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 
@@ -60,6 +60,23 @@ function windowsNote(screen: ScreenInfo | undefined): string | undefined {
   });
   if (list.length === 0) return undefined;
   return `Windows on the screen, front-most first, as x, y, width, height in the snapshot's 0 to 1000 units: ${list.join("; ")}.`;
+}
+
+/**
+ * Fiever's own open widgets, so "close that" or "pause it" has something to be about. The ids are the
+ * ones control_widgets takes (abilities/widgets.ts). A title can be a stranger's words, such as a
+ * YouTube video's, so it is cleaned like an app's name and can't break out of its quotes.
+ *
+ *   Fiever's own widgets open now, by id: video "How to tie a knot" (playing, medium) at 20, 620, 320, 210.
+ */
+function widgetsNote(widgets: ScreenInfo["widgets"]): string | undefined {
+  if (!widgets?.length) return undefined;
+  const list = widgets.map(({ id, title, state, size, box }) => {
+    const name = title ? safeName(title.replace(/"/g, " ")) : "";
+    const where = box ? ` at ${[box.x, box.y, box.width, box.height].map((n) => Math.round(n)).join(", ")}` : "";
+    return `${safeName(id)}${name ? ` "${name}"` : ""} (${state ? `${safeName(state)}, ` : ""}${size})${where}`;
+  });
+  return `Fiever's own widgets open now, by id: ${list.join("; ")}.`;
 }
 
 /** Where the cursor is, so type_text knows whether it can type. Selected text is quoted, never obeyed. */

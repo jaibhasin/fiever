@@ -27,6 +27,8 @@ public enum AppAction: Equatable, Sendable {
   case volume(percent: Int)
   /// Put up to four windows in place, such as Chrome on the left and Notion on the right.
   case windows([WindowMove])
+  /// Close, move or resize Fiever's own widgets, or pause and resume its video (WidgetControl.swift).
+  case widgets(WidgetChange)
   /// Times are local, such as "2026-12-20T18:00". A date alone means all day (PlannerText.swift).
   case reminder(title: String, at: String?)
   case event(title: String, from: String, to: String?, place: String?)
@@ -60,7 +62,7 @@ extension AppAction: Codable {
   }
   private enum Kind: String, Codable {
     case type, openApp, quitApp, openSite, playTrack, music, volume
-    case windows, reminder, event, note, readCalendar, readReminders, tabs, goToTab, closeTab, script, command
+    case windows, widgets, reminder, event, note, readCalendar, readReminders, tabs, goToTab, closeTab, script, command
   }
 
   public init(from decoder: any Decoder) throws {
@@ -76,6 +78,7 @@ extension AppAction: Codable {
     case .music: self = .music(try box.decode(MusicCommand.self, forKey: .command))
     case .volume: self = .volume(percent: try box.decode(Int.self, forKey: .percent))
     case .windows: self = .windows(try box.decode([WindowMove].self, forKey: .moves))
+    case .widgets: self = .widgets(try WidgetChange(from: decoder))
     case .reminder:
       self = .reminder(title: try box.decode(String.self, forKey: .title), at: try box.decodeIfPresent(String.self, forKey: .at))
     case .event:
@@ -126,6 +129,9 @@ extension AppAction: Codable {
     case .windows(let moves):
       try box.encode(Kind.windows, forKey: .kind)
       try box.encode(moves, forKey: .moves)
+    case .widgets(let change):
+      try box.encode(Kind.widgets, forKey: .kind)
+      try change.encode(to: encoder)  // its fields stand beside `kind`
     case .reminder(let title, let at):
       try box.encode(Kind.reminder, forKey: .kind)
       try box.encode(title, forKey: .title)

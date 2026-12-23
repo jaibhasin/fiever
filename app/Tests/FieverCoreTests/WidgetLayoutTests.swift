@@ -296,3 +296,12 @@ private let laptop = CGRect(x: 0, y: 0, width: 1512, height: 944)
   _ = splitter.ingest(#"root = Card("Hi", [])"#)
   #expect(splitter.slotCount == 0)
 }
+
+@Test func eachWindowOfASplitAnswerKnowsItsBlocks() {
+  var splitter = WidgetSplitter()
+  _ = splitter.ingest("root = Stack([map, day1])")
+  #expect(splitter.partNames(in: 0) == ["map"])
+  #expect(splitter.partNames(in: 1) == ["day1"])
+  _ = splitter.ingest("root = Stack([fig])")  // one block: nothing to tell apart
+  #expect(splitter.partNames(in: 0).isEmpty)
+}

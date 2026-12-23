@@ -64,16 +64,19 @@ public struct Screen: Equatable, Sendable {
   public var textBox: TextBox?
   /// The windows on the captured display, front-most first, so the agent can judge what matters.
   public var windows: [ScreenWindow]?
+  /// Fiever's own drawings, video and build cards that are open. Nil when there are none.
+  public var widgets: [OpenWidget]?
 
   public init(
     status: ScreenStatus, app: String? = nil, images: [Snapshot] = [], textBox: TextBox? = nil,
-    windows: [ScreenWindow]? = nil
+    windows: [ScreenWindow]? = nil, widgets: [OpenWidget]? = nil
   ) {
     self.status = status
     self.app = app
     self.images = images
     self.textBox = textBox
     self.windows = windows
+    self.widgets = widgets
   }
 }
 
@@ -141,7 +144,7 @@ private enum Field: String, CodingKey {
   case jobs, button, text
   case jobId, textBox, summary
   case options, entries
-  case item, windows
+  case item, windows, widgets
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
@@ -178,7 +181,8 @@ public enum AppMessage: Equatable, Sendable {
   case keyCheck(id: String, service: KeyService, key: String? = nil)
   /// Settings: say one short sentence in this voice. Answered by voiceSample and voiceSampleEnd.
   case voiceTry(id: String, voiceId: String)
-  /// The user closed a live widget. The helper stops updating it.
+  /// A widget left the screen: a build card (the helper stops updating it), or "drawing" once the
+  /// last window of the drawing closed (the AI stops talking about it).
   case widgetClosed(id: String)
   /// The user pressed a button on a robot in the dock.
   case jobDo(id: String, button: JobButton)
@@ -289,7 +293,8 @@ extension AppMessage: Codable {
           app: try box.decodeIfPresent(String.self, forKey: .app),
           images: try box.decode([Snapshot].self, forKey: .images),
           textBox: try box.decodeIfPresent(TextBox.self, forKey: .textBox),
-          windows: try box.decodeIfPresent([ScreenWindow].self, forKey: .windows)))
+          windows: try box.decodeIfPresent([ScreenWindow].self, forKey: .windows),
+          widgets: try box.decodeIfPresent([OpenWidget].self, forKey: .widgets)))
     case .turnCancel:
       self = .turnCancel(
         turnId: try box.decode(String.self, forKey: .turnId),
@@ -346,6 +351,7 @@ extension AppMessage: Codable {
       try box.encode(screen.images, forKey: .images)
       try box.encodeIfPresent(screen.textBox, forKey: .textBox)
       try box.encodeIfPresent(screen.windows, forKey: .windows)
+      try box.encodeIfPresent(screen.widgets, forKey: .widgets)
     case .turnCancel(let turnId, let linesPlayed):
       try box.encode(Kind.turnCancel, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
@@ -432,7 +438,6 @@ public enum HelperMessage: Equatable, Sendable {
   case placesCancel(id: String)
   /// Play this YouTube video in its own window, once the answer has been spoken.
   case videoPlay(turnId: String, VideoID, title: String)
-  case videoControl(turnId: String, VideoAction)
   /// One line of the red pen (see Canvas.swift). It appears while `line` is spoken.
   case canvasDraw(turnId: String, line: Int, item: CanvasItem)
   /// Put this answer's widgets next to `anchor` (if any), or next to the video window, at this size.
@@ -481,7 +486,6 @@ extension HelperMessage: Codable {
     case placesFind = "places.find"
     case placesCancel = "places.cancel"
     case videoPlay = "video.play"
-    case videoControl = "video.control"
     case canvasDraw = "canvas.draw"
     case widgetPlace = "widget.place"
     case widgetUpdate = "widget.update"
@@ -599,8 +603,6 @@ extension HelperMessage: Codable {
     case .videoPlay:
       self = .videoPlay(
         turnId: turnId, try box.decode(VideoID.self, forKey: .videoId), title: try box.decode(String.self, forKey: .title))
-    case .videoControl:
-      self = .videoControl(turnId: turnId, try box.decode(VideoAction.self, forKey: .action))
     case .canvasDraw:
       self = .canvasDraw(
         turnId: turnId, line: try box.decode(Int.self, forKey: .line), item: try box.decode(CanvasItem.self, forKey: .item))
@@ -719,9 +721,6 @@ extension HelperMessage: Codable {
       try start(.videoPlay, turnId)
       try box.encode(video, forKey: .videoId)
       try box.encode(title, forKey: .title)
-    case .videoControl(let turnId, let action):
-      try start(.videoControl, turnId)
-      try box.encode(action, forKey: .action)
     case .canvasDraw(let turnId, let line, let item):
       try start(.canvasDraw, turnId)
       try box.encode(line, forKey: .line)

@@ -10,6 +10,7 @@
  *                                            └──▶ results.add(...)  numbered things it can show as cards
  */
 import type { z } from "zod";
+import type { ScreenInfo } from "../screen.ts";
 import type { GroupName } from "./groups.ts";
 import type { ResultMemory } from "./results.ts";
 
@@ -21,6 +22,8 @@ export interface AbilityContext {
   results: ResultMemory;
   /** What the user said this turn, in their own words. Empty when unknown. */
   question?: string;
+  /** Fiever's own widgets that were open when they spoke. Left out when none were, or unknown. */
+  widgets?: ScreenInfo["widgets"];
 }
 
 export interface Ability<Input = unknown> {
@@ -38,7 +41,7 @@ export interface Ability<Input = unknown> {
    * Something is going on that the user may talk about next, such as a robot at work. The whole group
    * then comes with the question, so "stop it" needs no extra call.
    */
-  inUse?(): boolean;
+  inUse?(widgets?: AbilityContext["widgets"]): boolean;
   /**
    * The model needs nothing back: once it has spoken, the answer can end without asking it again.
    * Saves one call to the model when every call of a round is like this.

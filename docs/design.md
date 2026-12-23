@@ -244,7 +244,7 @@ Rules:
 - It never reads a whole card aloud. It says what matters and lets you look.
 - One panel at a time. A new one replaces the last, unless you pin it. Videos and live widgets have their own
   windows, so an answer never replaces them.
-- Panels float above your work, can be moved and closed, and never take over your typing.
+- Panels float above your work, can be moved, resized and closed by voice, and never take over your typing.
 - 3D is used when it explains something, not as decoration.
 - Cards get a Mac look: system font, soft translucent background, light and dark mode. The renderer's colours and fonts
   can be changed without rewriting it. The hand-drawn style stays for sketches.

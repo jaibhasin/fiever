@@ -116,12 +116,7 @@ public func screenWindows(
 ) -> [ScreenWindow] {
   var out: [ScreenWindow] = []
   for (app, frame, isFront) in frames {
-    let seen = frame.intersection(display)
-    guard !seen.isNull, seen.width >= 40, seen.height >= 40, display.width > 0, display.height > 0 else { continue }
-    let unit = { (value: CGFloat, of: CGFloat) in (Double(value / of) * 1000).rounded() }
-    let box = ScreenAnchor(
-      x: unit(seen.minX - display.minX, display.width), y: unit(display.maxY - seen.maxY, display.height),
-      width: unit(seen.width, display.width), height: unit(seen.height, display.height))
+    guard let box = boxOnDisplay(frame, display) else { continue }
     out.append(ScreenWindow(app: String(decoding: app.utf16.prefix(60), as: UTF16.self), box: box, front: isFront && !out.contains { $0.front == true } ? true : nil))
     if out.count == 12 { break }
   }

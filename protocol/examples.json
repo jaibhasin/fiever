@@ -51,6 +51,17 @@
         { "app": "Slack", "box": { "x": 600, "y": 80, "width": 400, "height": 600 } }
       ]
     },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "off",
+      "images": [],
+      "widgets": [
+        { "id": "video", "title": "How to tie a bowline", "state": "playing", "size": "medium", "box": { "x": 20, "y": 620, "width": 320, "height": 210 } },
+        { "id": "drawing:1", "title": "map, day1", "size": "large" },
+        { "id": "build:jaibhasin/example", "title": "example", "state": "running", "size": "medium" }
+      ]
+    },
     { "type": "turn.cancel", "turnId": "t1", "linesPlayed": 2 },
     {
       "type": "places.found",
@@ -63,6 +74,7 @@
     },
     { "type": "places.found", "id": "p2", "error": "asking" },
     { "type": "widget.closed", "id": "build:jaibhasin/example" },
+    { "type": "widget.closed", "id": "drawing" },
     { "type": "google.disconnect" },
     { "type": "key.check", "id": "k1", "service": "sarvam", "key": "example-a" },
     { "type": "key.check", "id": "k2", "service": "brave" },
@@ -110,7 +122,6 @@
     { "type": "voice.sample", "id": "v1", "pcm": "AAEC/w==" },
     { "type": "voice.sampleEnd", "id": "v1" },
     { "type": "voice.sampleEnd", "id": "v2", "message": "Can't reach Sarvam. Check your internet." },
-    { "type": "video.control", "turnId": "t1", "action": "pause" },
     { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "spot", "id": "btn", "box": { "x": 580, "y": 640, "width": 70, "height": 34 } } },
     { "type": "canvas.draw", "turnId": "t1", "line": 1, "item": { "kind": "connect", "id": "c1", "from": "day1", "to": "map", "style": "dotted", "note": "start here" } },
     { "type": "canvas.draw", "turnId": "t1", "line": 2, "item": { "kind": "callout", "id": "n1", "at": "day1.2", "text": "Book ahead" } },
@@ -198,6 +209,10 @@
       "turnId": "t1",
       "action": { "kind": "windows", "moves": [{ "app": "Chrome", "spot": "left" }, { "app": "Notion", "spot": "topRight" }] }
     },
+    { "type": "app.do", "id": "a8b", "turnId": "t1", "action": { "kind": "widgets", "do": "close", "target": "all" } },
+    { "type": "app.do", "id": "a8c", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "video", "spot": "topRight" } },
+    { "type": "app.do", "id": "a8d", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "drawing:2", "at": { "x": 250, "y": 400 } } },
+    { "type": "app.do", "id": "a8e", "turnId": "t1", "action": { "kind": "widgets", "do": "resize", "target": "drawing", "size": "bigger" } },
     { "type": "app.do", "id": "a9", "turnId": "t1", "action": { "kind": "reminder", "title": "Call mum", "at": "2026-12-20T18:00" } },
     { "type": "app.do", "id": "a10", "turnId": "t1", "action": { "kind": "reminder", "title": "Buy milk" } },
     {

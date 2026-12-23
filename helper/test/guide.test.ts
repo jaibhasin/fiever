@@ -83,6 +83,7 @@ describe("system prompt", () => {
     // It points at the button instead of pressing it, and never claims it can't change things it can.
     expect(SYSTEM_PROMPT).toContain("mark it with Spot and Circle and tell them to click it");
     expect(SYSTEM_PROMPT).not.toContain("book, buy, send or change anything");
+    expect(SYSTEM_PROMPT).toContain("close, move, resize or redo whatever you opened");
   });
 
   it("has a playful character that puts the answer first and knows when to be serious", () => {
@@ -184,8 +185,9 @@ describe("system prompt", () => {
     expect(CARD_GUIDE).toContain("Place(btn, \"large\") stands next to a Spot");
   });
 
-  it("says the video's Control buttons are real, as a fact", () => {
-    expect(CARD_GUIDE).toContain("It really works: a click pauses, plays or closes that video");
+  it("offers no buttons: the video window has its own, and control_widgets works it by voice", () => {
+    expect(CARD_GUIDE).not.toContain("Control(");
+    expect(CARD_GUIDE).toContain("never add a card for the video that plays");
   });
 
   it("explains the Place line for size and position", () => {
@@ -213,7 +215,7 @@ describe("system prompt", () => {
   });
 
   it("names no app tool, because the model may not have it: open_tools lists them", () => {
-    for (const name of ["control_app", "type_text", "search_mail", "start_job", "walkthrough_step", "find_videos"]) {
+    for (const name of ["control_app", "type_text", "search_mail", "start_job", "walkthrough_step", "find_videos", "control_widgets"]) {
       expect(SYSTEM_PROMPT).not.toContain(name);
     }
     expect(SYSTEM_PROMPT).toContain("open_tools");

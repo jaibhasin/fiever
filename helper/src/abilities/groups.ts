@@ -9,7 +9,7 @@
  *                          ──▶ search_mail("from:priya") ──▶ the answer
  *
  * Opening costs one extra call to the model. Three things avoid it (see alreadyOpen):
- *   - a group with something going on, such as a robot at work, a walkthrough or a playing video
+ *   - a group with something going on, such as a robot at work, a walkthrough or an open widget
  *   - a group the last answer used, because the next question is often about the same thing
  *   - a question that can only mean one group (the group's `asks`)
  *
@@ -21,7 +21,7 @@
  */
 import { z } from "zod";
 import type { Tool } from "../models/types.ts";
-import type { Ability } from "./types.ts";
+import type { Ability, AbilityContext } from "./types.ts";
 
 interface Group {
   /** What the model reads before it opens the group. Name what a user would ask for. */
@@ -45,7 +45,8 @@ export const GROUPS = {
   robots: {
     about: "background robots, also called minions, for longer work: build something new, fix or change code, research and report back or write a document, sort files into folders. Also check on, answer or stop one",
   },
-  video: { about: "find, play, pause, resume or close YouTube videos" },
+  video: { about: "find and play YouTube videos" },
+  widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
 } satisfies Record<string, Group>;
 
@@ -80,12 +81,12 @@ export function openTool(abilities: Ability<any>[]): Tool | undefined {
 }
 
 /** The groups that come with this question, so using them needs no extra call. */
-export function alreadyOpen(abilities: Ability<any>[], question: string, usedLast: Iterable<GroupName> = []): Set<GroupName> {
+export function alreadyOpen(abilities: Ability<any>[], question: string, usedLast: Iterable<GroupName> = [], widgets?: AbilityContext["widgets"]): Set<GroupName> {
   const last = new Set(usedLast);
   return new Set(
     groupsIn(abilities).filter((name) => {
       const { asks }: Group = GROUPS[name];
-      return last.has(name) || asks?.test(question) || abilities.some(({ group, inUse }) => group === name && inUse?.());
+      return last.has(name) || asks?.test(question) || abilities.some(({ group, inUse }) => group === name && inUse?.(widgets));
     }),
   );
 }

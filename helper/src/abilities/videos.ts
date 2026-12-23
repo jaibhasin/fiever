@@ -1,11 +1,13 @@
 /**
- * The abilities to find YouTube videos, play one, and pause or close it.
+ * The abilities to find YouTube videos and to play one.
  *
- * Where it fits: three of the abilities in index.ts. search/brave.ts finds the videos, and the Mac app
+ * Where it fits: two of the abilities in index.ts. search/brave.ts finds the videos, and the Mac app
  * plays them in its own window. Here we only tell the app which one.
  *
  *   "play a video about knots"  ──▶ find_videos ──▶ numbers 4, 5, 6 ──▶ play_video(4) ──▶ video.play
  *   "find videos about knots"   ──▶ find_videos ──▶ cards Show(4), Show(5) … a click plays one too
+ *
+ * Pausing, moving and closing it is control_widgets (widgets.ts), like for every other widget.
  */
 import { z } from "zod";
 import type { HelperMessage } from "../protocol.ts";
@@ -24,14 +26,11 @@ const find = z.object({
   query: z.string().trim().min(1).max(200).describe("Short search words for YouTube"),
 });
 const play = z.object({ number: z.number().int().positive().describe("The number of a video that was found") });
-const control = z.object({ action: z.enum(["pause", "resume", "close"]) });
 
 /** The 11 characters that name the video in its address. */
 const idOf = (url: string) => /[?&]v=([A-Za-z0-9_-]{11})(?:&|$)/.exec(url)?.[1];
 
 export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
-  /** A video was started and the user didn't ask to close it. The app doesn't say when they closed it by hand. */
-  let playing = false;
   const finder: Ability<z.infer<typeof find>> = {
     name: "find_videos",
     group: "video",
@@ -57,24 +56,8 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
       if (item?.kind !== "video" || !videoId) return "Not done: that number is not a video. Use find_videos first.";
       signal.throwIfAborted(); // The user interrupted: nothing may start now.
       send({ type: "video.play", turnId, videoId, title: item.title.slice(0, 200) });
-      playing = true;
       return "It starts as soon as you stop speaking.";
     },
   };
-
-  const remote: Ability<z.infer<typeof control>> = {
-    name: "control_video",
-    group: "video",
-    inUse: () => playing,
-    description: "Pause, resume or close the video that is playing.",
-    input: control,
-    rules: `For "pause", "stop", "carry on", "close", "remove" or "dismiss" on the video, also when the user calls it a widget. The video is already paused while you talk, so resume only if they ask.`,
-    async run({ action }, { signal, turnId }) {
-      signal.throwIfAborted();
-      send({ type: "video.control", turnId, action });
-      if (action === "close") playing = false;
-      return "Done, if a video was open.";
-    },
-  };
-  return [finder, player, remote];
+  return [finder, player];
 }

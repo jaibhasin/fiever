@@ -16,10 +16,9 @@ final class ScreenWatcher {
   /// What one capture gave us.
   private typealias Capture = Result<Snapshot, ScreenCapturer.Failure>
 
-  /// Fiever's drawing panel while it is open. It may be in the pictures; our other windows may not.
-  /// Every widget window on screen. An answer split across corners has several, and the user may
-  /// circle any of them.
-  var drawingWindows: () -> Set<CGWindowID> = { [] }
+  /// The windows of Fiever's own widgets on screen: drawings, the video and build cards. The user may
+  /// circle or ask about any of them, so they are in the pictures. Our other windows never are.
+  var ownWidgets: () -> Set<CGWindowID> = { [] }
   /// The display most recently captured for a mark or final snapshot.
   private(set) var lastCapturedDisplay: CGDirectDisplayID?
   /// Bounding boxes of the user's red marks in global AppKit screen coordinates.
@@ -247,13 +246,13 @@ final class ScreenWatcher {
     _ display: CGDirectDisplayID, size: CGSize, mark: [CGPoint]?, menuBar: Bool = false, grid: Bool = false
   ) -> Task<Capture, Never> {
     let hidden = settings.blockedIDs
-    let drawing = drawingWindows()
+    let widgets = ownWidgets()
     let seconds = startedAt.duration(to: .now) / .seconds(1)
     // Only marks carry a time, so the AI can match them with what was said at that moment.
     let markedAt = mark == nil ? nil : (seconds * 10).rounded() / 10
     return Task {
       await Self.take(
-        display, size: size, mark: mark, markedAt: markedAt, hiding: hidden, showing: drawing, menuBar: menuBar, grid: grid)
+        display, size: size, mark: mark, markedAt: markedAt, hiding: hidden, showing: widgets, menuBar: menuBar, grid: grid)
     }
   }
 
@@ -262,10 +261,10 @@ final class ScreenWatcher {
   @concurrent
   private nonisolated static func take(
     _ display: CGDirectDisplayID, size: CGSize, mark: [CGPoint]?, markedAt: Double?, hiding hidden: Set<String>,
-    showing drawing: Set<CGWindowID>, menuBar: Bool = false, grid: Bool = false
+    showing widgets: Set<CGWindowID>, menuBar: Bool = false, grid: Bool = false
   ) async -> Capture {
     do throws(ScreenCapturer.Failure) {
-      let image = try await ScreenCapturer().capture(display: display, hiding: hidden, showing: drawing, menuBar: menuBar)
+      let image = try await ScreenCapturer().capture(display: display, hiding: hidden, showing: widgets, menuBar: menuBar)
       guard let jpeg = makeSnapshot(image, mark: mark, displaySize: size, grid: grid) else { return .failure(.failed) }
       return .success(Snapshot(jpeg: jpeg, markedAt: markedAt))
     } catch {

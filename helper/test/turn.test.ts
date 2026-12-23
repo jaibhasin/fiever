@@ -1023,6 +1023,60 @@ describe("remembering the drawing", () => {
     expect(call.messages.at(-1)).toEqual(withDrawing("Why?", "root = Stack([other])", "z = Box([5])"));
   });
 
+  it("tells an ability which widgets are open", async () => {
+    const t = setup();
+    const seen: unknown[] = [];
+    t.abilities.push({
+      name: "look", description: "", input: z.object({}), rules: "",
+      run: async (_input, { widgets }) => (seen.push(widgets), "ok"),
+    });
+    const widgets: ScreenInfo["widgets"] = [{ id: "video", state: "playing", size: "medium" }];
+    const { over, call } = await t.ask("a", "Pause", { ...PLAIN, widgets });
+    call.reply.push({ calls: [{ id: "1", name: "look", input: {} }] } as ToolCalls).end();
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.reply.push("Done.").end();
+    await over;
+    expect(seen).toEqual([widgets]);
+  });
+
+  it("forgets a drawing the user closed, so the next plain question is short and quick again", async () => {
+    const t = setup();
+    await t.converse("a", "How?", ANSWER);
+    // Control: while it is open, the drawing comes along and the model thinks harder.
+    const open = await t.ask("b", "Thanks");
+    expect(open.call.effort).toBe("medium");
+    open.call.reply.push("Sure.").end();
+    await open.over;
+
+    t.runner.drawingClosed();
+    const { call } = await t.ask("c", "Thanks");
+    expect(call.messages.at(-1)).toEqual(asked("Thanks"));
+    expect(call.effort).toBe("low");
+  });
+
+  it("does not bring back a drawing closed in the middle of its own answer", async () => {
+    const t = setup();
+    const first = await t.ask("a", "How?");
+    first.call.reply.push("One.\nroot = Stack([fig])\na = Box([1])\n");
+    await t.until(() => t.sent.filter((m) => m.type === "turn.drawing").length === 2);
+    t.runner.drawingClosed(); // The app ignores the rest of this drawing, so we must too.
+    first.call.reply.push("Two.\nb = Box([2])\n").end();
+    await first.over;
+    const { call } = await t.ask("b", "Thanks");
+    expect(call.messages.at(-1)).toEqual(asked("Thanks"));
+  });
+
+  it("remembers a new drawing made after the old one was closed in the same turn", async () => {
+    const t = setup();
+    await t.converse("a", "How?", ANSWER);
+    const second = await t.ask("b", "Close it and draw c");
+    t.runner.drawingClosed(); // Closes the old one: this answer hasn't drawn anything yet.
+    second.call.reply.push("Here.\nroot = Stack([c])\nc = Box([3])\n").end();
+    await second.over;
+    const { call } = await t.ask("c", "Thanks");
+    expect(call.messages.at(-1)).toEqual(withDrawing("Thanks", "root = Stack([c])", "c = Box([3])"));
+  });
+
   it("keeps the line that was playing when the user interrupts, but not later ones", async () => {
     const t = setup();
     await t.converse("a", "How?", ANSWER + "Three.\nc = Box([3])\n");

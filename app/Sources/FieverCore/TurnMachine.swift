@@ -35,8 +35,8 @@
 // If the user closed the panel, neither is passed on. A photo never opens the panel.
 //
 // Videos wait for the voice:
-//   video.play    -> playVideo     when the answer is over. An interrupted answer plays nothing.
-//   video.control -> controlVideo  at once
+//   video.play -> playVideo   when the answer is over. An interrupted answer plays nothing.
+// Pausing or closing one is a widget change (WidgetControl.swift) and doesn't pass through here.
 //
 // Questions stay in the notch, so the user knows Fiever waits for a reply:
 //   turn.question      -> askQuestion   when the answer is over. An interrupted answer asks nothing.
@@ -141,7 +141,6 @@ public enum TurnEffect: Equatable, Sendable {
   /// The picture for card `number`. It goes to the panel without opening it.
   case showPhoto(number: Int, mime: String, data: Data)
   case playVideo(VideoID, title: String)
-  case controlVideo(VideoAction)
   /// Keep this question in the notch until the user replies.
   case askQuestion(OpenQuestion)
   /// The user replied, so the question goes.
@@ -449,9 +448,6 @@ public struct TurnMachine: Sendable {
       guard id == turnId else { return [] }
       nextVideo = (video, title)
       return []
-    case .videoControl(let id, let action):
-      guard id == turnId else { return [] }
-      return [.controlVideo(action)]
     case .canvasDraw(let id, let line, let item):
       guard id == turnId else { return [] }
       // A Spot only names a place on the screen, and Keep only tells the layout what to leave

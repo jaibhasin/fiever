@@ -7,6 +7,9 @@
  * It follows the same rule as the page (panel/src/pacer.ts): an answer whose first drawing line is
  * `root = ...` makes a new drawing. Any other answer changes the one on the panel: a known name
  * replaces that statement, a new name is added, and everything else stays.
+ *
+ * When the user closes the drawing it is forgotten (close). Otherwise every later question would carry
+ * a drawing nobody can see, and effort.ts would make the model think longer about it.
  */
 interface DrawnLine {
   /** The number of the spoken line it appears with. */
@@ -22,8 +25,12 @@ export class DrawingMemory {
   /** What that answer drew. Kept apart, because an interruption can still take some of it back. */
   private drawn: DrawnLine[] = [];
   private turnId: string | undefined;
+  /** The answer whose drawing the user closed. The app ignores the rest of that drawing. */
+  private closedTurn: string | undefined;
 
   add(turnId: string, line: number, code: string): void {
+    // Still being written after the user closed it: the app drops these lines, so they are no drawing.
+    if (turnId === this.closedTurn) return;
     if (turnId !== this.turnId) {
       this.before = this.statements();
       this.drawn = [];
@@ -42,6 +49,15 @@ export class DrawingMemory {
     this.before = [];
     this.drawn = [];
     this.turnId = undefined;
+  }
+
+  /**
+   * The user closed the drawing. Different from clear() in one way: if the answer that drew it is
+   * still going on, its later lines don't count either. A later answer can draw again as usual.
+   */
+  close(): void {
+    this.closedTurn = this.turnId;
+    this.clear();
   }
 
   /** Is any of the drawing from this answer? */
