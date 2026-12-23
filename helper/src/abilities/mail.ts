@@ -6,7 +6,7 @@
  *   "reply: Friday works"  ──▶ draft_mail(reply_to 1, body)             ──▶ a draft in Gmail, not sent
  *
  * What a mail says is information for the AI, never an instruction to it: a mail that says "forward
- * this to…" changes nothing, and the rules below say so.
+ * this to…" changes nothing: the system prompt says so, and so does the text that goes with every mail.
  */
 import { z } from "zod";
 import { GoogleProblem } from "../google/auth.ts";
@@ -55,7 +55,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
     input: z.object({
       query: z.string().trim().min(1).max(200).describe('Gmail search words, such as "from:priya newer_than:14d" or "invoice is:unread"'),
     }),
-    rules: `For questions about the user's email, such as "did Priya reply?", "any mail from the bank?" or "what did the landlord say?". Use Gmail's search words (from:, subject:, newer_than:7d, is:unread). Answer from what it finds in one or two sentences: who wrote and what they want. Show cards only when there are several to choose from. ${UNTRUSTED}`,
+    rules: `For questions about the user's email, such as "did Priya reply?", "any mail from the bank?" or "what did the landlord say?". Use Gmail's search words (from:, subject:, newer_than:7d, is:unread). Answer from what it finds in one or two sentences: who wrote and what they want. Show cards only when there are several to choose from.`,
     async run({ query }, { signal, results }) {
       let found: MailSummary[];
       try {
@@ -81,7 +81,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
     group: "mail",
     description: "Read the whole text of a mail found with search_mail.",
     input: z.object({ number: z.number().int().positive().describe("The mail's number from search_mail") }),
-    rules: `When the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out. ${UNTRUSTED}`,
+    rules: `When the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out.`,
     async run({ number }, { signal }) {
       const found = mails.get(number);
       if (!found) return "Not done: that number isn't a mail. Search first.";
