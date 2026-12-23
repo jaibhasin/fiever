@@ -56,9 +56,12 @@ Snapshots, memory and the conversation come on top, the same before and after.
 | | All tools every time | Tools on demand |
 |---|---|---|
 | Tools with a plain question | 30 | 4 |
-| Tokens for a plain or 3D question | 14,790 | 7,900 |
-| Tokens for "open Notion", all calls together | 29,580 in 2 calls | 26,020 in 3 calls |
-| Tokens for a mail and a calendar event, all calls | 44,560 in 3 calls | 35,630 in 4 calls |
+| Tokens for a plain or 3D question | 14,790 | 8,390 |
+| Tokens for "open Notion", all calls together | 29,580 in 2 calls | 27,750 in 3 calls |
+| Tokens for a mail and a calendar event, all calls | 44,560 in 3 calls | 39,620 in 4 calls |
+
+About 490 of these tokens are Fiever's character, which is in the prompt because every answer needs it. How to use a
+tool well is with the tool, so that detail costs nothing until the tool is opened.
 
 - **App tools** are opened when a request needs them (`helper/src/abilities/groups.ts`). That is one more call to the AI.
 - **The start of a request never changes:** the same tools and the same prompt every time. Tools that are opened go
