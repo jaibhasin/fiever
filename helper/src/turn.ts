@@ -333,6 +333,18 @@ export class TurnRunner {
   }
 
   /**
+   * Drop the active conversation, drawing and search results so the next question starts fresh,
+   * while keeping long-term memory (.md files) and the saved Recent list untouched.
+   */
+  resetSession(): void {
+    this.history = [];
+    this.drawing.clear();
+    this.results.forget();
+    this.lastReadOutside = false;
+    this.lastHeld = [];
+  }
+
+  /**
    * After 15 quiet minutes the old conversation, the drawing it made and the things it found are
    * dropped, so a new question isn't answered with an old one in mind. What Fiever has learned
    * about the user is kept in memory and still comes with every question.
@@ -340,11 +352,7 @@ export class TurnRunner {
   private freshStartAfterQuiet(): void {
     const now = this.deps.now?.() ?? Date.now();
     if (this.lastTalk !== undefined && now - this.lastTalk > IDLE_RESET_MS && !this.isWaitingForReply()) {
-      this.history = [];
-      this.drawing.clear();
-      this.results.forget();
-      this.lastReadOutside = false;
-      this.lastHeld = [];
+      this.resetSession();
     }
     this.lastTalk = now;
   }

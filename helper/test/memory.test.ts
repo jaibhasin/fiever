@@ -144,14 +144,18 @@ describe("MemoryBook", () => {
     expect(again[0]).toMatchObject({ ok: false, why: "already remembered" });
   });
 
-  it("forgetting a changed line also clears its earlier versions from the history", async () => {
+  it("does not expose a forget tool to the agent", () => {
+    const { book } = freshBook();
+    expect(memoryAbilities(book).map((a) => a.name)).toEqual(["remember"]);
+  });
+
+  it("forgetting a changed line also clears its earlier versions from the history", () => {
     const { dir, book } = freshBook();
     book.apply([{ action: "add", file: "work", section: "People", text: "Sees a therapist on Tuesdays" }], new Map(), "learned");
     book.note();
     book.apply([{ action: "update", id: "m1", text: "Sees a therapist on Fridays" }], new Map(), "learned");
     book.note();
-    const [forget] = memoryAbilities(book).filter((a) => a.name === "forget");
-    await forget!.run({ ids: ["m1"] }, { signal: new AbortController().signal, turnId: "t", results: new ResultMemory() });
+    book.apply([{ action: "remove", id: "m1" }], new Map([["m1", book.shownText("m1")!]]), "asked");
     expect(today(dir)).not.toContain("therapist");
   });
 
@@ -167,18 +171,16 @@ describe("MemoryBook", () => {
     expect(readFileSync(real, "utf8")).toContain("- Building Fiever");
   });
 
-  it("forgets on request without writing the forgotten text into the history", () => {
+  it("removes a line via MemoryBook without writing the forgotten text into the history", () => {
     const { dir, book, work } = freshBook();
     book.apply([{ action: "add", file: "work", section: "People", text: "Dating someone from college" }], new Map(), "learned");
     book.note();
-    const [forget] = memoryAbilities(book).filter((a) => a.name === "forget");
-    return forget!.run({ ids: ["m1"] }, { signal: new AbortController().signal, turnId: "t", results: new ResultMemory() }).then((said) => {
-      expect(said).toMatch(/^Removed 1 line/);
-      expect(work()).not.toContain("Dating");
-      expect(today(dir)).toContain("forgot a line, as you asked");
-      // Even the earlier "added" line is gone from the history.
-      expect(today(dir)).not.toContain("Dating");
-    });
+    const outcomes = book.apply([{ action: "remove", id: "m1" }], new Map([["m1", "Dating someone from college"]]), "asked");
+    expect(outcomes.filter((o) => o.ok).length).toBe(1);
+    expect(work()).not.toContain("Dating");
+    expect(today(dir)).toContain("forgot a line, as you asked");
+    // Even the earlier "added" line is gone from the history.
+    expect(today(dir)).not.toContain("Dating");
   });
 
   it("stops adding when a file is full", () => {

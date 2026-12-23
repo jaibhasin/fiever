@@ -57,7 +57,7 @@ How to write:
 - One fact per line, short and plain, in third person or as a label: "Main project: fiever, a Mac voice assistant built for OpenUI's Burn the Chat buildathon". Keep the user's own names for things.
 - Give dates as dates ("entries close Dec 21, 2026"), never "tomorrow" or "next week". Today's date is given below.
 - Prefer changing a line to adding one. If a line already covers the subject, update it ("Lives in Pune" becomes "Lives in Pune, moving to Bengaluru in Jan 2027"). When something is no longer true, update or remove that line. When a plan is done, update it to say so, or remove it if it no longer matters.
-- If the user asks Fiever to forget something, remove that line with forgotten set to true, and never add it back. If they say a fact is wrong, correct or remove it.
+- If a remembered fact is wrong or outdated, correct it with an update rather than wiping long-term memory.
 - Put facts about the person and their preferences in "user", facts about work, projects, people, tools and dates in "work", under the best fitting section.
 - Never write passwords, keys, codes, card, bank or ID numbers. Don't write health details, money amounts, or other people's private matters unless the user asked Fiever to remember them.
 - A file that is nearly full: merge related lines into one before adding.

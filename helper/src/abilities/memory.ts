@@ -1,14 +1,15 @@
 /**
- * remember and forget: the user changes Fiever's memory by asking ("remember that my main repo is
- * fiever", "forget that", "that's wrong, I moved to Bengaluru").
+ * remember: the user adds to or updates Fiever's memory by asking ("remember that my main repo is
+ * fiever", "that's wrong, I moved to Bengaluru"). Deleting long-term memory is intentionally not
+ * exposed as a tool.
  *
- * Where it fits: two abilities in index.ts. They write through MemoryBook.apply(), the same way the
+ * Where it fits: one ability in index.ts. It writes through MemoryBook.apply(), the same way the
  * learning pass does, so the secret check and the day's history apply here too. The agent already
  * sees the memory with every question (book.note()), so "what do you know about me?" needs no tool.
  */
 import { z } from "zod";
 import type { Change, MemoryBook, Outcome } from "../memory/book.ts";
-import { MAX_FACTS, MAX_LINE } from "../memory/book.ts";
+import { MAX_LINE } from "../memory/book.ts";
 import type { Ability } from "./types.ts";
 
 const rememberInput = z.object({
@@ -21,10 +22,6 @@ const rememberInput = z.object({
   about: z.enum(["user", "work"]).describe('"user" for the person and their preferences; "work" for projects, people, tools, dates'),
   section: z.string().max(60).optional().describe("A section of that file, such as Projects or People"),
   replaces: z.string().max(10).optional().describe("The id of a line this corrects, such as u3. Leave out for a new fact"),
-});
-
-const forgetInput = z.object({
-  ids: z.array(z.string().max(10)).min(1).max(MAX_FACTS.user + MAX_FACTS.work).describe("The ids of the lines to remove, from the memory note"),
 });
 
 /** The first refusal, said plainly, or undefined when everything went in. */
@@ -63,24 +60,5 @@ export function memoryAbilities(book: MemoryBook): Ability<any>[] {
     },
   };
 
-  const forget: Ability<z.infer<typeof forgetInput>> = {
-    name: "forget",
-    description: "Remove lines from your memory files.",
-    input: forgetInput,
-    rules:
-      "forget: when the user asks you to forget something or says a remembered fact is wrong and gives nothing new, remove the matching lines by their ids. To forget everything, pass every id. If nothing in your memory matches, say so.",
-    async run({ ids }, { signal }) {
-      signal.throwIfAborted();
-      const outcomes = book.apply(
-        ids.map((id) => ({ action: "remove" as const, id })),
-        seen(ids),
-        "asked",
-      );
-      const done = outcomes.filter((o) => o.ok).length;
-      if (done === 0) return "Nothing removed: those lines aren't there any more. Tell the user.";
-      return `Removed ${done} line${done === 1 ? "" : "s"}. Tell the user it's forgotten, without repeating it.`;
-    },
-  };
-
-  return [remember, forget];
+  return [remember];
 }

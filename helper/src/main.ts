@@ -363,6 +363,9 @@ function handle(message: AppMessage): void {
       conversations.clear();
       sendHistory();
       break;
+    case "session.reset":
+      runner.resetSession();
+      break;
     case "turn.screen":
       runner.screen(message.turnId, message);
       break;

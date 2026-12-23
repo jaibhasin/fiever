@@ -119,6 +119,8 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("turn.card"), turnId }),
   /** The Clear button in the notch: delete the saved conversation. */
   z.object({ type: z.literal("history.clear") }),
+  /** The New session button in the notch: drop active context while keeping memory files and Recent list. */
+  z.object({ type: z.literal("session.reset") }),
   /** What was on screen while the user spoke. Sent once, a moment after turn.end. */
   z.object({
     type: z.literal("turn.screen"),
