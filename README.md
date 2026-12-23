@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-white.svg">
+  <img src="docs/images/logo-black.svg" alt="Fiever logo" width="112">
+</picture>
+
 # Fiever
 
 > A voice assistant that lives in my Mac's notch and draws while it talks.

@@ -27,9 +27,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     controller.shutDown()
   }
 
+  /// The logo's black shape, which macOS turns white on a dark menu bar. `swift run` has no app
+  /// bundle to find it in, so that falls back to a system symbol.
+  private var menuBarImage: NSImage? {
+    guard let logo = Bundle.main.image(forResource: "MenuBarTemplate") else {
+      return NSImage(systemSymbolName: "waveform", accessibilityDescription: "Fiever")
+    }
+    logo.isTemplate = true
+    logo.accessibilityDescription = "Fiever"
+    return logo
+  }
+
   private func makeMenu() {
     let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    item.button?.image = NSImage(systemSymbolName: "waveform", accessibilityDescription: "Fiever")
+    item.button?.image = menuBarImage
     let menu = NSMenu()
     let hint = NSMenuItem(title: "Hold ⌃⌥ to talk", action: nil, keyEquivalent: "")
     hint.isEnabled = false

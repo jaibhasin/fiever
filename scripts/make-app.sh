@@ -4,6 +4,7 @@
 #   Fiever.app/Contents/MacOS/Fiever          the app
 #   Fiever.app/Contents/Resources/helper/     the TypeScript helper and its packages
 #   Fiever.app/Contents/Resources/panel/      the web page that draws 3D scenes
+#   Fiever.app/Contents/Resources/            the app icon and the menu bar logo
 #   Fiever.app/Contents/Info.plist            also says where Node and your .env are
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,6 +28,7 @@ rm -rf build/new
 mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources/helper"
 cp "$binary" "$new/Contents/MacOS/Fiever"
 cp app/Info.plist "$new/Contents/Info.plist"
+cp app/Resources/AppIcon.icns app/Resources/MenuBarTemplate*.png "$new/Contents/Resources/"
 cp -R helper/src helper/package.json helper/package-lock.json "$new/Contents/Resources/helper/"
 (cd "$new/Contents/Resources/helper" && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
 
