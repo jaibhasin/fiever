@@ -197,10 +197,10 @@ describe("opening tools when a request needs them", () => {
     expect(t.sent).toContainEqual(expect.objectContaining({ type: "app.do" }));
   });
 
-  it("opening takes none of the three lookups an answer may do", async () => {
+  it("opening takes none of the four lookups an answer may do", async () => {
     const search = call(["search_mail", { query: "from:priya" }]);
-    const calls = await setup().ask("Go through my mail", [open("mail")], [search], [search], [search]);
-    expect(calls.map(({ off }) => off)).toEqual([false, false, false, false, true]);
+    const calls = await setup().ask("Go through my mail", [open("mail")], [search], [search], [search], [search]);
+    expect(calls.map(({ off }) => off)).toEqual([false, false, false, false, false, true]);
   });
 
   it("a model that only keeps opening is stopped", async () => {

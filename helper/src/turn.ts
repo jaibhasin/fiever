@@ -83,8 +83,11 @@ export const WALK_SCREEN_WAIT_MS = 4_000;
 const MAX_EXCHANGES = 10;
 /** After this long with no question, the old conversation is dropped and the next one starts fresh. */
 export const IDLE_RESET_MS = 15 * 60_000;
-/** How often the model may stop to look things up in one answer, and how much at once. */
-export const MAX_ROUNDS = 3;
+/**
+ * How often the model may stop to look things up in one answer, and how much at once. Four is what it
+ * takes to search a mail, search again more widely, read it and then draft the answer.
+ */
+export const MAX_ROUNDS = 4;
 export const MAX_CALLS = 4;
 /** Opening tools doesn't count as looking something up, but a model that only opens must stop too. */
 export const MAX_OPENINGS = 2;

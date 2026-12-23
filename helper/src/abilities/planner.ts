@@ -57,7 +57,7 @@ export function plannerAbilities(actions: AppActions): Ability<any>[] {
     input: eventInput,
     rules: [
       `When the user asks to put something in their calendar. Nobody is ever invited, so if others should come, say that the user invites them.`,
-      `- Look at that time with read_calendar first. If something is there already, still add it, and say what it runs into.`,
+      `- Call read_calendar for that day at the same time as add_event. If something else is there at that hour, say what it runs into. Your new event may be in that list too.`,
       `- Give an end when the user says how long it takes, and the place when they or a mail name one.`,
     ].join("\n"),
     run: ({ title, from, to, place }, { signal, turnId }) =>
