@@ -113,6 +113,10 @@ final class DockPanel: NSPanel {
       // A question or a robot is already there, and the pointer may be on its way to it.
       guard let self, self.model.stage == .hidden, !self.ignoresHover() else { return }
       NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+      Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(60))
+        NSHapticFeedbackManager.defaultPerformer.perform(.generic, performanceTime: .now)
+      }
       self.openHome(pinned: false)
     }
     hotspot.place(heads: [])
