@@ -5,6 +5,7 @@
  * needs to know whether GPT or Claude is behind it; this file is the only place that decides.
  */
 import { createAnthropicModel } from "./anthropic.ts";
+import { fastFirst } from "./fast.ts";
 import { createOpenAIModel } from "./openai.ts";
 import type { ChatModel } from "./types.ts";
 
@@ -12,22 +13,23 @@ export interface ModelInfo {
   id: string;
   label: string;
   vendor: "openai" | "anthropic";
-  /** Runs in OpenAI's fast mode when the user is waiting for the answer. It costs twice as much. */
+  /** The company offers a fast mode for this model: the same answers sooner, at twice the price. */
   fast?: boolean;
 }
 
+/** Keep in step with ModelChoice in app/Sources/Fiever/SettingsView.swift. */
 export const MODELS: readonly ModelInfo[] = [
   { id: "gpt-6-luna", label: "GPT-6 Luna", vendor: "openai", fast: true },
   { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", vendor: "openai", fast: true },
-  { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", vendor: "openai" },
+  { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", vendor: "openai", fast: true },
   { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", vendor: "anthropic" },
-  { id: "claude-opus-5-5", label: "Claude Opus 5.5", vendor: "anthropic" },
-  { id: "claude-fable-5-2", label: "Claude Fable 5.2", vendor: "anthropic" },
+  { id: "claude-opus-5-5", label: "Claude Opus 5.5", vendor: "anthropic", fast: true },
+  { id: "claude-fable-5-2", label: "Claude Fable 5.2", vendor: "anthropic", fast: true },
 ];
 
 export const DEFAULT_MODEL = "gpt-6-luna";
 
-/** The cheap, fast model for the work the user doesn't wait on: the learning pass and the research and
+/** The cheap, quick model for the work the user doesn't wait on: the learning pass and the research and
  * tidying robots. */
 export const CHEAP_MODEL = "gpt-6-luna";
 
@@ -37,8 +39,13 @@ export interface ModelKeys {
 }
 
 export interface ModelOptions {
-  /** The user is waiting: use fast mode if the model has it. Background work leaves this out to save money. */
-  waiting?: boolean;
+  /**
+   * The user chose Fast in Settings. Does nothing for a model without a fast mode. Background work
+   * leaves this out: nobody is waiting for it, and it would cost twice as much.
+   */
+  fast?: boolean | undefined;
+  /** Called when the company refused fast mode, so the answer comes at normal speed. */
+  onFastRefused?: () => void;
   /** Lets a test replace the network with a fake. */
   fetch?: typeof fetch;
 }
@@ -49,7 +56,9 @@ export interface ModelOptions {
  */
 export function createModel(id: string, keys: ModelKeys, options: ModelOptions = {}): ChatModel {
   const info = MODELS.find((m) => m.id === id) ?? MODELS.find((m) => m.id === DEFAULT_MODEL)!;
-  return info.vendor === "openai"
-    ? createOpenAIModel(info.id, keys.openai, { fetch: options.fetch, fast: options.waiting && info.fast })
-    : createAnthropicModel(info.id, keys.anthropic, options);
+  const build = (fast: boolean) =>
+    info.vendor === "openai"
+      ? createOpenAIModel(info.id, keys.openai, { fetch: options.fetch, fast })
+      : createAnthropicModel(info.id, keys.anthropic, { fetch: options.fetch, fast });
+  return options.fast && info.fast ? fastFirst(build(true), build(false), options.onFastRefused) : build(false);
 }

@@ -293,20 +293,6 @@ describe("openai request", () => {
     expect(bodyOf(fetch).reasoning).toEqual({ effort: "medium" });
   });
 
-  it("uses fast mode for Luna and Sol, and only while the user is waiting", async () => {
-    const tierOf = async (id: string, waiting: boolean) => {
-      const fetch = vi.fn(async () => sse(openaiEvents(["x"])));
-      await collect(createModel(id, { openai: "k" }, { fetch, waiting }));
-      return bodyOf(fetch).service_tier;
-    };
-    expect(await tierOf("gpt-6-luna", true)).toBe("fast");
-    expect(await tierOf("gpt-6-luna", false)).toBeUndefined();
-    expect(await tierOf("gpt-6.2-sol", true)).toBe("fast");
-    expect(await tierOf("gpt-6.2-sol", false)).toBeUndefined();
-    // Astra has no fast mode, so it is never asked for one.
-    expect(await tierOf("gpt-6.3-astra", true)).toBeUndefined();
-  });
-
   it("lists the tools as non-strict functions", async () => {
     const fetch = vi.fn(async () => sse(openaiEvents(["x"])));
     await collectAll(createModel("gpt-6-luna", { openai: "k" }, { fetch }), undefined, undefined, { tools: [TOOL] });
@@ -548,5 +534,71 @@ describe("images", () => {
     expect(await sentMessages(v, [{ role: "user", content: "hi", images: [] }])).toEqual([
       { role: "user", content: "hi" },
     ]);
+  });
+});
+
+describe("speed", () => {
+  /** What the company answers to each request, in order, and the speed that each one asked for. */
+  function service(vendor: "openai" | "anthropic", replies: Array<number | string>) {
+    const speeds: Array<string | undefined> = [];
+    const fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      speeds.push(vendor === "openai" ? body.service_tier : body.speed);
+      const reply = replies[speeds.length - 1]!;
+      if (typeof reply === "number") return new Response("{}", { status: reply, headers: QUICK });
+      return sse(vendor === "openai" ? openaiEvents([reply]) : anthropicEvents([reply]));
+    });
+    return { fetch: fetch as unknown as typeof globalThis.fetch, speeds };
+  }
+  const keys = { openai: "k", anthropic: "k" };
+  // How each company is told "normal": OpenAI in words, Anthropic by leaving the setting out.
+  const normal = { openai: "default", anthropic: undefined };
+
+  it.each(MODELS)("$label is normal unless Fast is chosen, and then only if it has a fast mode", async ({ id, vendor }) => {
+    const { fetch, speeds } = service(vendor, ["a", "b", "c"]);
+    await collect(createModel(id, keys, { fetch }));
+    await collect(createModel(id, keys, { fetch, fast: false }));
+    await collect(createModel(id, keys, { fetch, fast: true }));
+    const chosen = id === "claude-sonnet-5-5" ? normal[vendor] : "fast";
+    expect(speeds).toEqual([normal[vendor], normal[vendor], chosen]);
+  });
+
+  describe.each([["openai", "gpt-6-luna"], ["anthropic", "claude-opus-5-5"]] as const)("when %s refuses it", (vendor, id) => {
+    it.each([400, 403, 429, 529])("answers at normal speed after HTTP %i, and doesn't ask again that turn", async (status) => {
+      const { fetch, speeds } = service(vendor, [status, "one", "two"]);
+      const onFastRefused = vi.fn();
+      const model = createModel(id, keys, { fetch, fast: true, onFastRefused });
+      expect(await collect(model)).toEqual(["one"]);
+      expect(await collect(model)).toEqual(["two"]);
+      expect(speeds).toEqual(["fast", normal[vendor], normal[vendor]]);
+      expect(onFastRefused).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives the ordinary error when normal speed fails too", async () => {
+      const { fetch, speeds } = service(vendor, [429, 429]);
+      const error = await collect(createModel(id, keys, { fetch, fast: true })).catch((e) => e);
+      expect(error).toBeInstanceOf(ServiceError);
+      expect(error.problem).toBe("limit");
+      expect(speeds).toHaveLength(2);
+    });
+  });
+
+  it("never starts again once words are out, so nothing is said twice", async () => {
+    const failed = ["response.failed", { type: "response.failed", sequence_number: 2, response: { id: "r", object: "response", status: "failed", output: [], error: { code: "server_error", message: "m" } } }] as [string, unknown];
+    const fetch = vi.fn(async () => sse([openaiDelta("Half a "), failed]));
+    const said: unknown[] = [];
+    const answer = createModel("gpt-6-luna", keys, { fetch, fast: true }).stream({
+      system: "s", messages: [{ role: "user", content: "hi" }], signal: new AbortController().signal,
+    });
+    await expect((async () => { for await (const piece of answer) said.push(piece); })()).rejects.toBeInstanceOf(ServiceError);
+    expect(said).toEqual(["Half a "]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nobody when the key is missing", async () => {
+    const { fetch, speeds } = service("openai", []);
+    const error = await collect(createModel("gpt-6-luna", {}, { fetch, fast: true })).catch((e) => e);
+    expect(error.problem).toBe("missing_key");
+    expect(speeds).toEqual([]);
   });
 });

@@ -290,7 +290,7 @@ final class AppController {
       .configure(
         keys: settings.keys, model: settings.model, voiceId: settings.voiceId,
         region: cleanRegion(Locale.current.region?.identifier), city: city.isEmpty ? nil : city,
-        learn: settings.learnsAboutMe))
+        learn: settings.learnsAboutMe, fast: settings.fast))
   }
 
   private func received(_ message: HelperMessage) {

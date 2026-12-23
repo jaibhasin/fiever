@@ -132,7 +132,7 @@ public struct ScreenAnchor: Codable, Equatable, Sendable {
 
 /// Every field name used in any message.
 private enum Field: String, CodingKey {
-  case type, turnId, pcm, line, linesPlayed, message, keys, model, voiceId, status, app, images, code
+  case type, turnId, pcm, line, linesPlayed, message, keys, model, fast, voiceId, status, app, images, code
   case region, city, learn, number, url, mime, data
   case id, queries, near, from, places, error, placeIds
   case videoId, title, action, marks
@@ -148,8 +148,10 @@ private enum Field: String, CodingKey {
 public enum AppMessage: Equatable, Sendable {
   /// region: the Mac's region, such as "IN". city: where the user lives, if they typed it in Settings.
   /// learn: whether Fiever learns about the user on its own after conversations (nil means yes).
+  /// fast: whether spoken answers use the model's fast mode, at twice the price (nil means no).
   case configure(
-    keys: ApiKeys, model: String, voiceId: String, region: String? = nil, city: String? = nil, learn: Bool? = nil)
+    keys: ApiKeys, model: String, voiceId: String, region: String? = nil, city: String? = nil, learn: Bool? = nil,
+    fast: Bool? = nil)
   /// jobId: these words answer that robot's question, and go to it instead of the main agent.
   case turnStart(turnId: String, jobId: String? = nil)
   /// About 100 ms of 16 kHz, 16-bit mono microphone sound.
@@ -245,7 +247,8 @@ extension AppMessage: Codable {
         voiceId: try box.decode(String.self, forKey: .voiceId),
         region: try box.decodeIfPresent(String.self, forKey: .region),
         city: try box.decodeIfPresent(String.self, forKey: .city),
-        learn: try box.decodeIfPresent(Bool.self, forKey: .learn))
+        learn: try box.decodeIfPresent(Bool.self, forKey: .learn),
+        fast: try box.decodeIfPresent(Bool.self, forKey: .fast))
     case .turnStart:
       self = .turnStart(
         turnId: try box.decode(String.self, forKey: .turnId), jobId: try box.decodeIfPresent(String.self, forKey: .jobId))
@@ -286,7 +289,7 @@ extension AppMessage: Codable {
   public func encode(to encoder: any Encoder) throws {
     var box = encoder.container(keyedBy: Field.self)
     switch self {
-    case .configure(let keys, let model, let voiceId, let region, let city, let learn):
+    case .configure(let keys, let model, let voiceId, let region, let city, let learn, let fast):
       try box.encode(Kind.configure, forKey: .type)
       try box.encode(keys, forKey: .keys)
       try box.encode(model, forKey: .model)
@@ -294,6 +297,7 @@ extension AppMessage: Codable {
       try box.encodeIfPresent(region, forKey: .region)
       try box.encodeIfPresent(city, forKey: .city)
       try box.encodeIfPresent(learn, forKey: .learn)
+      try box.encodeIfPresent(fast, forKey: .fast)
     case .turnStart(let turnId, let jobId):
       try box.encode(Kind.turnStart, forKey: .type)
       try box.encode(turnId, forKey: .turnId)

@@ -13,7 +13,8 @@
       "voiceId": "voice-1",
       "region": "IN",
       "city": "New Delhi",
-      "learn": false
+      "learn": false,
+      "fast": true
     },
     { "type": "turn.start", "turnId": "t1" },
     { "type": "turn.start", "turnId": "t2", "jobId": "j1" },

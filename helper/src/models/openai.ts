@@ -115,7 +115,9 @@ export function createOpenAIModel(
             stream: true,
             // Nothing is kept on OpenAI's side; we send the whole conversation every time.
             store: false,
-            ...(options.fast ? { service_tier: "fast" as const } : {}),
+            // "default" is normal speed. It is always said out loud, because an OpenAI project can be
+            // set to use fast mode, at twice the price, for requests that don't mention it.
+            service_tier: options.fast ? "fast" : "default",
             // Hands back the hidden thinking in encrypted form, so after a tool runs the model
             // continues from its own thoughts instead of starting over.
             include: ["reasoning.encrypted_content"],

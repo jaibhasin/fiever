@@ -69,6 +69,7 @@ const envFile = readEnvFile(process.env.FIEVER_ENV_FILE);
 // The current settings. "configure" replaces them; until then only the .env file counts.
 let keys: ApiKeys = mergeKeys({}, envFile);
 let modelId: string = DEFAULT_MODEL;
+let fast = false;
 let voiceId = "";
 let region: string | undefined;
 let city: string | undefined;
@@ -233,7 +234,8 @@ function logWalk(what: string): void {
 const runner = new TurnRunner({
   stt: () => createSarvam({ key: keys.sarvam }),
   tts: () => createVoice(voiceId, keys),
-  model: () => createModel(modelId, keys, { waiting: true }),
+  model: () =>
+    createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
   modelService: () => {
     // createModel uses the default model for an ID it doesn't know, so we do the same here.
     const id = MODELS.some((m) => m.id === modelId) ? modelId : DEFAULT_MODEL;
@@ -286,6 +288,7 @@ function handle(message: AppMessage): void {
     case "configure":
       keys = mergeKeys(message.keys, envFile);
       modelId = message.model;
+      fast = message.fast ?? false;
       voiceId = message.voiceId;
       region = message.region;
       city = message.city;

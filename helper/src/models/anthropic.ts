@@ -73,7 +73,11 @@ function readInput(block: Anthropic.Beta.BetaToolUseBlock): unknown {
 export function createAnthropicModel(
   model: string,
   key: string | undefined,
-  options: { fetch?: typeof fetch } = {},
+  options: {
+    fetch?: typeof fetch;
+    /** Anthropic's fast mode: the same model writes sooner, at twice the price. Not every model has it. */
+    fast?: boolean;
+  } = {},
 ): ChatModel {
   return {
     async *stream({ system, messages, tools, toolsOff, effort, signal, onActivity }) {
@@ -94,6 +98,8 @@ export function createAnthropicModel(
           {
             model,
             max_tokens: 16000,
+            // Left out at normal speed: a model without a fast mode may refuse the setting.
+            ...(options.fast ? { speed: "fast" as const } : {}),
             // Medium effort: careful enough for tool calls, layouts and 3D, quick enough for speech.
             output_config: { effort: effort ?? "medium" },
             // If a safety classifier declines, the API re-runs the request on its recommended

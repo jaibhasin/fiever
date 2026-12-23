@@ -9,11 +9,13 @@ import SwiftUI
 struct ModelChoice: Identifiable {
   let id: String
   let label: String
+  /// The company offers a fast mode for it: the same answers sooner, at twice the price.
+  var hasFast = true
   static let all = [
-    ModelChoice(id: "gpt-6-luna", label: "GPT-6 Luna (fast)"),  // the first one is the default
-    ModelChoice(id: "gpt-6.2-sol", label: "GPT-6.2 Sol (fast)"),
+    ModelChoice(id: "gpt-6-luna", label: "GPT-6 Luna"),  // the first one is the default
+    ModelChoice(id: "gpt-6.2-sol", label: "GPT-6.2 Sol"),
     ModelChoice(id: "gpt-6.3-astra", label: "GPT-6.3 Astra"),
-    ModelChoice(id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5"),
+    ModelChoice(id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5", hasFast: false),
     ModelChoice(id: "claude-opus-5-5", label: "Claude Opus 5.5"),
     ModelChoice(id: "claude-fable-5-2", label: "Claude Fable 5.2"),
   ]
@@ -63,6 +65,8 @@ struct BlockedApp: Codable, Identifiable, Hashable, Sendable {
 final class SettingsStore {
   private(set) var keys = KeychainStore.load()
   private(set) var model = UserDefaults.standard.string(forKey: "model") ?? ModelChoice.all[0].id
+  /// Fast mode for spoken answers. Off until the user picks Fast, because it costs twice as much.
+  private(set) var fast = UserDefaults.standard.bool(forKey: "fast")
   private(set) var voiceId: String = {
     // Saved as "voice". The old "voiceId" setting held Fish Audio ids from before Sarvam became the
     // voice, so it is left alone: everyone starts with the new default. An unknown id does too.
@@ -119,14 +123,16 @@ final class SettingsStore {
   /// True on a first run with no keys anywhere.
   var needsSetup: Bool { keys == ApiKeys() && Self.envFile == nil }
 
-  func save(keys: ApiKeys, model: String, voiceId: String, city: String) -> Bool {
+  func save(keys: ApiKeys, model: String, fast: Bool, voiceId: String, city: String) -> Bool {
     guard KeychainStore.save(keys) else { return false }
     self.keys = keys
     self.model = model
+    self.fast = fast
     self.voiceId = voiceId
     self.city = cleanCity(city)
     UserDefaults.standard.set(self.city, forKey: "city")
     UserDefaults.standard.set(self.model, forKey: "model")
+    UserDefaults.standard.set(self.fast, forKey: "fast")
     UserDefaults.standard.set(self.voiceId, forKey: "voice")
     return true
   }
@@ -146,6 +152,7 @@ struct SettingsView: View {
   @State private var brave: String
   @State private var city: String
   @State private var model: String
+  @State private var fast: Bool
   @State private var voiceId: String
   @State private var status = ""
   @State private var screenRecordingOn = ScreenCapturer.isAllowed
@@ -164,6 +171,7 @@ struct SettingsView: View {
     _brave = State(initialValue: settings.keys.brave ?? "")
     _city = State(initialValue: settings.city)
     _model = State(initialValue: settings.model)
+    _fast = State(initialValue: settings.fast)
     _voiceId = State(initialValue: settings.voiceId)
   }
 
@@ -190,6 +198,7 @@ struct SettingsView: View {
         Picker("Model", selection: $model) {
           ForEach(ModelChoice.all) { Text($0.label).tag($0.id) }
         }
+        speedPicker
         Picker("Voice", selection: $voiceId) {
           ForEach(VoiceChoice.all) { Text($0.label).tag($0.id) }
         }
@@ -219,6 +228,21 @@ struct SettingsView: View {
       screenRecordingOn = ScreenCapturer.isAllowed
       if !isSnapshot { factCount = MemoryFiles.factCount() }
     }
+  }
+
+  /// Normal or Fast. A model without a fast mode shows Normal, greyed out, and says why. The user's
+  /// choice is kept, so it is back when they pick another model.
+  private var speedPicker: some View {
+    let choice = ModelChoice.all.first { $0.id == model } ?? ModelChoice.all[0]
+    return Picker(selection: Binding(get: { choice.hasFast && fast }, set: { fast = $0 })) {
+      Text("Normal").tag(false)
+      Text("Fast").tag(true)
+    } label: {
+      Text("Speed")
+      Text(choice.hasFast ? "Fast answers sooner, at twice the price." : "\(choice.label) has no fast mode.")
+    }
+    .pickerStyle(.segmented)
+    .disabled(!choice.hasFast)
   }
 
   /// Below the Save row on purpose: everything in here is saved as soon as it changes.
@@ -346,7 +370,7 @@ struct SettingsView: View {
     let keys = ApiKeys(
       sarvam: clean(sarvam), fish: clean(fish), openai: clean(openai), anthropic: clean(anthropic),
       brave: clean(brave))
-    if settings.save(keys: keys, model: model, voiceId: voiceId, city: city) {
+    if settings.save(keys: keys, model: model, fast: fast, voiceId: voiceId, city: city) {
       status = "Saved"
       onSave()
     } else {

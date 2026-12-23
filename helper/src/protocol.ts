@@ -95,6 +95,8 @@ export const AppMessage = z.discriminatedUnion("type", [
     city: z.string().max(100).optional(),
     /** Whether Fiever learns about the user on its own after conversations. Left out: yes. */
     learn: z.boolean().optional(),
+    /** Whether spoken answers use the model's fast mode, at twice the price. Left out: normal speed. */
+    fast: z.boolean().optional(),
   }),
   /** jobId: these words answer that robot's question. They go to the robot, not to the main agent. */
   z.object({ type: z.literal("turn.start"), turnId, jobId: z.string().max(60).optional() }),

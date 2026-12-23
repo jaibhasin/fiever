@@ -31,6 +31,25 @@ Looking something up, measured once each on 19 December 2026 with GPT-6 Luna:
 
 The snapshots were ready-made pictures, so the time the app needs to capture the screen isn't included.
 
-GPT-6 Luna is the default model, and spoken answers use OpenAI's fast mode, which costs twice as much
-(background robots and learning use the normal speed). GPT-6.2 Sol uses fast mode for spoken answers too. On 20 December 2026, the first words of an answer
-with a drawing came about a fifth sooner with it. Plain answers took about the same time.
+## Normal or fast
+
+GPT-6 Luna at normal speed is the default. Settings > Agent > Speed switches spoken answers to the company's
+fast mode: the same model, writing sooner, at twice the price. Background robots and learning always run at
+normal speed. Prices are in US dollars per million tokens (input / output), from OpenAI's and Anthropic's own
+pages on 23 December 2026:
+
+| Model | Normal | Fast |
+|---|---|---|
+| GPT-6 Luna | $0.10 / $0.50 | $0.20 / $1 |
+| GPT-6.2 Sol | $2 / $10 | $4 / $20 |
+| GPT-6.3 Astra | $8 / $40 | $16 / $80 |
+| Claude Sonnet 5.5 | $2 / $10 | no fast mode |
+| Claude Opus 5.5 | $4 / $20 | $8 / $40 |
+| Claude Fable 5.2 | $8 / $40 | $16 / $80 |
+
+OpenAI charges more for very long requests, at either speed. Claude's fast mode needs an Anthropic account that
+is past the Evaluation tier. If a company refuses fast mode, that answer comes at normal speed instead.
+
+What it gains, measured with GPT-6 Luna on 20 December 2026: the first words of an answer with a drawing came
+about a fifth sooner, and plain answers took about the same time. For Claude, Anthropic says that fast mode
+speeds up the writing, not the wait for the first word.
