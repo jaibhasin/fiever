@@ -96,6 +96,7 @@
     },
     { "type": "walk.next", "turnId": "t6", "walkId": "walk-1", "step": 2, "happened": ["clicked_elsewhere"], "at": { "x": 120, "y": 940 } },
     { "type": "walk.next", "turnId": "t7", "walkId": "walk-1", "step": 4, "happened": ["scrolled"] },
+    { "type": "walk.next", "turnId": "t8", "walkId": "walk-1", "step": 5, "happened": ["missing"] },
     { "type": "walk.stop", "walkId": "walk-1", "why": "esc" }
   ],
   "helper": [

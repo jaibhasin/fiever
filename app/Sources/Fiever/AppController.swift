@@ -84,6 +84,8 @@ final class AppController {
   @ObservationIgnored private var walkClicked = false
   /// The circled words weren't on the screen and the helper was asked to look again. Only once in a row.
   @ObservationIgnored private var walkLookedAgain = false
+  /// The step's circle has been on its button, so when it goes missing the user only scrolled away.
+  @ObservationIgnored private var walkPlaced = false
   /// The pen marks on screen are the walkthrough's, so ending it may clear them.
   @ObservationIgnored private var walkOwnsMarks = false
 
@@ -146,6 +148,7 @@ final class AppController {
       self.panel.keepClear(self.canvas.keepClearRects)
     }
     walker.onReport = { [weak self] in
+      self?.circling?.cancel()  // or a search still going would circle something for the step before
       self?.walkClicked = $0.happened.contains(.clickedTarget)
       self?.handle(.walk($0))
     }
@@ -156,8 +159,14 @@ final class AppController {
         self.circling?.cancel()
         self.canvas.show([], on: target)
       } else {
-        self.circle(step, on: target, pageMoved: true)
+        // Scrolled before it was ever found: look for it properly, as for a new step.
+        self.circle(step, on: target, pageMoved: self.walkPlaced)
       }
+    }
+    // A page that finished loading late, say. The circle moves with its button, or a new one is chosen.
+    walker.onPageChanged = { [weak self] in
+      guard let self, let step = self.walker.step, step.words != nil, let target = self.walkScreen else { return }
+      self.circle(step, on: target, pageMoved: false)
     }
     walker.onIdle = { [weak self] in self?.stopWalk(.idle) }
     walker.hiddenApps = { [weak self] in self?.settings.blockedIDs ?? [] }
@@ -224,6 +233,7 @@ final class AppController {
     helper.onMessage = { [weak self] in self?.received($0) }
     helper.onStopped = { [weak self] givingUp in
       self?.actions.reset()
+      self?.dropWalk()  // the new helper won't know about it
       self?.handle(.helperStopped)
       if givingUp { self?.show("Fiever's helper keeps stopping. It will try again in a moment, or when you press the keys.") }
     }
@@ -262,6 +272,7 @@ final class AppController {
   private func circle(_ step: WalkStep, on target: NSScreen, pageMoved: Bool) {
     circling?.cancel()
     guard let words = step.words else {
+      walkLookedAgain = false
       if !pageMoved { canvas.show(step.shownMarks, on: target) }
       return
     }
@@ -284,21 +295,49 @@ final class AppController {
         }
       }
       self.walkLookedAgain = false
+      self.walkPlaced = !found.isEmpty
       let placed = step.placed(on: found, display: target.frame.size)
       self.canvas.show(placed.shownMarks, on: target)
       self.walker.move(to: placed.marks.map { screenRect(for: $0, in: target.frame) })
     }
   }
 
-  /// The user ends the walkthrough: Esc, the Stop pill, or a minute with nothing done. An answer
+  /// Circle `step` and wait for the user to do it.
+  private func watchStep(_ step: WalkStep, on target: NSScreen) {
+    walker.watch(step, targets: step.marks.map { screenRect(for: $0, in: target.frame) }, on: target)
+    walk = step
+    walkScreen = target
+    walkOwnsMarks = true
+    walkPlaced = false
+    circle(step, on: target, pageMoved: false)
+  }
+
+  /// While a walkthrough is on, either Fiever is busy with it or a circle waits for the user. Many
+  /// things can end an answer without a next step (no internet, a short press of the keys, words nobody
+  /// could hear), and each used to leave "Step 3" under the notch with nothing behind it. So whenever
+  /// Fiever goes quiet with nothing waiting, the current step comes back. If its button is gone by now,
+  /// circle() asks the helper to look again.
+  private func resumeWalk() {
+    guard machine.state == .idle, let step = walk, !walker.isWatching, let target = walkScreen else { return }
+    watchStep(step, on: target)
+  }
+
+  /// Forget the walkthrough and take its circles off, without telling the helper.
+  private func dropWalk() {
+    circling?.cancel()
+    walker.stop()
+    walk = nil
+    walkLookedAgain = false
+    if walkOwnsMarks { perform(.clearHighlights) }
+    walkOwnsMarks = false
+  }
+
+  /// The user ends the walkthrough: Esc, the Stop pill, or ten minutes away from the Mac. An answer
   /// still going for it stops too, and its circles go.
   func stopWalk(_ why: WalkStopReason) {
     guard let step = walk else { return }
-    walker.stop()
-    walk = nil
+    dropWalk()
     helper.send(.walkStop(walkId: step.walkId, why: why))
-    if walkOwnsMarks { perform(.clearHighlights) }
-    walkOwnsMarks = false
     if machine.state == .thinking || machine.state == .speaking { handle(.escape) }
     refreshClear()
   }
@@ -442,6 +481,7 @@ final class AppController {
       for effect in effects { perform(effect) }
     }
     working = false
+    resumeWalk()
     keepTake()
     refreshShownState()
     refreshClear()
@@ -529,12 +569,10 @@ final class AppController {
     case .endQuestion: question = nil
     case .playVideo(let id, let title): video.play(id, title: title)
     case .watchWalk(let step):
-      guard let target = screen.lastCapturedScreen ?? NSScreen.main else { return }
-      walker.watch(step, targets: step.marks.map { screenRect(for: $0, in: target.frame) }, on: target)
-      walk = step
-      walkScreen = target
-      walkOwnsMarks = true
-      circle(step, on: target, pageMoved: false)
+      // The user clicked on while this step was being chosen, so it is for a page that is gone. What
+      // they did is reported in a moment, and the helper then takes this step back.
+      guard !walker.hasPending, let target = screen.lastCapturedScreen ?? NSScreen.main else { return }
+      watchStep(step, on: target)
     case .lookForWalk(let turnId):
       guard let target = walkScreen ?? screen.lastCapturedScreen ?? NSScreen.main else {
         return handle(.screenReady(turnId: turnId, Screen(status: .failed)))
@@ -546,11 +584,8 @@ final class AppController {
       }
     case .walkEnded(let walkId, let reason):
       guard walk == nil || walk?.walkId == walkId else { return }
-      walker.stop()
       let wasOn = walk != nil
-      walk = nil
-      if walkOwnsMarks { perform(.clearHighlights) }
-      walkOwnsMarks = false
+      dropWalk()
       if reason == .done, wasOn { show("Done") }
     case .drawCanvas(let item):
       // Spots are in the units of the snapshot's display.

@@ -86,7 +86,8 @@ export type CanvasItem = z.infer<typeof canvasItem>;
 /** One walkthrough: the steps of one how-to, from its first circle to "done". */
 const walkId = z.string().min(1).max(60);
 /** What the user did after a step was circled. Several can come together, such as a click that opens a menu. */
-export const WALK_HAPPENINGS = ["clicked_target", "clicked_elsewhere", "typed", "scrolled", "menu", "window", "page", "app"] as const;
+/** "missing" is not something the user did: the app couldn't find the step's words on the screen. */
+export const WALK_HAPPENINGS = ["clicked_target", "clicked_elsewhere", "typed", "scrolled", "menu", "window", "page", "app", "missing"] as const;
 export type WalkHappening = (typeof WALK_HAPPENINGS)[number];
 /**
  * What a walkthrough step waits for. The scroll ones are for when the next button isn't on the screen
@@ -251,7 +252,7 @@ export const AppMessage = z.discriminatedUnion("type", [
       })
       .optional(),
   }),
-  /** The user ended the walkthrough: Esc, the Stop pill, or a minute with nothing done. */
+  /** The user ended the walkthrough: Esc, the Stop pill, or ten minutes away from the Mac. */
   z.object({ type: z.literal("walk.stop"), walkId, why: z.enum(["esc", "button", "idle"]) }),
   /** What became of a card that waited for the user's click. text: what a script or command printed. */
   z.object({

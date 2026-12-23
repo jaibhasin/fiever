@@ -30,7 +30,7 @@ const stepInput = z.object({
 });
 
 const endInput = z.object({
-  reached: z.boolean().describe("true when the snapshot shows the goal is reached, false when the user wants to stop"),
+  reached: z.boolean().describe("true when the snapshot shows the goal is reached, false only when the user said they want to stop"),
 });
 
 export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: string) => { app?: string; spoken: boolean }): Ability<any>[] {
@@ -42,13 +42,13 @@ export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: stri
     rules:
       "When the user asks how to do something on their screen that takes more than one click or field, guide them through it instead of reading out a list of steps or shortcuts: first say one short sentence about the first thing to do, then call walkthrough_step with the goal and only that first thing. Every step circles one thing that is visible in the snapshot right now, such as a button, menu, tab or box, never a keyboard shortcut or something not on screen yet. When the next thing is further down or up the page, not in the snapshot, use waitFor scroll_down or scroll_up and say to scroll: never circle something else in its place. When the window or page itself has a way, such as its own button or tools menu, use it rather than the app's menu bar. Fiever watches what they do and asks you for each next step with a fresh snapshot. For a single thing to point at, just circle it. You never click: the user does.",
     final: true,
-    async run(input, { signal, turnId }) {
+    async run(input, { signal, turnId, question }) {
       signal.throwIfAborted();
       const { app, spoken } = appInFront(turnId);
       // A scroll step has one area to scroll, so one arrow.
       const asked = input.waitFor.startsWith("scroll") ? input.marks.slice(0, 1) : input.marks;
       const marks = asked.map(({ x, y, width, height, style }) => ({ x, y, width, height, style }));
-      return guide.step(turnId, { ...input, marks }, app, spoken);
+      return guide.step(turnId, { ...input, marks }, app, spoken, question);
     },
   };
   const end: Ability<z.infer<typeof endInput>> = {
@@ -59,7 +59,7 @@ export function walkthroughAbilities(guide: WalkGuide, appInFront: (turnId: stri
     final: true,
     async run({ reached }, { signal, turnId }) {
       signal.throwIfAborted();
-      return guide.end(turnId, reached);
+      return guide.end(turnId, reached, appInFront(turnId).spoken);
     },
   };
   return [step, end];

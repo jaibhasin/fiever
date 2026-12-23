@@ -7,7 +7,14 @@
 //   scrolling                                NSEvent global monitor, counting how far
 //   a menu opening                           the system's menu tracking notice, and menu windows
 //   a new window or sheet, a new page title  the window list, looked at four times a second
-//   another app in front                     NSWorkspace
+//   another app in front                     NSWorkspace, looked at four times a second
+//
+//   watch(step) ──▶ watching ──(the user did it)──▶ onReport ──▶ between steps ──▶ watch(next step)
+//                                                       ▲              │
+//                                                       └──(a click or a key while the AI still chooses)
+//
+// Between steps it goes on listening, because people click on without waiting for the circle. The next
+// step would then be for a page that is gone, so the helper is told and looks again.
 //
 // The timing rules (how long to wait for the page to settle, what counts on a typing step) are in
 // FieverCore/Walkthrough.swift, where they are tested.
@@ -21,7 +28,9 @@ final class WalkWatcher {
   var onReport: (WalkReport) -> Void = { _ in }
   /// The page moved under the circle: true when scrolling starts, false when it has stopped.
   var onPageMoving: (Bool) -> Void = { _ in }
-  /// A minute went by with nothing done.
+  /// The page changed by itself, so the circle may point at nothing now.
+  var onPageChanged: () -> Void = {}
+  /// Nobody has touched the Mac for ten minutes.
   var onIdle: () -> Void = {}
   /// Clicks on Fiever's own windows (the notch, the Stop pill) aren't the user's step.
   var isOwnWindow: (CGPoint) -> Bool = { _ in false }
@@ -39,6 +48,14 @@ final class WalkWatcher {
   /// When the page last moved on a click step, until it has held still for a moment.
   private var movedAt: Double?
   private static let holdsStill = 0.35
+  /// When the page's title last changed with nothing done by the user, until it has settled.
+  private var pageChangedAt: Double?
+
+  /// A circle is up and waits for the user, or something they did is about to be reported. False when
+  /// nothing is on, and while the helper chooses the next step.
+  var isWatching: Bool { step != nil && (!tracker.betweenSteps || hasPending) }
+  /// Between two steps the user has done something more, so the step now being chosen is out of date.
+  var hasPending: Bool { tracker.betweenSteps && tracker.due != nil }
 
   /// Watch for the user doing `step`, whose circles are `targets` (AppKit global points) on `screen`.
   func watch(_ step: WalkStep, targets: [CGRect], on screen: NSScreen) {
@@ -80,14 +97,6 @@ final class WalkWatcher {
           forName: NSNotification.Name("com.apple.HIToolbox.beginMenuTrackingNotification"), object: nil, queue: .main
         ) { [weak self] _ in Task { @MainActor [weak self] in self?.note(.menu) } }
       ))
-    let workspace: NotificationCenter = NSWorkspace.shared.notificationCenter
-    observers.append(
-      (
-        workspace,
-        workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) {
-          [weak self] _ in Task { @MainActor [weak self] in self?.note(.app) }
-        }
-      ))
     ticker = Task { [weak self] in
       while !Task.isCancelled {
         try? await Task.sleep(for: .milliseconds(250))
@@ -112,6 +121,17 @@ final class WalkWatcher {
     ticker = nil
     baseline = nil
     movedAt = nil
+    pageChangedAt = nil
+    tracker = WalkTracker(waitFor: .click, startedAt: Self.now)
+  }
+
+  /// Tell the helper, and keep listening while it chooses the next step.
+  private func report(_ report: WalkReport) {
+    baseline = nil
+    movedAt = nil
+    pageChangedAt = nil
+    tracker = WalkTracker(waitFor: tracker.waitFor, startedAt: Self.now, betweenSteps: true)
+    onReport(report)
   }
 
   private static var now: Double { ProcessInfo.processInfo.systemUptime }
@@ -126,19 +146,17 @@ final class WalkWatcher {
   }
 
   private func scrolled(by points: Double) {
-    guard let step, abs(points) > 0 else { return }
+    guard let step, abs(points) > 0, !tracker.betweenSteps else { return }
     if step.waitFor.isScroll { return tracker.scroll(by: points, at: Self.now) }
     if movedAt == nil { onPageMoving(true) }
     movedAt = Self.now
   }
 
-  /// The circled words aren't on the screen, so the step was chosen from a page that is gone. Report
-  /// it as a page change, and the helper looks again.
+  /// The circled words aren't on the screen, so the step was chosen from a page that is gone. Say so,
+  /// and the helper looks again. It isn't a new step, because the user never saw this one.
   func lookAgain() {
     guard let step else { return }
-    let report = WalkReport(walkId: step.walkId, step: step.step, happened: [.page], front: front())
-    stop()
-    onReport(report)
+    report(WalkReport(walkId: step.walkId, step: step.step, happened: [.missing], front: front()))
   }
 
   private func note(_ what: WalkHappening, point: WalkPoint? = nil) {
@@ -154,23 +172,34 @@ final class WalkWatcher {
       movedAt = nil
       onPageMoving(false)
     }
-    if let before = baseline {
-      let after = WindowState.read()
+    // Fiever's own windows (its home, Settings) in front are not a step, nor is coming back from them.
+    let ownPid = ProcessInfo.processInfo.processIdentifier
+    if let before = baseline, case let after = WindowState.read(), after.app != ownPid {
       if after.app != before.app { note(.app) }
       if !after.windows.isSubset(of: before.windows), after.app == before.app { note(.window) }
-      if after.title != before.title, after.app == before.app { note(.page) }
+      if after.title != before.title, after.app == before.app {
+        note(.page)
+        if !tracker.counts { pageChangedAt = now }
+      }
       if after.menuOpen && !before.menuOpen { note(.menu) }
       baseline = after
     }
-    if tracker.isIdle(at: now) {
+    if let changed = pageChangedAt, !tracker.counts, now - changed >= WalkTracker.settle[.page] ?? 0.9 {
+      pageChangedAt = nil
+      onPageChanged()
+    }
+    // Any input at all: reading and scrolling through a long page is not leaving it.
+    if let any = CGEventType(rawValue: ~0) {
+      tracker.active(at: now - CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any))
+    }
+    // Between steps the app has its own limit for an answer that never comes.
+    if !tracker.betweenSteps, tracker.isIdle(at: now) {
       stop()
       onIdle()
       return
     }
     guard let due = tracker.due, now >= due else { return }
-    let report = tracker.report(walkId: step.walkId, step: step.step, front: front())
-    stop()
-    onReport(report)
+    report(tracker.report(walkId: step.walkId, step: step.step, front: front()))
   }
 
   /// A click's spot as 0..1000 of the walkthrough's display, top left, as the model reads snapshots.
