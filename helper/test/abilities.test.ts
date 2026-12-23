@@ -49,7 +49,6 @@ it("describes every ability to the model with a plain JSON Schema", () => {
     "find_places",
     "find_videos",
     "play_video",
-    "control_video",
   ]);
   expect(tools[0]!.parameters).toMatchObject({
     type: "object", properties: { kind: { enum: ["news", "web"] } }, required: ["query", "kind", "freshness"],
@@ -238,14 +237,5 @@ it("plays only videos it found, and nothing after an interruption", async () => 
   await t.run("find_videos", { query: "knots" });
   t.stop.abort();
   await expect(t.run("play_video", { number: 2 })).rejects.toThrow();
-  await expect(t.run("control_video", { action: "close" })).rejects.toThrow();
   expect(t.sent).toEqual([]);
 });
-
-it("pauses, resumes and closes", async () => {
-  const t = setup();
-  for (const action of ["pause", "resume", "close"]) await t.run("control_video", { action });
-  expect(t.sent.map((m) => "action" in m && m.action)).toEqual(["pause", "resume", "close"]);
-  expect(await t.run("control_video", { action: "delete" })).toContain("wrong input");
-});
-

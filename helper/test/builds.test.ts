@@ -186,12 +186,12 @@ describe("the abilities", () => {
       "repos/me/fiever/actions/runs/7/jobs": jobs(["Unit tests", "in_progress", null]),
     });
     const watcher = new BuildWatcher({ github: () => github, send: () => {} });
-    const [watch, stop] = buildAbilities({ github: () => github, watcher });
+    const [watch] = buildAbilities({ github: () => github, watcher });
     const text = await watch!.run({ repository: "fever" }, context());
     expect(text).toContain("me/fiever");
     expect(text).toContain("running");
     expect(text).toContain("Unit tests");
-    expect(await stop!.run({}, context())).toBe("Stopped.");
+    expect(watcher.stop()).toBe(1);
   });
 
   it("stops the watch it started when the first check fails, even for a short name", async () => {

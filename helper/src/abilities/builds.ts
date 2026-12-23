@@ -1,12 +1,12 @@
 /**
- * The abilities to watch a GitHub Actions build in a live card, and to stop watching.
+ * The ability to watch a GitHub Actions build in a live card.
  *
- * Where it fits: two of the abilities in index.ts. builds/watcher.ts does the watching and sends the
+ * Where it fits: one of the abilities in index.ts. builds/watcher.ts does the watching and sends the
  * card to the Mac app; this file only picks the repository and tells the AI what the card says.
  *
  *   "watch my build"         ──▶ watch_builds()            ──▶ newest build among recent repositories
  *   "how's the fiever build" ──▶ watch_builds("fiever")    ──▶ checks again now, the same card updates
- *   "stop watching"          ──▶ stop_watching()
+ *   "stop watching"          ──▶ control_widgets (widgets.ts) closes the card, which stops the watch
  */
 import { z } from "zod";
 import { GitHubProblem, type GitHub } from "../builds/github.ts";
@@ -20,9 +20,6 @@ const watchInput = z.object({
     .max(140)
     .optional()
     .describe('The repository as the user said it: "owner/name" or just its name. Leave it out for their newest build'),
-});
-const stopInput = z.object({
-  repository: z.string().trim().max(140).optional().describe("Leave it out to stop every watch"),
 });
 
 /** Words for the AI when GitHub can't be read. */
@@ -66,21 +63,5 @@ export function buildAbilities(deps: { github: () => GitHub; watcher: BuildWatch
       }
     },
   };
-
-  const stop: Ability<z.infer<typeof stopInput>> = {
-    name: "stop_watching",
-    description: "Stop updating build cards.",
-    input: stopInput,
-    rules: `stop_watching: when the user wants no more build updates. The cards stay until they close them.`,
-    async run({ repository }, { signal }) {
-      signal.throwIfAborted();
-      if (repository) {
-        const id = deps.watcher.latest().find((w) => w.id.toLowerCase().endsWith(repository.toLowerCase()))?.id;
-        return id && deps.watcher.stop(id) ? "Stopped." : "That repository wasn't being watched.";
-      }
-      const stopped = deps.watcher.stop();
-      return stopped ? "Stopped." : "Nothing was being watched.";
-    },
-  };
-  return [watch, stop];
+  return [watch];
 }

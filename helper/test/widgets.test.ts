@@ -4,7 +4,7 @@
  */
 import { expect, it } from "vitest";
 import { AppActions, type ActionStatus } from "../src/actions/appActions.ts";
-import { runAbility } from "../src/abilities/index.ts";
+import { createAbilities, runAbility } from "../src/abilities/index.ts";
 import { ResultMemory } from "../src/abilities/results.ts";
 import { widgetMatches, widgetsAbility } from "../src/abilities/widgets.ts";
 import { BuildWatcher } from "../src/builds/watcher.ts";
@@ -80,4 +80,13 @@ it("matches an id, a kind or all, the same way as the app", () => {
   expect(widgetMatches("build:Me/App", "build:me/app")).toBe(true);
   expect(widgetMatches("video", "all")).toBe(true);
   expect(widgetMatches("build:me/app2", "build:me/app")).toBe(false);
+});
+
+it("is the only tool for widgets: the video and builds have no controls of their own", () => {
+  const deps = { search: () => ({ search: async () => [] }), weather: () => ({ forecast: async () => undefined }), city: () => undefined, places: { find: async () => ({}) }, send: () => {} };
+  const watcher = new BuildWatcher({ github: () => ({ get: async () => ({}) }), send: () => {} });
+  const names = createAbilities({ ...deps, actions: new AppActions(() => {}), builds: { github: () => ({ get: async () => ({}) }), watcher } }).map(({ name }) => name);
+  expect(names).toContain("control_widgets");
+  expect(names).not.toContain("control_video");
+  expect(names).not.toContain("stop_watching");
 });
