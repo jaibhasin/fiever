@@ -7,7 +7,38 @@ import AppKit
 import WebKit
 
 final class PanelWebView: WKWebView {
+  /// Forward macOS trackpad pinch gestures as wheel events so 3D figures zoom smoothly.
+  var forwardPinchZoom = false
+
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  override func magnify(with event: NSEvent) {
+    guard forwardPinchZoom else {
+      super.magnify(with: event)
+      return
+    }
+    let deltaY = -Double(event.magnification) * 1800
+    guard deltaY.isFinite, deltaY != 0 else { return }
+    let point = convert(event.locationInWindow, from: nil)
+    let clientX = Double(point.x)
+    let clientY = Double(isFlipped ? point.y : bounds.height - point.y)
+    let script = """
+      const target = document.elementFromPoint(x, y);
+      const viewport = target && target.closest ? target.closest('.oui3-figure-viewport') : null;
+      if (viewport) {
+        viewport.dispatchEvent(new WheelEvent('wheel', {
+          clientX: x,
+          clientY: y,
+          deltaY: dy,
+          deltaMode: 0,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true
+        }));
+      }
+      """
+    callAsyncJavaScript(script, arguments: ["x": clientX, "y": clientY, "dy": deltaY], in: nil, in: .page)
+  }
 }
 
 final class FirstClickButton: NSButton {
