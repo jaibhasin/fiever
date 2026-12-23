@@ -63,7 +63,7 @@ export class JobManager {
     return this.jobs.get(id);
   }
 
-  start(input: { kind: JobKind; name: string; brief: string; place?: string; fresh?: boolean; saveTo?: string }): Job {
+  start(input: { kind: JobKind; name: string; brief: string; place?: string; fresh?: boolean; runner?: "auto" | "api"; saveTo?: string }): Job {
     // A name nobody in the dock has, so "stop Nova" means one robot. Finished robots stay in the dock
     // until dismissed, so they count too; only when every name is shown does a finished one's come back.
     const shown = new Set([...this.jobs.values()].map((j) => j.robot));
@@ -81,6 +81,7 @@ export class JobManager {
       brief: input.brief.slice(0, 1500),
       ...(input.place ? { place: input.place } : {}),
       ...(input.fresh ? { fresh: true } : {}),
+      ...(input.runner === "api" ? { runner: "api" } : {}),
       ...(input.saveTo ? { saveTo: input.saveTo } : {}),
       state: "queued",
       answers: [],

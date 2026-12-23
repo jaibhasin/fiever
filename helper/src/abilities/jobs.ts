@@ -147,6 +147,7 @@ const startInput = z.object({
     .default("")
     .describe('Coding something new: the new folder to make for it, such as "Desktop/Toothbrush Landing Page". Research: where to save a document, such as "Desktop", only if the user wants a file. Files: the folder to sort, such as "Downloads". Otherwise empty'),
   brief: z.string().trim().min(1).max(1500).describe("Everything it needs: the goal, what not to touch, and what done means"),
+  runner: z.enum(["auto", "api"]).default("auto").describe('Coding jobs only: "auto" tries Claude Code / Codex (most recently used first) and falls back to Fiever\'s API. "api" skips Claude Code and Codex and uses Fiever\'s API directly'),
 });
 const stopInput = z.object({ robot: z.string().trim().min(1).max(40).describe("The robot's name, or the job's name") });
 const answerInput = z.object({
@@ -198,8 +199,8 @@ export function jobAbilities(
     description: "Hand a longer task to a background robot that works while the user does other things.",
     input: startInput,
     rules: `start_job: for work that takes longer than about 20 seconds, such as fixing a bug in a project, changing code, or researching something and reporting back later. Anything to build or write code for is a coding job. For something new, leave project empty and give the new folder: use the place the user said, or the Desktop if they said none, with a short good name. Never ask which folder or project for something new, just start. For a project that already exists, the robot works on a copy and the user merges the changes with one click. "Research cars and put a document on my desktop" is a research job with folder "Desktop": the robot really saves a Word document. If the user wants two things, start two jobs. A files job ("clean up my desktop", "sort my downloads") shows the user its plan in the notch first, moves only loose files, never deletes, and has Undo; put the user's wish, such as "only screenshots", in the brief. The brief holds the goal, what not to touch and what done means, never the whole conversation; if the user marked something on screen, describe it in the brief. It returns at once, and the user sees the robot fly into the notch: say one short sentence with its name and what it does, and that it works in the background, so the user knows they can carry on, such as "Mochi is building your landing page in the background." With several robots, one sentence can name them all. For a quick question, answer yourself instead.`,
-    async run({ kind, name, brief, project, folder }) {
-      if (kind === "coding") {
+    async run({ kind, name, brief, project, folder, runner }) {
+      if (kind === "coding" && runner !== "api") {
         const blocked = await codingReady?.();
         if (blocked) return `Not done: ${blocked} Tell the user this in one sentence, and start nothing.`;
       }
@@ -219,7 +220,7 @@ export function jobAbilities(
         if ("none" in found) return `Not done: no Git project called "${plain(project)}" was found on the Desktop, in Documents or in the usual code folders. If the user wants something new, call start_job again with project empty and the new folder in folder. Otherwise ask where it is.`;
         place = found.path;
       }
-      const job = manager.start({ kind, name, brief, ...(place ? { place } : {}), ...(fresh ? { fresh } : {}), ...(saveTo ? { saveTo } : {}) });
+      const job = manager.start({ kind, name, brief, ...(place ? { place } : {}), ...(fresh ? { fresh } : {}), ...(kind === "coding" && runner === "api" ? { runner } : {}), ...(saveTo ? { saveTo } : {}) });
       if (fresh) return `Started. The robot is called ${job.robot} and builds it in a new folder, ${shownPlace(place!)}. The user sees it in the notch.`;
       if (saveTo) return `Started. The robot is called ${job.robot} and will save a Word document in ${shownPlace(saveTo)}. The user sees it in the notch.`;
       const where = !place ? "" : kind === "files" ? `. It will show its plan for ${place} in the notch before it moves anything` : ` and works on a copy of ${place}`;
