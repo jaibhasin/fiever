@@ -1,7 +1,7 @@
 /**
  * Our rules for drawing in 3D, written for the AI that answers. It is one part of the system prompt.
  *
- * Where it fits: prompt.ts puts this text after the short voice rules and before language.txt, which
+ * Where it fits: prompt.ts puts this text after the short voice rules and before the drawing language, which
  * is the renderer's own list of shapes (made by scripts/update-renderer.sh, so we never edit it).
  * The AI writes ONE reply that mixes spoken sentences and drawing lines. reply.ts later separates
  * them again: sentences go to the voice and drawing lines go to the panel. So these rules are about
@@ -11,11 +11,6 @@
  * provider, and it saves a round trip. For a plain question like "capital of Japan" the model just
  * answers in words.
  */
-import { readFileSync } from "node:fs";
-
-/** The renderer's component list. Read once, when the helper starts. */
-export const DRAWING_LANGUAGE = readFileSync(new URL("./language.txt", import.meta.url), "utf8");
-
 /** What a line of the reply can be, and when to draw at all. */
 const KINDS = `# Drawing in 3D
 

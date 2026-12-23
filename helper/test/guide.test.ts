@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CARD_GUIDE, LOOKUP_GUIDE } from "../src/drawing/cards.ts";
 import { DRAWING_GUIDE } from "../src/drawing/guide.ts";
+import { compact, DRAWING_LANGUAGE } from "../src/drawing/language.ts";
 import { SYSTEM_PROMPT } from "../src/prompt.ts";
 
 const language = readFileSync(new URL("../src/drawing/language.txt", import.meta.url), "utf8");
@@ -37,17 +38,40 @@ describe("drawing guide", () => {
   });
 });
 
+describe("the list of shapes", () => {
+  const names = (text: string) => [...text.matchAll(/^([A-Z]\w*)\(/gm)].map((match) => match[1]);
+
+  it("keeps every shape and every option, and says the shared ones once", () => {
+    expect(names(DRAWING_LANGUAGE)).toEqual(names(language));
+    const options = (text: string) => new Set([...text.matchAll(/(\w+)\?:/g)].map((match) => match[1]));
+    const gone = [...options(language)].filter((option) => !options(DRAWING_LANGUAGE).has(option));
+    expect(gone).toEqual(["onClick"]); // clicks on shapes do nothing in Fiever
+    expect(DRAWING_LANGUAGE.split("hidden?: boolean")).toHaveLength(2);
+    expect(DRAWING_LANGUAGE.length).toBeLessThan(language.length * 0.8);
+  });
+
+  it("gives each shape its own options beside the shared ones", () => {
+    expect(DRAWING_LANGUAGE).toMatch(/^Box\(size\?: Vec3, at\?: Vec3, mat\?: string, options\?: PartOptions\) —/m);
+    expect(DRAWING_LANGUAGE).toMatch(/^Cyl\(.*options\?: PartOptions & \{axis\?: "x" \| "y" \| "z", rTop\?: number,.*segments\?: number\}\) —/m);
+    expect(DRAWING_LANGUAGE).toMatch(/^Lathe\(.*options\?: PartOptions & \{axis\?.*thick\?: number.*arcStart\?: number\}\) —/m);
+  });
+
+  it("leaves a list it doesn't know as it is", () => {
+    expect(compact("New(a?: number) — Something new.")).toBe("New(a?: number) — Something new.");
+  });
+});
+
 describe("system prompt", () => {
   it("is the voice rules, then the guides, then the language list", () => {
     const voice = SYSTEM_PROMPT.indexOf("You are Fiever");
     const guide = SYSTEM_PROMPT.indexOf(DRAWING_GUIDE);
-    const list = SYSTEM_PROMPT.indexOf(language);
+    const list = SYSTEM_PROMPT.indexOf(DRAWING_LANGUAGE);
     expect(voice).toBe(0);
     expect(guide).toBeGreaterThan(voice);
     expect(SYSTEM_PROMPT.indexOf(CARD_GUIDE)).toBeGreaterThan(guide);
     expect(SYSTEM_PROMPT.indexOf(LOOKUP_GUIDE)).toBeGreaterThan(guide);
     expect(list).toBeGreaterThan(SYSTEM_PROMPT.indexOf(LOOKUP_GUIDE));
-    expect(SYSTEM_PROMPT.endsWith(language)).toBe(true);
+    expect(SYSTEM_PROMPT.endsWith(DRAWING_LANGUAGE)).toBe(true);
   });
 
   it("keeps the voice rules: English-only, plain words, red marks and no clicking", () => {

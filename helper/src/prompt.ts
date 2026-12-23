@@ -8,10 +8,11 @@
  *   2. DRAWING_GUIDE      when and how to draw in 3D while talking (drawing/guide.ts)
  *   3. CARD_GUIDE         when and how to show cards and tables (drawing/cards.ts)
  *   4. LOOKUP_GUIDE       how to look things up and use tools (drawing/cards.ts)
- *   5. DRAWING_LANGUAGE   the renderer's list of shapes and cards (drawing/language.txt)
+ *   5. DRAWING_LANGUAGE   the renderer's list of shapes and cards (drawing/language.ts)
  */
 import { CARD_GUIDE, LOOKUP_GUIDE } from "./drawing/cards.ts";
-import { DRAWING_GUIDE, DRAWING_LANGUAGE, PRIORITY } from "./drawing/guide.ts";
+import { DRAWING_GUIDE, PRIORITY } from "./drawing/guide.ts";
+import { DRAWING_LANGUAGE } from "./drawing/language.ts";
 
 const VOICE_RULES = `You are Fiever, a voice assistant on the user's Mac. Everything you write is read aloud, except drawing lines (see the guide below).
 Always answer in English.
