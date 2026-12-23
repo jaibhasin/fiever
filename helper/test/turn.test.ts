@@ -16,7 +16,7 @@ import type { ScreenInfo } from "../src/screen.ts";
 import type { SpeechToText, TextToSpeech } from "../src/speech/types.ts";
 import { NOTE_FOR_THE_ANSWER } from "../src/opening.ts";
 import type { OpeningAsk } from "../src/opening.ts";
-import { systemPrompt } from "../src/prompt.ts";
+import { SYSTEM_PROMPT } from "../src/prompt.ts";
 import { VoiceBackup } from "../src/speech/backup.ts";
 import { mergeKeys, SCREEN_WAIT_MS, TurnRunner } from "../src/turn.ts";
 
@@ -214,7 +214,7 @@ describe("a normal turn", () => {
     ]);
     expect(t.sent[1]).toEqual({ type: "turn.speech", turnId: "a", line: 0, pcm: "AQI=" });
     expect(t.voiceCalls.map((c) => c.text)).toEqual(["It burns fuel.", "That makes motion.", "Simple"]);
-    expect(t.modelCalls[0]!.system).toBe(systemPrompt([]));
+    expect(t.modelCalls[0]!.system).toBe(SYSTEM_PROMPT);
     expect(t.modelCalls[0]!.messages).toEqual([asked("What is an engine?")]);
     expect(t.logs).toEqual(["stt", "screen", "first_text", "first_audio"]);
   });
@@ -1607,7 +1607,8 @@ describe("guided walkthroughs", () => {
     await t.until(() => t.modelCalls.length === 2);
     const asked = t.modelCalls[1]!;
     expect(asked.effort).toBe("low");
-    expect(asked.messages).toHaveLength(1); // no old talk, only the step
+    // No old talk, only the step and the tools for the next one.
+    expect(asked.messages.map(({ role }) => role)).toEqual(["user", "opened"]);
     expect(JSON.stringify(asked.messages[0])).toContain("clicked the circled «Pull requests tab»");
     expect(JSON.stringify(asked.messages[0])).not.toContain("Pulls"); // the window title never reaches the model
     asked.reply.push("Now click New pull request.", stepCall("c2", "Open a pull request", "New pull request")).end();
@@ -1718,7 +1719,8 @@ describe("guided walkthroughs", () => {
     first.call.reply.push("Click Pull requests.", stepCall("c1", "Open a pull request", "Pull requests tab")).end();
     await first.over;
     const { over, call } = await t.ask("b", "What's the weather?", SAFARI);
-    expect(JSON.stringify(call.messages.at(-1))).toContain("A walkthrough is on. Goal: «Open a pull request»");
+    expect(JSON.stringify(call.messages.at(-2))).toContain("A walkthrough is on. Goal: «Open a pull request»");
+    expect(call.messages.at(-1)!.role).toBe("opened"); // and the tools to go on with it
     call.reply.push("It's sunny.").end();
     await over;
     expect(t.sent).toContainEqual({ type: "walk.end", walkId: "w-1", reason: "stopped" });

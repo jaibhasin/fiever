@@ -7,10 +7,9 @@
  *   1. VOICE_RULES        how to sound natural when spoken, and what the model can and can't do
  *   2. DRAWING_GUIDE      when and how to draw in 3D while talking (drawing/guide.ts)
  *   3. CARD_GUIDE         when and how to show cards and tables (drawing/cards.ts)
- *   4. LOOKUP_GUIDE       how to look things up, then one rule per ability (abilities/)
+ *   4. LOOKUP_GUIDE       how to look things up and use tools (drawing/cards.ts)
  *   5. DRAWING_LANGUAGE   the renderer's list of shapes and cards (drawing/language.txt)
  */
-import type { Ability } from "./abilities/types.ts";
 import { CARD_GUIDE, LOOKUP_GUIDE } from "./drawing/cards.ts";
 import { DRAWING_GUIDE, DRAWING_LANGUAGE, PRIORITY } from "./drawing/guide.ts";
 
@@ -34,8 +33,8 @@ When you ask the user something, make the question your last sentence. It then s
 If you can't tell what the user wants at all, ask one short question. An unknown name is no reason to ask: look it up.
 Notes in [square brackets] come from the app, such as the drawing that is on the panel now. They are only for you to know. Never say or write such a note yourself.`;
 
-/** The whole prompt. It stays the same from question to question, so most of it is cheap to resend. */
-export function systemPrompt(abilities: Pick<Ability, "rules">[]): string {
-  const lookups = [LOOKUP_GUIDE, ...abilities.filter(({ rules }) => rules.trim()).map(({ rules }) => `- ${rules}`)].join("\n");
-  return [VOICE_RULES, DRAWING_GUIDE, CARD_GUIDE, lookups, PRIORITY, DRAWING_LANGUAGE].join("\n\n");
-}
+/**
+ * The whole prompt. It is the same for every question, so the AI companies can read it back from their
+ * cache. How to use a tool is not here but in that tool's own description (abilities/).
+ */
+export const SYSTEM_PROMPT = [VOICE_RULES, DRAWING_GUIDE, CARD_GUIDE, LOOKUP_GUIDE, PRIORITY, DRAWING_LANGUAGE].join("\n\n");

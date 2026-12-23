@@ -65,7 +65,7 @@ export function controlAbilities(deps: { actions: AppActions; search: () => WebS
     group: "mac",
     description: "Type text where the user's cursor is, such as a reply in a chat or an email. It never presses Enter or Send.",
     input: typeInput,
-    rules: `type_text: when the user asks you to write, reply, fill in or rewrite something and [From the app] says the cursor is in a text box. Write only the text itself, in the user's voice. If text is selected, give the whole replacement. Don't read it aloud: say one short sentence such as "Done, have a look." If there is no text box, the app shows it on a card with Copy.`,
+    rules: `When the user asks you to write, reply, fill in or rewrite something and [From the app] says the cursor is in a text box. Write only the text itself, in the user's voice. If text is selected, give the whole replacement. Don't read it aloud: say one short sentence such as "Done, have a look." If there is no text box, the app shows it on a card with Copy.`,
     async run({ text }, { signal, turnId }) {
       return (await deps.actions.do(turnId, { kind: "type", text }, signal)).text;
     },

@@ -2,7 +2,7 @@
 // Both vendors must turn a recorded stream into the same text pieces and the same ServiceErrors.
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_MODEL, MODELS, createModel } from "../src/models/catalog.ts";
-import { systemPrompt } from "../src/prompt.ts";
+import { SYSTEM_PROMPT } from "../src/prompt.ts";
 import { ServiceError, messageFor } from "../src/errors.ts";
 import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../src/models/types.ts";
 import { cacheKey } from "../src/models/openai.ts";
@@ -168,7 +168,6 @@ describe("catalog", () => {
 });
 
 describe("system prompt", () => {
-  const SYSTEM_PROMPT = systemPrompt([]);
   it("says who Fiever is and bans markdown", () => {
     expect(SYSTEM_PROMPT.startsWith("You are Fiever, a voice assistant on the user's Mac.")).toBe(true);
     expect(SYSTEM_PROMPT).toContain("Never use markdown, lists, emoji, code blocks or web addresses.");

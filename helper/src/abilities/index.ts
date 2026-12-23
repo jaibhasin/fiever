@@ -4,7 +4,8 @@
  * Where it fits: main.ts makes the list once. turn.ts offers it to the model with every question, and
  * calls runAbility() when the model asks for something.
  *
- * To add an ability: write one file like weather.ts, then add one line to createAbilities().
+ * To add an ability: write one file like weather.ts, then add one line to createAbilities(). Give it a
+ * group (groups.ts) unless it is a quick lookup that people wait for: only those go with every question.
  */
 import { z } from "zod";
 import { ServiceError } from "../errors.ts";
@@ -79,6 +80,15 @@ export function toTool({ name, description, input }: Ability): Tool {
   // The "$schema" line only says which version of JSON Schema it is. The models don't need it.
   const { $schema: _, ...parameters } = z.toJSONSchema(input);
   return { name, description, parameters };
+}
+
+/**
+ * The same for the main agent, with the ability's rules in its description. So each rule is said once,
+ * next to the tool it is about, and is only sent when the tool is.
+ */
+export function toGuidedTool(ability: Ability): Tool {
+  const tool = toTool(ability);
+  return ability.rules ? { ...tool, description: `${tool.description}\n${ability.rules}` } : tool;
 }
 
 /** No ability may keep the user waiting longer than this. */

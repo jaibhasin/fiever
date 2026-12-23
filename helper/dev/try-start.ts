@@ -88,7 +88,7 @@ async function run(question: string, withOpening: boolean, name: string): Promis
       city: () => undefined,
       places: { find: async () => ({ error: "failed" }) } as never,
       send: () => {},
-      builds: { github: never, watcher: {} } as never,
+      builds: { github: never, watcher: { latest: () => [] } } as never,
     }),
     photo: async () => undefined,
     sightPhoto: async () => undefined,

@@ -37,7 +37,7 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
     group: "video",
     description: "Find YouTube videos.",
     input: find,
-    rules: `find_videos: use it when the user wants to watch something. If they say "play", call play_video straight after it with the best match, and don't show cards. If they ask to find or see videos, show 2 to 4 of them with Show, and don't play any.`,
+    rules: `Use it when the user wants to watch something. If they say "play", call play_video straight after it with the best match, and don't show cards. If they ask to find or see videos, show 2 to 4 of them with Show, and don't play any.`,
     async run({ query }, { signal, results }) {
       const found = await search().search({ query, kind: "video", freshness: "any" }, signal);
       if (found.length === 0) return "No videos were found.";
@@ -50,7 +50,7 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
     group: "video",
     description: "Play one of the videos that were found, in a window on the user's Mac.",
     input: play,
-    rules: `play_video: needs the number of a video you found. It starts when you stop speaking, so say only one very short sentence.`,
+    rules: `Needs the number of a video you found. It starts when you stop speaking, so say only one very short sentence.`,
     async run({ number }, { signal, turnId, results }) {
       const item = results.get(number);
       const videoId = item?.kind === "video" ? idOf(item.url) : undefined;
@@ -68,7 +68,7 @@ export function videoAbilities({ search, send }: VideoDeps): Ability<any>[] {
     inUse: () => playing,
     description: "Pause, resume or close the video that is playing.",
     input: control,
-    rules: `control_video: for "pause", "stop", "carry on" and "close the video". The video is already paused while you talk, so resume only if they ask.`,
+    rules: `For "pause", "stop", "carry on" and "close the video". The video is already paused while you talk, so resume only if they ask.`,
     async run({ action }, { signal, turnId }) {
       signal.throwIfAborted();
       send({ type: "video.control", turnId, action });

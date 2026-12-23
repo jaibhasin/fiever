@@ -63,7 +63,7 @@ export function githubAbilities(deps: { github: () => GitHub; now?: () => Date }
       kind: z.enum(["pulls", "issues"]),
       state: z.enum(["open", "closed"]).default("open"),
     }),
-    rules: `github_list: for "any open PRs?", "what issues are open on fiever?" and the like. Say how many and the one that matters most. Show cards only when the user wants to see them. ${UNTRUSTED}`,
+    rules: `For "any open PRs?", "what issues are open on fiever?" and the like. Say how many and the one that matters most. Show cards only when the user wants to see them. ${UNTRUSTED}`,
     async run({ repository, kind, state }, { signal, results }) {
       try {
         const github = deps.github();
@@ -102,7 +102,7 @@ export function githubAbilities(deps: { github: () => GitHub; now?: () => Date }
       repository: z.string().trim().max(140).optional(),
       number: z.number().int().positive().describe("The PR or issue number on GitHub, such as 12 for #12"),
     }),
-    rules: `github_read: for "what does issue 12 say?" or "what's PR 4 about?". Sum it up in two sentences. ${UNTRUSTED}`,
+    rules: `For "what does issue 12 say?" or "what's PR 4 about?". Sum it up in two sentences. ${UNTRUSTED}`,
     async run({ repository, number }, { signal }) {
       try {
         const github = deps.github();

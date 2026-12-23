@@ -55,7 +55,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
     input: z.object({
       query: z.string().trim().min(1).max(200).describe('Gmail search words, such as "from:priya newer_than:14d" or "invoice is:unread"'),
     }),
-    rules: `search_mail: for questions about the user's email, such as "did Priya reply?", "any mail from the bank?" or "what did the landlord say?". Use Gmail's search words (from:, subject:, newer_than:7d, is:unread). Answer from what it finds in one or two sentences: who wrote and what they want. Show cards only when there are several to choose from. ${UNTRUSTED}`,
+    rules: `For questions about the user's email, such as "did Priya reply?", "any mail from the bank?" or "what did the landlord say?". Use Gmail's search words (from:, subject:, newer_than:7d, is:unread). Answer from what it finds in one or two sentences: who wrote and what they want. Show cards only when there are several to choose from. ${UNTRUSTED}`,
     async run({ query }, { signal, results }) {
       let found: MailSummary[];
       try {
@@ -81,7 +81,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
     group: "mail",
     description: "Read the whole text of a mail found with search_mail.",
     input: z.object({ number: z.number().int().positive().describe("The mail's number from search_mail") }),
-    rules: `read_mail: when the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out. ${UNTRUSTED}`,
+    rules: `When the snippet isn't enough to answer, or the user asks to hear the mail. Sum it up in your own words, don't read it all out. ${UNTRUSTED}`,
     async run({ number }, { signal }) {
       const found = mails.get(number);
       if (!found) return "Not done: that number isn't a mail. Search first.";
@@ -105,7 +105,7 @@ export function mailAbilities(gmail: () => Gmail): Ability<any>[] {
       subject: z.string().trim().max(200).optional().describe("Only for a new mail"),
       body: z.string().trim().min(1).max(4000).describe("The whole mail, in the user's voice, with a greeting and their name"),
     }),
-    rules: `draft_mail: when the user asks to write, answer or draft a mail. Write it in their voice, short and polite. For a reply, give reply_to and leave to and subject out. For a new mail, use only an address the user said or that a mail they asked about shows. It only saves a draft: say "It's in your Gmail drafts" and never say it was sent.`,
+    rules: `When the user asks to write, answer or draft a mail. Write it in their voice, short and polite. For a reply, give reply_to and leave to and subject out. For a new mail, use only an address the user said or that a mail they asked about shows. It only saves a draft: say "It's in your Gmail drafts" and never say it was sent.`,
     async run({ reply_to, to, subject, body }, { signal, results }) {
       try {
         let made: { id: string };

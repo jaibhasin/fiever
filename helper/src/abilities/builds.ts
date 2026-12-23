@@ -45,7 +45,7 @@ export function buildAbilities(deps: { github: () => GitHub; watcher: BuildWatch
     inUse: () => deps.watcher.latest().length > 0,
     description: "Show the newest GitHub Actions build of a repository in a live card that updates itself.",
     input: watchInput,
-    rules: `watch_builds: for "watch my build", "is the build passing", "how's the deploy going" and the like. It opens a live card under the menu bar that keeps updating, and turns green or red when the build ends. Answer in one or two short sentences with the state and the job that matters, and draw nothing yourself. Call it again for "how's it going now".`,
+    rules: `For "watch my build", "is the build passing", "how's the deploy going" and the like. It opens a live card under the menu bar that keeps updating, and turns green or red when the build ends. Answer in one or two short sentences with the state and the job that matters, and draw nothing yourself. Call it again for "how's it going now".`,
     async run({ repository }, { signal }) {
       let chosen: string | undefined;
       try {
@@ -74,7 +74,7 @@ export function buildAbilities(deps: { github: () => GitHub; watcher: BuildWatch
     group: "github",
     description: "Stop updating build cards.",
     input: stopInput,
-    rules: `stop_watching: when the user wants no more build updates. The cards stay until they close them.`,
+    rules: `When the user wants no more build updates. The cards stay until they close them.`,
     async run({ repository }, { signal }) {
       signal.throwIfAborted();
       if (repository) {
