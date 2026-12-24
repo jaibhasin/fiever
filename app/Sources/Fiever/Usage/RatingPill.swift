@@ -81,8 +81,6 @@ final class RatingPill: NSPanel {
 struct RatingPillView: View {
   let ask: RatingAsk
   let rate: @MainActor (String) -> Void
-  /// For the snapshot pictures: the button the pointer is on.
-  var pointedAt: String?
   @State private var hovered: String?
 
   var body: some View {
@@ -111,7 +109,7 @@ struct RatingPillView: View {
   private var edge: some View { Capsule().strokeBorder(.white.opacity(0.12), lineWidth: 1).allowsHitTesting(false) }
 
   private func button(_ word: String) -> some View {
-    let isPointed = (hovered ?? pointedAt) == word
+    let isPointed = hovered == word
     return Button { rate(word) } label: {
       Text(word)
         .font(.system(size: 12, weight: .semibold))

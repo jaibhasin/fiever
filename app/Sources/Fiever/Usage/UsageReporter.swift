@@ -16,14 +16,20 @@ final class UsageReporter {
   private let settings: SettingsStore
   private let store: UserDefaults
   private let report: UsageReport
-  private var session = URLSession(configuration: .ephemeral)
+  private let network: URLSessionConfiguration
+  private let pause: Duration
+  private var session: URLSession
   private var waiting: [UsageEntry] = []
   private var sending: Task<Void, Never>?
   /// A whole day of heavy use is far less. More than this means PostHog can't be reached for long.
   private static let most = 500
 
   /// Nil in a build without a key, such as every build from the code (packaging/make-dmg.sh puts it in).
-  init?(settings: SettingsStore, store: UserDefaults = .standard, info: [String: Any] = Bundle.main.infoDictionary ?? [:]) {
+  /// `pause`: how long the first count waits for others to go with it.
+  init?(
+    settings: SettingsStore, store: UserDefaults = .standard, info: [String: Any] = Bundle.main.infoDictionary ?? [:],
+    network: URLSessionConfiguration = .ephemeral, pause: Duration = .seconds(30)
+  ) {
     let system = ProcessInfo.processInfo.operatingSystemVersion
     guard let report = UsageReport(
       info: info, version: AppCopy.current.version, system: "\(system.majorVersion).\(system.minorVersion)")
@@ -31,6 +37,7 @@ final class UsageReporter {
     self.settings = settings
     self.store = store
     self.report = report
+    (self.network, self.pause, session) = (network, pause, URLSession(configuration: network))
   }
 
   /// The user said yes.
@@ -51,7 +58,7 @@ final class UsageReporter {
     sending?.cancel()
     (sending, waiting) = (nil, [])
     session.invalidateAndCancel()
-    session = URLSession(configuration: .ephemeral)
+    session = URLSession(configuration: network)
   }
 
   // ---- counting ----
@@ -126,8 +133,8 @@ final class UsageReporter {
     waiting.append(UsageEntry(count, at: .now))
     if waiting.count > Self.most { waiting.removeFirst(waiting.count - Self.most) }
     guard sending == nil else { return }
-    sending = Task { [weak self] in
-      try? await Task.sleep(for: .seconds(30))
+    sending = Task { [weak self, pause] in
+      try? await Task.sleep(for: pause)
       if !Task.isCancelled { await self?.send() }
     }
   }

@@ -114,7 +114,7 @@ A number is rounded down to one of the steps in its line. The last step also sta
 | `asked` | how it was asked: spoken, typed or clicked |
 | `held_seconds` | seconds the keys were held: 0, 2, 5, 10, 20, 40 |
 | `seconds_since_last` | seconds since the answer before it: 0, 5, 15, 60, 300, 1800, 7200 |
-| `last_ended` | how that one ended: none, answered, cut off, stopped before the first word, nothing heard, failed |
+| `last_ended` | how the one before it ended: none, answered, cut off, stopped before the first word, nothing heard, failed |
 | `ended` | how this one ended: answered, cut off, stopped before the first word, nothing heard, failed |
 | `kind` | the kind of answer: spoken, marks on the screen, cards or a sketch, 3D |
 | `moves` | whether a 3D answer had moving parts |

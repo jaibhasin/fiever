@@ -63,7 +63,7 @@ enum Snapshots {
             Rectangle().fill(.black.opacity(look == "light" ? 0.06 : 0.3)).frame(height: layout.size.height)
             UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10, style: .continuous).fill(.black)
               .frame(width: layout.size.width, height: layout.size.height)
-            RatingPillView(ask: ask, rate: { _ in }, pointedAt: "Good")
+            RatingPillView(ask: ask, rate: { _ in })
               .frame(width: RatingPill.size.width, height: RatingPill.size.height).padding(.top, layout.size.height + 8)
           }.frame(width: 520, height: 130), "notch-\(shot)-\(look)", in: folder)
       }

@@ -23,6 +23,11 @@ enum SettingsSnapshots {
         let window = SetupWindow.make(model)
         photograph(window, "first-run-\(shot)-\(look)", appearance: name, in: folder) { window.makeKeyAndOrderFront(nil) }
       }
+      // The real window of "How was that?", as NotchPanel shows it.
+      let pill = RatingPill(rate: { _ in })
+      photograph(pill, "rating-window-\(look)", appearance: name, in: folder) {
+        pill.show(.asks, below: CGRect(x: 400, y: 600, width: 180, height: 32), gap: 8)
+      }
       // It opens as a sheet, which can't be photographed without its window, so it gets one of its own.
       for (shot, open) in [("usage-list", nil), ("usage-list-open", "Answers")] {
         let list = NSWindow(contentViewController: NSHostingController(rootView: UsageDetails(open: open)))

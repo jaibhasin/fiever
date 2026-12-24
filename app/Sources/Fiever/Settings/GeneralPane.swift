@@ -59,8 +59,8 @@ struct GeneralPane: View {
     if let usage = model.usage {
       Section("Privacy") {
         Toggle(isOn: Binding(get: { model.store.sharesUsage == true }, set: { usage.allow($0) })) {
-          Text("Share how Fiever is used")
-          Text("Only counts, such as which features get used, and now and then a quick “How was that?”. Never your words or your screen.")
+          Text("Help make Fiever better")
+          Text("Shares simple counts, such as which features get used, and asks “How was that?” once in a while. Never your words or your screen.")
         }
         UsageDetailsButton()
       }

@@ -147,7 +147,7 @@ public enum UsageDetail: String, CaseIterable, Sendable {
     case .asked: ("how it was asked", .words(["spoken", "typed or clicked"]))
     case .held: ("seconds the keys were held", .steps([0, 2, 5, 10, 20, 40]))
     case .sinceLast: ("seconds since the answer before it", .steps([0, 5, 15, 60, 300, 1800, 7200]))
-    case .lastEnded: ("how that one ended", .words(["none"] + Self.endings))
+    case .lastEnded: ("how the one before it ended", .words(["none"] + Self.endings))
     case .ended: ("how this one ended", .words(Self.endings))
     case .kind: ("the kind of answer", .words(["spoken", "marks on the screen", "cards or a sketch", "3D"]))
     case .moves: ("whether a 3D answer had moving parts", .yesNo)

@@ -15,7 +15,7 @@ struct UsageQuestion: View {
       text: "Share simple counts, like which features get used\nand how fast answers come. They show what to improve next.", iconSize: 96
     ) {
       VStack(spacing: 24) {
-        Label("Never what you say, what's on your screen or your keys.", systemImage: "lock")
+        Label("Never your words, your screen or your keys.", systemImage: "lock")
           .font(.system(size: 14, weight: .medium))
         HStack(spacing: 12) {
           choice("No thanks", false)
@@ -58,12 +58,12 @@ struct UsageDetails: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
           Text("What's shared").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+          note("lock", "Never", UsageGroup.never)
           SetupCard {
             ForEach(UsageGroup.all) { group in
               UsageGroupRow(group: group, isOpen: open == group.id) { open = open == group.id ? nil : group.id }
             }
           }
-          note("lock", "Never", UsageGroup.never)
           note("circle.grid.2x1", "Only roughly", UsageGroup.roughly)
           note("arrow.up.right", "Where it goes", UsageGroup.always)
         }
