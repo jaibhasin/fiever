@@ -46,10 +46,19 @@ enum Snapshots {
       Desktop {
         ZStack(alignment: .top) {
           GlowView(controller: controller, layout: layout)
-          WalkPillView(step: 2, stop: {}).frame(width: WalkPill.size.width, height: WalkPill.size.height)
+          StopPillView(label: "Step 2", stop: {}).frame(width: StopPill.size.width, height: StopPill.size.height)
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-walk-pill", in: folder)
+    // Watching along: "Watching · Stop" for as long as Fiever looks at the screen.
+    save(
+      Desktop {
+        ZStack(alignment: .top) {
+          GlowView(controller: controller, layout: layout)
+          StopPillView(label: "Watching", stop: {}).frame(width: StopPill.size.width, height: StopPill.size.height)
+            .padding(.top, layout.size.height + 16)
+        }
+      }.frame(width: notchSize.width, height: notchSize.height), "notch-watching-pill", in: folder)
     save(penMarks, "pen-marks", in: folder)
     save(tripLayout, "trip-layout", in: folder)
     renderCanvas(to: folder)

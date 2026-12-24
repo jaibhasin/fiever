@@ -38,6 +38,9 @@ final class WidgetDesk {
     drawing.visibleWindowNumbers + [video, live].filter(\.isVisible).map(\.windowNumber)
   }
 
+  /// The video's window while it is open, for watching along.
+  var videoWindow: Int? { video.isVisible ? video.windowNumber : nil }
+
   /// Every open widget, with its place on `display` (a screen's frame) if it is there.
   func list(on display: CGRect?) -> [OpenWidget] {
     var all = drawing.openParts.map { ($0.widget, $0.frame) }
