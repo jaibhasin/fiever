@@ -13,6 +13,15 @@ New to Fiever? Hold **Control + Option**, say one of these, then let go.
 After a 3D answer, point at the notch. The answer is in the list with a small picture: the arrow beside it saves a
 video of it, with the voice and captions, to Downloads.
 
+## Play in the 3D
+
+Touch it and it answers. The full list of ideas is in [playable 3D](playable-3d.md).
+
+- "Let's play noughts and crosses." Tap a square, or say "put mine in the middle." Connect four works too.
+- "Quiz me on the parts of the heart." Tap the part it asks for.
+- "Let me control a jet engine." Slide the throttle and watch what follows.
+- On any 3D answer, tap a part and press **Ask about** to hear about it.
+
 ## Show it what you mean
 
 Keep holding the keys, then press and drag on the trackpad to circle something on your screen.
