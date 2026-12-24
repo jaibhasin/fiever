@@ -132,7 +132,7 @@ const album = fileURLToPath(new URL("./play/album/", import.meta.url));
 mkdirSync(album, { recursive: true });
 writeFileSync(`${album}scenes.json`, JSON.stringify(results.map(({ name, ask, kind, codes }) => ({ name, ask, kind, codes })), null, 2));
 const maker = fileURLToPath(new URL("../../panel/dev/album.mjs", import.meta.url));
-const made = spawnSync(process.execPath, [maker, album], { encoding: "utf8", timeout: 300_000 });
+const made = spawnSync(process.execPath, [maker, album], { encoding: "utf8", timeout: 900_000 });
 const seen: Record<string, string[]> = made.status === 0 ? JSON.parse(readFileSync(`${album}seen.json`, "utf8")) : {};
 
 console.log("\n");

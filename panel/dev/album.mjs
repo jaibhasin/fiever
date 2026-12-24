@@ -50,8 +50,8 @@ async function look(name, options) {
       ["--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--allow-file-access-from-files",
         // A machine without a graphics chip draws in software.
         ...(process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
-        "--window-size=760,600", "--timeout=20000", ...options(page)],
-      { maxBuffer: 1 << 26, timeout: 60_000 },
+        "--window-size=760,600", "--timeout=80000", ...options(page)],
+      { maxBuffer: 1 << 26, timeout: 100_000 },
     );
     return stdout;
   } finally {
@@ -73,7 +73,7 @@ async function check({ name, kind }) {
 
 if (chrome) {
   const queue = [...scenes];
-  await Promise.all(Array.from({ length: 3 }, async () => {
+  await Promise.all(Array.from({ length: 2 }, async () => {
     for (let scene = queue.shift(); scene; scene = queue.shift()) await check(scene).catch((error) => (seen[scene.name] = [`Chrome: ${String(error.message).slice(0, 200)}`]));
   }));
 }
