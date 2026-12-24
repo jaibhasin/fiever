@@ -56,6 +56,12 @@
 //   walk.look    -> lookForWalk(turnId)              one picture, sent back as turn.screen
 //   walk.end     -> walkEnded                        at any time, because it can come after its turn
 //
+// Playing in a drawing: the page answers a tap by itself at once, and tells of those Fiever should answer too.
+//   .played(did) -> a new turn with no microphone, straight to thinking, that says what the user did
+//   It cuts off Fiever's words about the tap before, because the game has moved on. But it waits for an
+//   answer to the user's own question, which may still be drawing. While the user is talking it is
+//   dropped: how things stand goes to the helper anyway, and comes with their words.
+//
 // Turn IDs: every turn gets a fresh ID. Helper messages carrying any other ID are old news (for
 // example sound from an answer the user already interrupted) and are ignored, so they never play.
 
@@ -110,6 +116,8 @@ public enum TurnEvent: Equatable, Sendable {
   case walk(WalkReport)
   /// The user clicked a card and what it does is over. Fiever tells them what came of it.
   case cardFinished
+  /// The user did something in a drawing they can play with, such as "played b2".
+  case played(String)
 }
 
 /// Things the app must now do, in this order.
@@ -206,6 +214,10 @@ public struct TurnMachine: Sendable {
   /// A clicked card has finished, and Fiever still has to say what came of it. It waits while the
   /// user talks or another answer is going on, so it never cuts anyone off.
   private var cardToTell = false
+  /// What the user did in the drawing, when this turn answers that. Empty for every other turn.
+  private var taps: [String] = []
+  /// Taps that wait until the answer to the user's own question is over.
+  private var tapsToTell: [String] = []
 
   public init(makeId: @escaping @Sendable () -> String) {
     self.makeId = makeId
@@ -228,6 +240,7 @@ public struct TurnMachine: Sendable {
       answerIsOver = false
     }
     if cardToTell, state == .idle { effects += tellAboutCard() }
+    if !tapsToTell.isEmpty, state == .idle { effects += answerTaps(tapsToTell) }
     return effects
   }
 
@@ -239,7 +252,9 @@ public struct TurnMachine: Sendable {
       return []
     case .escape:
       cardToTell = false  // Esc means quiet. The result still comes with the next question.
+      tapsToTell = []
       return handleEscape()
+    case .played(let did): return handlePlayed(did)
     case .reply(let text):
       // The same beginning as a spoken turn, but the words are ready, so it goes straight to thinking.
       let effects = beginTurn(answering: nil)
@@ -363,6 +378,8 @@ public struct TurnMachine: Sendable {
     orders = []
     drawing = .none
     panelClosed = false
+    taps = []
+    tapsToTell = []  // they come with the words of the new turn, in how the drawing stands
   }
 
   private mutating func handleEscape() -> [TurnEffect] {
@@ -402,6 +419,29 @@ public struct TurnMachine: Sendable {
     answering = nil
     state = .thinking
     return [.send(.turnCard(turnId: turnId))]
+  }
+
+  /// The user did something in the drawing that Fiever should answer.
+  private mutating func handlePlayed(_ did: String) -> [TurnEffect] {
+    switch state {
+    case .listening: return []
+    case .thinking, .speaking:
+      guard !taps.isEmpty else {
+        tapsToTell.append(did)
+        return []
+      }
+      // Still thinking about the tap before: then the answer is about both.
+      return answerTaps((state == .thinking ? taps : []) + [did])
+    case .idle: return answerTaps([did])
+    }
+  }
+
+  /// A turn about these taps, straight to thinking. The newest ones count when there are many.
+  private mutating func answerTaps(_ new: [String]) -> [TurnEffect] {
+    let effects = beginTurn(answering: nil)
+    taps = Array(new.suffix(4))
+    state = .thinking
+    return effects + [.send(.turnPlay(turnId: turnId, did: String(taps.joined(separator: ", then ").prefix(300))))]
   }
 
   /// Stops recording and throws the turn away, with no message.
