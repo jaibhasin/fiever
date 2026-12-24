@@ -101,7 +101,8 @@ final class AppController {
     desk = WidgetDesk(drawing: panel, video: video, live: live)
   }
 
-  func start() {
+  /// `asksPermissions`: false during the first run, which asks for them one at a time, with the reason.
+  func start(asksPermissions: Bool) {
     hotkey.onAction = { [weak self] in self?.hotkeyAction($0) }
     hotkey.onEscape = { [weak self] in
       guard let self else { return }
@@ -238,8 +239,8 @@ final class AppController {
       if givingUp { self?.show("Fiever's helper keeps stopping. It will try again in a moment, or when you press the keys.") }
     }
     helper.start()
-    mic.askPermission()
-    hotkey.start()
+    if asksPermissions { mic.askPermission() }
+    hotkey.start(asks: asksPermissions)
   }
 
   /// Only for the snapshot pictures (Snapshots.swift): show one look without a real turn.

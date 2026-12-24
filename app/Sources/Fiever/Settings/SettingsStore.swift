@@ -137,6 +137,12 @@ final class SettingsStore {
     didSet { defaults.set(try? JSONEncoder().encode(blockedApps), forKey: "blockedApps") }
   }
 
+  /// The first run began and its last page hasn't been reached, so it opens again at the next launch.
+  /// macOS makes the user reopen the app in the middle of it.
+  var setupIsOpen: Bool {
+    didSet { defaults.set(setupIsOpen, forKey: "setupIsOpen") }
+  }
+
   /// sampleKeys: only for the snapshot pictures (Snapshots.swift), with preferences of their own.
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
@@ -147,6 +153,7 @@ final class SettingsStore {
     voiceId = VoiceChoice.with(id: defaults.string(forKey: "voice") ?? "").id
     city = cleanCity(defaults.string(forKey: "city") ?? "")
     learnsAboutMe = defaults.object(forKey: "learnsAboutMe") as? Bool ?? true
+    setupIsOpen = defaults.bool(forKey: "setupIsOpen")
     sharesScreen = defaults.object(forKey: "sharesScreen") as? Bool ?? true
     blockedApps =
       defaults.data(forKey: "blockedApps").flatMap { try? JSONDecoder().decode([BlockedApp].self, from: $0) }
