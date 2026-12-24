@@ -29,22 +29,24 @@ within() { # seconds, then a command: tries once a second until it works
 }
 # A Mac that nobody watches can leave a script waiting on a question for minutes, so give each 10 seconds.
 script() { perl -e 'alarm 10; exec @ARGV' osascript "$@"; }
-# Everything the app's front window says, one thing a line, and a click on one of its buttons.
+# Everything the app's windows say, one thing a line, and a click on one of their buttons.
 words() {
   script <<'APPLESCRIPT' 2>&1
 tell application "System Events" to tell process "Fiever"
   set found to ""
-  set everything to entire contents of window 1
-  repeat with one in everything
-    try
-      set found to found & (name of one as text) & linefeed
-    end try
-    try
-      set found to found & (value of one as text) & linefeed
-    end try
-    try
-      set found to found & (description of one as text) & linefeed
-    end try
+  repeat with i from 1 to count of windows
+    set everything to entire contents of window i
+    repeat with one in everything
+      try
+        set found to found & (name of one as text) & linefeed
+      end try
+      try
+        set found to found & (value of one as text) & linefeed
+      end try
+      try
+        set found to found & (description of one as text) & linefeed
+      end try
+    end repeat
   end repeat
   return found
 end tell
@@ -55,19 +57,25 @@ click() {
   script - "$1" <<'APPLESCRIPT'
 on run {wanted}
   tell application "System Events" to tell process "Fiever"
-    set everything to entire contents of window 1
-    repeat with one in everything
-      try
-        if role of one is "AXButton" and (name of one is wanted or description of one is wanted) then
-          click one
-          return "clicked " & wanted
-        end if
-      end try
+    repeat with i from 1 to count of windows
+      set everything to entire contents of window i
+      repeat with one in everything
+        try
+          if role of one is "AXButton" and (name of one is wanted or description of one is wanted) then
+            click one
+            return "clicked " & wanted
+          end if
+        end try
+      end repeat
     end repeat
   end tell
   error "no button " & wanted
 end run
 APPLESCRIPT
+}
+press() { # Command and this key, in Fiever
+  script -e 'tell application "System Events"' -e 'set frontmost of process "Fiever" to true' -e 'delay 0.5' \
+    -e "keystroke \"$1\" using command down" -e 'end tell'
 }
 
 echo "macOS $(sw_vers -productVersion), $(uname -m). Gatekeeper: $(spctl --status 2>&1)"
@@ -87,6 +95,7 @@ within 60 bash -c 'ls -d /Volumes/Fiever*/*.app'
 volume=$(ls -d /Volumes/Fiever* | head -1)
 app=$(ls -d "$volume"/*.app | head -1)
 name=$(basename "$app" .app)
+check "the signature is whole on the disk image" codesign --verify --deep --strict "$app"
 sleep 4
 picture 1-disk-image
 script -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 3
@@ -105,24 +114,24 @@ click "Move to Applications"
 installed="/Applications/$name.app"
 check "it moved itself to Applications" within 40 test -d "$installed/Contents/Helpers"
 check "and runs from there" within 40 pgrep -f "$installed/Contents/MacOS/Fiever"
-script -e 'tell application "Finder" to close every window'
 hdiutil detach "$volume" -force >/dev/null; sleep 1
 check "it still runs with the disk image gone" pgrep -f "$installed/Contents/MacOS/Fiever"
 
 # ---- the first run ----
 check "the first run opens" within 30 says "Welcome to Fiever"
+check "in front of everything else" bash -c 'lsappinfo info -only name "$(lsappinfo front)" | grep -q Fiever'
 picture 3-welcome
 check "the helper runs with the Node it carries" within 20 pgrep -f "$installed/Contents/Helpers/node $installed/Contents/Resources/helper/main.mjs"
 click "Get Started"; within 10 says "Add two keys"; sleep 1
 picture 4-keys
 printf 'sk_made_up_by_the_test_0123456789' | pbcopy
-script -e 'tell application "System Events" to keystroke "v" using command down'
+press v
 check "a wrong key is checked with Sarvam and refused" within 20 says "know this key"
 picture 5-wrong-key
 echo "The window says: $(words | grep -v 'missing value' | awk 'NF && !seen[$0]++' | tr '\n' '|' | cut -c1-1500)"
 
 # ---- closed halfway, it carries on next time ----
-script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 3
+press q; sleep 3
 check "Command Q quits it, with its helper" bash -c "! pgrep -f 'Helpers/node'"
 open "$installed" &
 check "the first run comes back at the next launch" within 30 says "Welcome to Fiever"
@@ -136,7 +145,7 @@ echo "helper.log: $(cat "$HOME/Library/Logs/$name/helper.log")"
 echo "Installed: $(du -sh "$installed" | cut -f1)"
 
 # ---- what macOS tells a stranger today ----
-script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 2
+press q; sleep 2
 xattr -w com.apple.quarantine "$mark" "$installed"
 echo "Gatekeeper on this copy: $(spctl --assess --type execute --verbose=2 "$installed" 2>&1 | tr '\n' ' ')"
 open "$installed" &
