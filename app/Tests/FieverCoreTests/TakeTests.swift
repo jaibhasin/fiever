@@ -47,6 +47,18 @@ private func recorder(_ messages: [HelperMessage], started: Int) -> TakeRecorder
   #expect(voice.count == 2 * 48_000)
 }
 
+@Test func aMoveInAGameIsNoTake() {
+  var r = recorder(answer(), started: 1)
+  _ = r.finish(dark: false)
+  for message: HelperMessage in [
+    .turnDrawing(turnId: "t2", line: 0, code: #"play_t2_1 = Move("b2")"#), .turnSpeech(turnId: "t2", line: 0, pcm: second),
+    .turnSpeechEnd(turnId: "t2", line: 0, text: "The middle for me."),
+  ] { r.hear(message) }
+  r.lineStarted(0)
+  let kept = r.finish(dark: false)
+  #expect(kept == nil)
+}
+
 @Test func anAnswerStoppedBeforeItsFirstWordIsNoTake() {
   var r = recorder(answer(), started: -1)
   let rKept = r.finish(dark: false)

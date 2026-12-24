@@ -78,6 +78,8 @@ public struct TakeRecorder: Sendable {
       words[line] = text ?? ""
     case .turnDrawing(let id, let line, let code) where live == nil || id == live:
       follow(id)
+      // A move in a game draws nothing by itself, and a clip for every move would fill the list.
+      guard !isPlayEvent(code) else { return }
       draws.append(Take.Draw(line: line, code: code))
     default: break
     }
@@ -152,6 +154,13 @@ func statementName(_ code: String) -> String? {
   let letters = name.hasPrefix("$") ? name.dropFirst() : name[...]
   guard !letters.isEmpty, letters.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else { return nil }
   return name
+}
+
+/// `play = Move("b2")` or `play = Find(valve, "...")`: something that happens once in a game.
+func isPlayEvent(_ code: String) -> Bool {
+  guard statementName(code) != nil, let equals = code.firstIndex(of: "=") else { return false }
+  let call = code[code.index(after: equals)...].drop(while: \.isWhitespace)
+  return call.hasPrefix("Move(") || call.hasPrefix("Find(")
 }
 
 /// A 3D model, as in `engine = Figure("Rocket engine", [...])`. Cards and sketches are not.
