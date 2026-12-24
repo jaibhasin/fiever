@@ -6,7 +6,8 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 
 - Fiever takes a snapshot as you finish each mark, and one when you let go of the keys.
   During a guided walkthrough it also looks once after each step. To place the circle, your Mac
-  itself reads the screen for the button's words. That picture is never sent or saved. At no other time.
+  itself reads the screen for the button's words. That picture is never sent or saved.
+  While you watch something together it looks once a second, see below. At no other time.
 - Your question goes to OpenAI or Anthropic with at most five snapshots. They are never saved on your Mac.
 - Fiever's own windows are left out too, except its widgets: drawings, the video and build cards. So you can ask
   about them. A short list of the open ones (a video's title, a repository's name, where they are) goes with each
@@ -16,6 +17,22 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - The menu bar is never in a snapshot, because it names the app in front. While an app on that list
   is running, the Dock and notifications are left out too.
 - To stop all snapshots, switch off **Let Fiever see my screen** in Settings > Screen.
+
+## While it watches along
+
+- It starts only when you ask, such as "watch this with me". A pill under the notch says **Watching · Stop** all the time.
+- It then takes a screenshot of one display about once a second. Your Mac itself decides which few are worth keeping
+  ([watching.md](watching.md)) and throws the rest away. The kept ones, at most 200, stay in memory: never on your disk
+  and never in a log.
+- Nothing is sent until you ask something. Then the screen as it is now and at most three kept pictures go to OpenAI or
+  Anthropic with your question. If the question is about something earlier, the AI can ask for more: one picture, or a
+  sheet of up to 12 small ones.
+- Everything on that display can be in those pictures, not only the video. The apps under **Never show these apps**,
+  Fiever's own windows and the menu bar are left out here too. Only a video that Fiever itself plays is left in.
+- It doesn't look while you type in a password field, or while your Mac is locked or asleep.
+- It can't hear anything yet.
+- It stops when you click the pill or say so, when nothing has moved for 10 minutes, when you switch off **Let Fiever
+  see my screen**, and when Fiever quits. All pictures are gone at that moment.
 
 ## What it sends when it looks things up
 
