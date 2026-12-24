@@ -247,9 +247,9 @@ body .oui3-figure-viewport {
 }
 #stage .fv-controls > .oui3-stack > .oui3-field { flex: none; }
 #stage .fv-controls .oui3-field-label { flex: none; color: var(--oui3-ink); font-size: 13px; }
-#stage .fv-controls .oui3-slider-row { flex: 1; }
-#stage .fv-controls .oui3-slider { accent-color: var(--fv-blue); height: 24px; min-width: 60px; }
-#stage .fv-controls .oui3-slider-value { color: var(--oui3-ink-soft); }
+#stage .fv-controls .oui3-slider-row { flex: 1; min-width: 0; }
+#stage .fv-controls .oui3-slider { accent-color: var(--fv-blue); width: 0; min-width: 40px; height: 24px; }
+#stage .fv-controls .oui3-slider-value { min-width: 5.5ch; color: var(--oui3-ink-soft); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #stage .fv-controls .oui3-button-group { flex: none; align-self: center; }
 #stage .fv-controls .oui3-button {
   height: 40px;
@@ -267,7 +267,7 @@ body .oui3-figure-viewport {
 /* What comes out of the sliders: numbers in the same strip. */
 #stage .fv-controls .oui3-metric {
   flex: 1 1 120px;
-  display: flex;
+  flex-direction: row;
   align-items: baseline;
   justify-content: space-between;
   gap: 12px;
@@ -280,13 +280,12 @@ body .oui3-figure-viewport {
   font: 500 13px/40px -apple-system, "SF Pro Text", system-ui, sans-serif;
 }
 #stage .fv-controls .oui3-metric-label { color: var(--oui3-ink-soft); font: inherit; text-transform: none; letter-spacing: 0; }
-#stage .fv-controls .oui3-metric-value { color: var(--oui3-ink); font: 600 17px/40px -apple-system, "SF Pro Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
-#stage .fv-controls .oui3-slider-value { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#stage .fv-controls .oui3-metric-value { color: var(--oui3-ink); font: 600 17px/40px -apple-system, "SF Pro Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* A small, quiet title instead of a ruled grid-paper bar. */
 body .oui3-figure-title {
   flex: none;
-  padding: 0 12px 2px;
+  padding: 6px 14px 2px;
   border: 0;
   background: none;
   font-size: 11px;
