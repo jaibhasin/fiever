@@ -27,6 +27,8 @@ final class NotchPanel: NSPanel {
   private let clearPill: ClearPill
   /// "Step 2 · Stop" under the notch while a walkthrough is on.
   private let walkPill: WalkPill
+  /// "How was that?", once in a while.
+  private let ratingPill: RatingPill
   /// The notch of the display in use, in screen coordinates.
   private var notchRect: CGRect = .zero
 
@@ -34,6 +36,7 @@ final class NotchPanel: NSPanel {
     self.controller = controller
     clearPill = ClearPill(clear: { [weak controller] in controller?.clearScreen() })
     walkPill = WalkPill(stop: { [weak controller] in controller?.stopWalk(.button) })
+    ratingPill = RatingPill(rate: { [weak controller] in controller?.rated($0) })
     super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -46,6 +49,7 @@ final class NotchPanel: NSPanel {
     animationBehavior = .none
     contentView = NSHostingView(rootView: GlowView(controller: controller, layout: layout))
     controller.onTurnStarted = { [weak self] in self?.moveToCurrentDisplay() }
+    controller.ratingIsPointedAt = { [weak self] in self?.ratingPill.isPointedAt ?? false }
     moveToCurrentDisplay()
     watch()
   }
@@ -82,6 +86,7 @@ final class NotchPanel: NSPanel {
       _ = controller.canClear
       _ = controller.stage
       _ = controller.walk
+      _ = controller.rating
     } onChange: { [weak self] in
       DispatchQueue.main.async { self?.watch() }
     }
@@ -107,6 +112,12 @@ final class NotchPanel: NSPanel {
       clearPill.show(below: notchRect, gap: controller.busyRobots.isEmpty ? 8 : 12)
     } else {
       clearPill.hide()
+    }
+    // Only ever at a quiet moment, and under the Clear pill if that is there.
+    if let ask = controller.rating, quiet, controller.walk == nil, controller.stage == .hidden {
+      ratingPill.show(ask, below: notchRect, gap: (controller.busyRobots.isEmpty ? 8 : 12) + (controller.canClear ? 32 : 0))
+    } else {
+      ratingPill.hide()
     }
     if open {
       layout.isShowing = true
