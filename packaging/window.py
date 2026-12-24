@@ -7,7 +7,6 @@ name = os.path.basename(app)
 
 files = [app]
 symlinks = {"Applications": "/Applications"}
-hide_extensions = [name]
 background = os.path.join(defines["here"], "window.png")  # noqa: F821
 icon_locations = {name: (165, 165), "Applications": (475, 165)}
 window_rect = ((200, 200), (640, 400))
