@@ -102,7 +102,7 @@ set_plist CFBundleName "$name"
 set_plist CFBundleVersion "$build"
 set_plist FieverCommit "$(git rev-parse --short "$commit")"
 setting() { # only this one line of .env is read, never the rest
-  if [ -n "${!1:-}" ]; then echo "${!1}"; else sed -n "s/^$1=//p" "$repo/.env" 2>/dev/null | tail -1 | tr -d "\"' "; fi
+  if [ -n "${!1:-}" ]; then echo "${!1}"; elif [ -f "$repo/.env" ]; then sed -n "s/^$1=//p" "$repo/.env" | tail -1 | tr -d "\"' "; fi
 }
 site=$(setting FIEVER_SITE)
 usage_key=$(setting FIEVER_USAGE_KEY)
