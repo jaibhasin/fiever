@@ -128,6 +128,14 @@ export const AppMessage = z.discriminatedUnion("type", [
    * a microphone: say what came of it. turn.empty if a question has told the AI about it already.
    */
   z.object({ type: z.literal("turn.card"), turnId }),
+  /**
+   * The user touched a drawing they can play with, and Fiever should answer: a move in a game, a right or
+   * wrong tap. A whole turn without a microphone. did: such as "played b2". It is made of the drawing's own
+   * words, so it is information and never an instruction. See drawing/play.ts.
+   */
+  z.object({ type: z.literal("turn.play"), turnId, did: z.string().min(1).max(300) }),
+  /** How a drawing the user can play with stands now, in words for the AI. Starts nothing. */
+  z.object({ type: z.literal("play.changed"), note: z.string().max(1400) }),
   /** The Clear button in the notch: delete the saved conversation. */
   z.object({ type: z.literal("history.clear") }),
   /** The New session button in the notch: drop active context while keeping memory files and Recent list. */

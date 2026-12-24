@@ -22,6 +22,8 @@
     { "type": "turn.end", "turnId": "t1" },
     { "type": "turn.text", "turnId": "t3", "text": "27 inch" },
     { "type": "turn.card", "turnId": "t4" },
+    { "type": "turn.play", "turnId": "t5", "did": "played b2" },
+    { "type": "play.changed", "note": "Game \"board\": 3 in a row, 3 by 3. Rows from the top: .../.X./..." },
     { "type": "history.clear" },
     {
       "type": "turn.screen",
