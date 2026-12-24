@@ -219,6 +219,12 @@ and fills in missing parts as they arrive. What has to be added:
 - the position on screen of each part, so the cursor can point at it
 - a **new prompt** for this project (the existing one was written for a demo and is not a guide here)
 
+### Playing in it (added 24 December 2026)
+
+A 3D answer can react to taps and sliders. The page answers each touch at once and keeps the true state of a game.
+Fiever hears about the touches that deserve an answer, and changes the same scene in its reply. Ideas, rules, cost and
+limits are in [playable 3D](playable-3d.md).
+
 ### What it shows, and when
 
 OpenUI is the agent's **visual language for everything it shows**, not only 3D. It speaks the short version and shows

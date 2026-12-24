@@ -146,7 +146,12 @@ using one.
 The cost is worked out, not measured: about 8,000 tokens of the prompt read back from the cache, 1,500 new ones and
 up to 400 written, at GPT-6 Luna's prices of 24 December 2026 ($0.10 for a million tokens in, $0.01 from the cache, $0.50 out). The
 wait hasn't been measured either. A spoken question gets its first words after 1.1 to 1.2 s ([speed](speed.md)), and a tap
-has no speech to turn into text first.
+has no speech to turn into text first. This plays for real and prints both (it needs the key in `.env` and costs about a
+cent):
+
+```
+cd helper && node dev/try-play.ts
+```
 
 ## Known limits
 
