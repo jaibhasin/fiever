@@ -37,17 +37,35 @@ for (const [name, scene] of Object.entries(scenes)) {
   let shots = 0;
   const tools = {
     page,
-    /** One answer of the AI, all in one sentence that is spoken at once. */
+    /** One answer of the AI. With {speaking: true} first, the voice doesn't come to an end. */
     async answer(...codes) {
-      await page.evaluate((lines) => {
-        window.fiever.start();
-        lines.forEach((code) => window.fiever.draw(0, code));
-        window.fiever.lineStarted(0, 0.1);
-        window.fiever.finish();
-        window.fiever.settled();
-      }, codes);
+      const speaking = typeof codes[0] === "object" && codes.shift().speaking;
+      await page.evaluate(
+        ([lines, goesOn]) => {
+          window.fiever.start();
+          lines.forEach((code) => window.fiever.draw(0, code));
+          window.fiever.lineStarted(0, 0.1);
+          if (goesOn) return;
+          window.fiever.finish();
+          window.fiever.settled();
+        },
+        [codes, speaking],
+      );
       await page.waitForTimeout(1600);
     },
+    /** Moves a slider the way a hand does: with real input events, and only if it isn't locked. */
+    async slide(name, value) {
+      const input = page.locator(`input[name="${name}"]`);
+      assert.equal(await input.isDisabled(), false, `${name} is locked`);
+      await input.evaluate((el, v) => {
+        el.value = v;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, String(value));
+      await page.waitForTimeout(120);
+    },
+    /** Where a part is in the figure, for tap(). */
+    part: (id) => page.evaluate((name) => window.__pointOf(name), id),
+    text: (selector) => page.locator(selector).first().textContent(),
     async wait(ms) {
       await page.waitForTimeout(ms);
     },
