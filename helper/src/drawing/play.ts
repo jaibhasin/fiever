@@ -49,7 +49,7 @@ out = Metric("Power (kW)", power)
 - One to three sliders, and one or two Metrics for what comes out. Use the real formula and get it right. Name a sum once, as with power, and use the name.
 - Sums: + - * / %, comparisons, a ? b : c, @Round(x, decimals), @Min([a, b]), @Max([a, b]), @Pow(base, exponent), @Sqrt(x), @Sin(degrees), @Cos(degrees). Convert the numbers into sizes of 0 to 5 units.
 - Every value must change at least two things that the eye catches: speed, angle, height, colour, a Flow with size: 0.13, or a Label such as Label(flame, power + " kW").
-- Lay long things along x, because the picture is wide, and put their labels "above" and "below", so the drawing can be big. Give what grows enough room, so nothing runs into another part.
+- Lay long things along x, because the picture is wide, and put their labels "above", so the drawing can be big. Give what grows enough room, so nothing runs into another part.
 - To compare two choices, draw both side by side with a slider each, such as one tower of coins per loan.
 - A switch in the scene: every shape and Group takes one more argument after its options, as in Group([arm], [0, 0, 0], {rotate: [0, 0, $on ? 0 : 35]}, @Set($on, !$on)). Write {} when there are no options. Action([@Set($a, 1), @Set($b, 0)]) sets several.
 - go = Button("Launch", @ToAssistant("launched the ball")) asks you to answer. Use it only where you have something to add.
