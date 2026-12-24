@@ -48,6 +48,8 @@ final class ClipLibrary {
 
   /// Fiever is listening, thinking or speaking, so work nobody waits for should hold still.
   @ObservationIgnored var isBusy: () -> Bool = { false }
+  /// A clip was saved in Downloads.
+  @ObservationIgnored var onExported: () -> Void = {}
 
   @ObservationIgnored private let store: TakeStore
   @ObservationIgnored private let studio: ClipStudio
@@ -135,6 +137,7 @@ final class ClipLibrary {
       let target = freeURL(file.lastPathComponent, in: FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0])
       try FileManager.default.copyItem(at: file, to: target)
       item.saved = target
+      onExported()
     } catch {
       item.failed = true
     }

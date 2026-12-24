@@ -50,6 +50,20 @@ struct GeneralPane: View {
       } footer: {
         Text("Fiever uses it when you ask about the weather. Its name goes to the AI and to Open-Meteo, a weather service.")
       }
+      usage
+    }
+  }
+
+  /// The switch for the counts, only in a build that can send them.
+  @ViewBuilder private var usage: some View {
+    if let usage = model.usage {
+      Section("Privacy") {
+        Toggle(isOn: Binding(get: { model.store.sharesUsage == true }, set: { usage.allow($0) })) {
+          Text("Share how Fiever is used")
+          Text("Only counts, such as which features you use. Never your words or your screen.")
+        }
+        UsageDetailsButton()
+      }
     }
   }
 

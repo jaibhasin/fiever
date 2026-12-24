@@ -143,6 +143,11 @@ final class SettingsStore {
     didSet { defaults.set(setupIsOpen, forKey: "setupIsOpen") }
   }
 
+  /// Whether Fiever may count how it is used (Usage.swift). Nil until the user has answered.
+  var sharesUsage: Bool? {
+    didSet { defaults.set(sharesUsage, forKey: "sharesUsage") }
+  }
+
   /// sampleKeys: only for the snapshot pictures (Snapshots.swift), with preferences of their own.
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
@@ -153,6 +158,7 @@ final class SettingsStore {
     voiceId = VoiceChoice.with(id: defaults.string(forKey: "voice") ?? "").id
     city = cleanCity(defaults.string(forKey: "city") ?? "")
     learnsAboutMe = defaults.object(forKey: "learnsAboutMe") as? Bool ?? true
+    sharesUsage = defaults.object(forKey: "sharesUsage") as? Bool
     setupIsOpen = defaults.bool(forKey: "setupIsOpen")
     sharesScreen = defaults.object(forKey: "sharesScreen") as? Bool ?? true
     blockedApps =

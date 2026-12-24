@@ -23,23 +23,19 @@ struct SetupView: View {
   var body: some View {
     VStack(spacing: 0) {
       Group {
-        switch model.page {
-        case .welcome: WelcomePage()
-        case .keys: KeysPage(model: model.settings)
-        case .permissions: PermissionsPage(permissions: model.settings.permissions)
-        case .ready: ReadyPage(seesScreen: model.settings.permissions.screenRecording)
-        }
+        if model.asksAboutUsage { UsageQuestion(answer: model.answerAboutUsage) } else { page }
       }
-      .id(model.page)
+      .id(model.asksAboutUsage ? SetupPage.allCases.count : model.page.rawValue)
       .transition(.opacity)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
-      footer
+      if !model.asksAboutUsage { footer }
     }
     .padding(.horizontal, 44)
     .padding(.top, 48)
     .padding(.bottom, 26)
     .frame(width: Self.size.width, height: Self.size.height)
     .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: model.page)
+    .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: model.asksAboutUsage)
     // Permissions are changed in System Settings, so look again while the window is open.
     .task {
       while !Task.isCancelled {
@@ -49,6 +45,15 @@ struct SetupView: View {
     }
     // The user has just switched it on in System Settings: bring them back here.
     .onChange(of: model.settings.permissions.accessibility) { _, isOn in if isOn { NSApp.activate() } }
+  }
+
+  @ViewBuilder private var page: some View {
+    switch model.page {
+    case .welcome: WelcomePage()
+    case .keys: KeysPage(model: model.settings)
+    case .permissions: PermissionsPage(permissions: model.settings.permissions)
+    case .ready: ReadyPage(seesScreen: model.settings.permissions.screenRecording)
+    }
   }
 
   private var footer: some View {
@@ -76,7 +81,7 @@ struct SetupView: View {
 }
 
 /// The icon, the title and one sentence, over whatever the page is about.
-private struct SetupPageLayout<Content: View>: View {
+struct SetupPageLayout<Content: View>: View {
   let title: String
   let text: String
   var iconSize: CGFloat = 64
@@ -97,7 +102,7 @@ private struct SetupPageLayout<Content: View>: View {
 }
 
 /// Rows on one quiet, rounded card, with lines between them.
-private struct SetupCard<Content: View>: View {
+struct SetupCard<Content: View>: View {
   @ViewBuilder let content: Content
 
   var body: some View {

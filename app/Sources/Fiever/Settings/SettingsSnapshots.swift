@@ -70,7 +70,19 @@ enum SettingsSnapshots {
       }),
       ("6-screen-last", page(.permissions) { $0.permissions.showForSnapshot(screenRecording: false, asked: true) }),
       ("7-ready", page(.ready)),
+      ("8-usage-question", SetupModel(settings: withUsage, page: .ready, asksAboutUsage: true)),
     ]
+  }
+
+  /// As in a download that can count, with a made-up key. Pictures never send anything.
+  private static var withUsage: SettingsModel {
+    let name = "app.fiever.snapshots"
+    let store = SettingsStore(defaults: UserDefaults(suiteName: name)!, sampleKeys: keys)
+    let model = SettingsModel(store: store, usage: UsageReporter(settings: store, info: ["FieverUsageKey": "phc_made_up"]))
+    model.keys.showForSnapshot(fine)
+    model.permissions.showForSnapshot()
+    model.showForSnapshot(pane: .general)
+    return model
   }
 
   private static var shots: [(String, SettingsModel)] {
@@ -79,6 +91,7 @@ enum SettingsSnapshots {
     refused[.brave] = .unsure
     return [
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
+      ("general-usage-scrolled", withUsage),
       ("voice", model(keys, fine) {
         $0.showForSnapshot(pane: .voice)
         $0.preview.showForSnapshot(playing: "ishita_en_social")

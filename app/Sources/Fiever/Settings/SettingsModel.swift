@@ -27,6 +27,8 @@ final class SettingsModel {
   let keys: KeyChecker
   let preview = VoicePreview()
   let permissions = Permissions()
+  /// Counting how Fiever is used. Nil in a build that has nowhere to send it, and then nobody is asked.
+  let usage: UsageReporter?
   @ObservationIgnored var disconnectGmail: () -> Void = {}
 
   var pane = SettingsPane.general
@@ -39,8 +41,9 @@ final class SettingsModel {
   private(set) var factCount = 0
   private(set) var gmailConnected = false
 
-  init(store: SettingsStore) {
+  init(store: SettingsStore, usage: UsageReporter? = nil) {
     self.store = store
+    self.usage = usage
     keys = KeyChecker(settings: store)
   }
 

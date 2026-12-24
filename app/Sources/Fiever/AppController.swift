@@ -73,6 +73,8 @@ final class AppController {
   /// Listens to each answer, and keeps the ones in 3D so they can be saved as clips from the home.
   @ObservationIgnored private var recorder = TakeRecorder()
   @ObservationIgnored private let clips = ClipLibrary()
+  /// What each question used, for the counts, if the user said yes to them.
+  @ObservationIgnored private var counter = UsageCounter()
 
   /// Watches what the user does while a walkthrough step is circled.
   @ObservationIgnored private let walker = WalkWatcher()
@@ -96,7 +98,7 @@ final class AppController {
 
   init(settings: SettingsStore) {
     self.settings = settings
-    settingsModel = SettingsModel(store: settings)
+    settingsModel = SettingsModel(store: settings, usage: UsageReporter(settings: settings))
     screen = ScreenWatcher(settings: settings)
     desk = WidgetDesk(drawing: panel, video: video, live: live)
   }
@@ -208,6 +210,7 @@ final class AppController {
     }
     dock.model.clips = clips
     clips.isBusy = { [weak self] in self?.machine.state != .idle }
+    clips.onExported = { [weak self] in self?.count(.used(.clips)) }
     clips.start()
     dock.onHomeChanged = { [weak self] in
       guard let self else { return }
@@ -241,6 +244,7 @@ final class AppController {
     helper.start()
     if asksPermissions { mic.askPermission() }
     hotkey.start(asks: asksPermissions)
+    count(.opened)
   }
 
   /// Only for the snapshot pictures (Snapshots.swift): show one look without a real turn.
@@ -398,11 +402,16 @@ final class AppController {
       // A build that just ended says so in the notch, once.
       if live.update(widget) { show("\(widget.title) \(widget.state.rawValue)") }
     default:
+      if let event = counter.hear(message) { count(event) }
+      if case .usage = message { return }
       // Before the machine hears it, because the last message of an answer can end it.
       if machine.state != .idle { recorder.hear(message, during: machine.liveTurnId) }
       handle(.helper(message))
     }
   }
+
+  /// Sent only if the user said yes, and the build has somewhere to send it.
+  private func count(_ event: UsageEvent) { settingsModel.usage?.count(event) }
 
   /// The answer that was being listened to is over, or a new one began: keep it if it was in 3D.
   private func keepTake() {
@@ -471,13 +480,22 @@ final class AppController {
     guard !working else { return }
     working = true
     while !events.isEmpty {
-      let effects = machine.handle(events.removeFirst())
+      let event = events.removeFirst()
+      let effects = machine.handle(event)
+      switch event {
+      case .hotkey(.commit, _), .reply: counter.asked()
+      case .playbackStarted: counter.spoke()
+      default: break
+      }
       // The new state goes first, so a video that starts with this event already knows Fiever is quiet.
       if state != machine.state {
         state = machine.state
         video.fiever(isBusy: state != .idle)
         // The spotlight lasts while Fiever talks about the thing. The rest of the pen stays.
-        if state == .idle { canvas.answerEnded() }
+        if state == .idle {
+          canvas.answerEnded()
+          if let event = counter.finished(model: settings.model) { count(event) }
+        }
       }
       for effect in effects { perform(effect) }
     }

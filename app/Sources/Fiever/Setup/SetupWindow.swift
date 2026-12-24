@@ -14,11 +14,14 @@ import SwiftUI
 final class SetupModel {
   let settings: SettingsModel
   private(set) var page: SetupPage
+  /// Setup is over and Fiever works. One question is left, and either answer closes the window.
+  private(set) var asksAboutUsage = false
   /// The last page's button was pressed.
   @ObservationIgnored var onFinished: () -> Void = {}
 
-  init(settings: SettingsModel, page: SetupPage? = nil) {
+  init(settings: SettingsModel, page: SetupPage? = nil, asksAboutUsage: Bool = false) {
     self.settings = settings
+    self.asksAboutUsage = asksAboutUsage
     let allowed = settings.permissions
     self.page =
       page
@@ -35,7 +38,19 @@ final class SetupModel {
 
   func goOn() {
     guard canGoOn else { return }
-    if page == .ready { onFinished() } else { page = page.next }
+    guard page == .ready else { return page = page.next }
+    settings.store.setupIsOpen = false  // closing the window at the question must not bring setup back
+    if settings.usage != nil, settings.store.sharesUsage == nil { asksAboutUsage = true } else { onFinished() }
+  }
+
+  /// "Sure" or "No thanks". It is asked once. Settings > General has the switch.
+  func answerAboutUsage(_ yes: Bool) {
+    settings.usage?.allow(yes)
+    if yes {
+      settings.usage?.count(
+        .setUp(ai: settings.chosenModel.service == .anthropic ? .anthropic : .openai, seesScreen: settings.permissions.screenRecording))
+    }
+    onFinished()
   }
 
   func goBack() { page = page.previous ?? page }
@@ -66,7 +81,6 @@ final class SetupWindow: NSObject, NSWindowDelegate {
   var isOpen: Bool { window != nil }
 
   private func finish() {
-    settings.store.setupIsOpen = false
     window?.close()
   }
 
