@@ -12,7 +12,7 @@ struct UsageQuestion: View {
   var body: some View {
     SetupPageLayout(
       title: "Can I tell Jai what's working?",
-      text: "Jai makes me alone. Counts, like which features you use and\nhow fast I answer, would show what to fix next.", iconSize: 96
+      text: "Jai is the one person who builds me. Counts, like which features\nyou use and how fast I answer, would show what to fix next.", iconSize: 96
     ) {
       VStack(spacing: 24) {
         Label("Never what you say, what I answer or what's on your screen.", systemImage: "lock")

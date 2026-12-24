@@ -23,6 +23,9 @@ enum SettingsSnapshots {
         let window = SetupWindow.make(model)
         photograph(window, "first-run-\(shot)-\(look)", appearance: name, in: folder) { window.makeKeyAndOrderFront(nil) }
       }
+      // It opens as a sheet, which can't be photographed without its window, so it gets one of its own.
+      let list = NSWindow(contentViewController: NSHostingController(rootView: UsageDetails()))
+      photograph(list, "first-run-9-usage-list-\(look)", appearance: name, in: folder) { list.makeKeyAndOrderFront(nil) }
     }
   }
 
