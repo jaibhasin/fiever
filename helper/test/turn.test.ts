@@ -953,7 +953,7 @@ describe("the opening line of a 3D answer", () => {
     call.reply.fail(new ServiceError("OpenAI", "limit"));
     await over;
     expect(t.voiceCalls).toEqual([]);
-    expect(t.sent.at(-1)).toMatchObject({ type: "turn.failed", message: "You've reached your OpenAI limit." });
+    expect(t.sent.at(-1)).toMatchObject({ type: "turn.failed", message: "Your OpenAI account is out of credit, or at its limit." });
   });
 });
 
