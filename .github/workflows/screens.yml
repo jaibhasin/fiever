@@ -9,7 +9,7 @@ on:
     paths: ["panel/**", "helper/dev/screenhelp.jpg", ".github/workflows/screens.yml"]
   # Playing the scenes is a real check, so it also runs before a change to the panel is merged.
   pull_request:
-    paths: ["panel/**", ".github/workflows/screens.yml"]
+    paths: ["panel/**", "helper/dev/**", "helper/src/drawing/play.ts", ".github/workflows/screens.yml"]
 
 concurrency:
   group: screens-${{ github.ref }}
@@ -77,4 +77,37 @@ jobs:
         with:
           name: play
           path: panel/screens/
+          retention-days: 7
+
+  # helper/dev/try-play.ts asks a real model for scenes to play with. This runs it with saved answers, so the
+  # checks and the pictures keep working. No key and no money.
+  album:
+    name: Try the play script without a key
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            panel/package-lock.json
+            helper/package-lock.json
+      - run: npm ci --prefix panel
+      - run: npm ci --prefix helper
+      - run: node helper/dev/try-play.ts --dry
+      - name: Print two pictures
+        if: always()
+        run: |
+          for file in helper/dev/play/album/jet.png helper/dev/play/album/jet-far.png; do
+            echo "SCREEN-BEGIN $(basename $file)"
+            base64 -w 8000 $file | sed 's/^/SCREEN /'
+            echo "SCREEN-END"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: album
+          path: helper/dev/play/album/
           retention-days: 7
