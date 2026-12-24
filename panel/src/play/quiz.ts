@@ -71,7 +71,7 @@ export class Quiz {
     }
     this.missed.add(question);
     if (++this.misses >= HELP_AFTER) return this.help();
-    this.said = { text: `That was ${tapped.name}. Try once more.`, good: false };
+    this.said = { text: `You tapped ${tapped.name}. Try once more.`, good: false };
     return { part: tapped.id, tone: "wrong" };
   }
 

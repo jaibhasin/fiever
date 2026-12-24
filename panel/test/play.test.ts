@@ -279,7 +279,7 @@ describe("a quiz on the parts", () => {
   it("says what was tapped instead, helps after two misses, and brings the part back", () => {
     tapPart("chamber");
     expect(page.flashes).toEqual(["wrong: chamber"]);
-    expect(page.status).toMatchObject({ above: "That was Chamber. Try once more.", good: false, text: "Where does the blood leave?  1 of 3" });
+    expect(page.status).toMatchObject({ above: "You tapped Chamber. Try once more.", good: false, text: "Where does the blood leave?  1 of 3" });
     tapPart("valve");
     expect(page.flashes.at(-1)).toBe("right: aorta");
     expect(page.status).toMatchObject({ above: "Here it is: Aorta. It is your widest artery.", text: "What stops it flowing back?  1 of 3" });
