@@ -89,6 +89,8 @@ only if it was built with a key:
 
 `packaging/make-dmg.sh` puts it in the app. GitHub's own build has no key, so trial copies from there count nothing.
 
+[usage.md](usage.md) lists the dashboards to make, and the question each one answers.
+
 ## A new version
 
 1. Raise `CFBundleShortVersionString` in `app/Info.plist`, such as 0.1.0 to 0.2.0. The number in brackets, the build
