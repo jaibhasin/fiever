@@ -2,7 +2,7 @@
 // after each tap. It also checks what the page tells the app. Development only; screens.yml runs it.
 //   node dev/serve.mjs &   then   node dev/play.mjs [out-folder] [scene ...]
 // Needs Playwright with Chromium. PRINT_SCREENS=1 also prints the pictures into the log, as screens.mjs
-// does. VIDEO=1 records each scene as a film instead, without the pictures. The AI's lines are written here by hand: no AI is asked.
+// does. VIDEO=1 films each scene instead. The lines the AI would write are in playScenes.mjs: no AI is asked.
 import assert from "node:assert/strict";
 import { mkdir, readFile, rename } from "node:fs/promises";
 import { chromium } from "playwright";
