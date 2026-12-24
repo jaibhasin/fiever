@@ -121,7 +121,7 @@ describe("the guide for playing", () => {
 
   it("never asks Fiever to tease, and stays small", () => {
     expect(PLAY_GUIDE).toContain("never tease them");
-    expect(PLAY_GUIDE.length).toBeLessThan(6_400); // about 1,600 tokens, only with questions about playing
+    expect(PLAY_GUIDE.length).toBeLessThan(4_800); // about 1,100 tokens, only with questions about playing
   });
 });
 
