@@ -26,11 +26,13 @@ enum WatchSample {
     window.orderFrontRegardless()
     try? await Task.sleep(for: .seconds(1))
 
-    let own = CGWindowID(window.windowNumber)
-    await printCostOfOneLook(number, own)
+    // `swift run` has no bundle, so macOS doesn't leave this process's windows out of a screenshot. In the real
+    // app they are left out, and only its video is let back in: there this window would stand in for the video.
+    let own = Bundle.main.bundleIdentifier == nil ? nil : CGWindowID(window.windowNumber)
+    await stage.show(.film(0, 0.5), for: 0.5)
+    await printCostOfOneLook(number, Set([own].compactMap { $0 }), in: folder)
 
     let watcher = WatchTogether(settings: SettingsStore())
-    // Fiever's own windows are left out of every screenshot, except its video. This one stands in for it.
     watcher.ownVideo = { own }
     let cpu = processorSeconds()
     let began = ContinuousClock.now
@@ -46,7 +48,14 @@ enum WatchSample {
     let elapsed = began.duration(to: .now) / .seconds(1)
     print(String(format: "WATCH-COST %.1f%% of one processor core over %.0f s", (processorSeconds() - cpu) / elapsed * 100, elapsed))
 
-    guard let news = await watcher.shown(), let all = await watcher.lookBack(from: 0, to: elapsed) else { return false }
+    guard let news = await watcher.shown() else {
+      print("WATCH-WRONG: it stopped by itself")
+      return false
+    }
+    guard let all = await watcher.lookBack(from: 0, to: elapsed) else {
+      print("WATCH-WRONG: \(news.kept) pictures kept, and none to look back at")
+      return false
+    }
     let times = all.times.map { watchClock($0.from) }.joined(separator: " ")
     print("WATCH-KEPT \(news.kept) pictures, \(news.recent.count) with the question, on the sheet: \(times)")
     Snapshots.write(all.jpeg, "watch-sheet.jpg", in: folder)
@@ -60,18 +69,23 @@ enum WatchSample {
     return isRight
   }
 
-  private static func printCostOfOneLook(_ display: CGDirectDisplayID, _ own: CGWindowID) async {
+  private static func printCostOfOneLook(_ display: CGDirectDisplayID, _ own: Set<CGWindowID>, in folder: URL) async {
     var capture: [Double] = []
     var look: [Double] = []
     var size = ""
+    var last: CGImage?
     for _ in 0..<15 {
       let start = ContinuousClock.now
-      guard let image = try? await ScreenCapturer().capture(display: display, hiding: [], showing: [own]) else { continue }
+      guard let image = try? await ScreenCapturer().capture(display: display, hiding: [], showing: own) else { continue }
       let taken = ContinuousClock.now
       _ = WatchLook(image)
       capture.append(start.duration(to: taken) / .milliseconds(1))
       look.append(taken.duration(to: .now) / .milliseconds(1))
       size = "\(image.width)x\(image.height)"
+      last = image
+    }
+    if let jpeg = last.flatMap({ makeSnapshot($0, mark: nil, displaySize: .zero, longSide: 1024) }) {
+      Snapshots.write(jpeg, "watch-screen.jpg", in: folder)
     }
     guard !capture.isEmpty else { return print("WATCH-LOOK failed") }
     func middle(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
