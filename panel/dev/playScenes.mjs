@@ -51,7 +51,7 @@ export const scenes = {
         await answer(`play_${reply} = Move("${reply}")`);
       }
       await turnIs("Your turn");
-      await wait(600);
+      await wait(1800);
       await shot("later");
     },
   },
@@ -90,7 +90,8 @@ export const scenes = {
       await wait(700);
       await shot("idling");
       for (const v of [40, 60, 80, 100]) await slide("throttle", v);
-      await wait(1100);
+      await page.waitForFunction(() => window.__fits(), undefined, { timeout: 8000 }); // the flame has grown
+      await wait(900);
       await shot("full power");
       assert.equal(await text(".oui3-metric-value"), "120 kN");
       assert.equal(await text(".oui3-slider-value"), "100%");
