@@ -7,6 +7,9 @@ on:
   push:
     branches: [main]
     paths: ["panel/**", "helper/dev/screenhelp.jpg", ".github/workflows/screens.yml"]
+  # Playing the scenes is a real check, so it also runs before a change to the panel is merged.
+  pull_request:
+    paths: ["panel/**", ".github/workflows/screens.yml"]
 
 concurrency:
   group: screens-${{ github.ref }}
