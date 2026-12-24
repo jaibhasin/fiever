@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("the page's API", () => {
   it("says ready (as a plain string) once everything exists", () => {
     expect(posted).toEqual(["ready"]);
-    expect(Object.keys(window.fiever!).sort()).toEqual(["draw", "finish", "lineStarted", "photo", "start"]);
+    expect(Object.keys(window.fiever!).sort()).toEqual(["draw", "finish", "hover", "lineStarted", "photo", "settled", "start"]);
   });
 
   it("draws cards, fills a photo that came first, and posts the number on a click", () => {
