@@ -12,7 +12,7 @@ mkdir -p "$pictures"
 failed=0
 check() { # what should be true, then a command
   local what=$1; shift
-  if "$@"; then echo "PASS  $what"; else echo "FAIL  $what"; failed=1; fi
+  if "$@" >/dev/null; then echo "PASS  $what"; else echo "FAIL  $what"; failed=1; fi
 }
 # Kept as a file, and printed to the log too, because some places can read a build's log but not its files.
 picture() {
@@ -23,15 +23,17 @@ picture() {
   echo "SNAPSHOT-END"
 }
 within() { # seconds, then a command: tries once a second until it works
-  local seconds=$1; shift
-  for _ in $(seq "$seconds"); do "$@" >/dev/null 2>&1 && return 0; sleep 1; done
+  local end=$((SECONDS + $1)); shift
+  while [ $SECONDS -lt $end ]; do "$@" >/dev/null 2>&1 && return 0; sleep 1; done
   return 1
 }
+# A Mac that nobody watches can leave a script waiting on a question for minutes, so give each 10 seconds.
+script() { perl -e 'alarm 10; exec @ARGV' osascript "$@"; }
 # Everything the app's front window says, and a click on one of its buttons.
-words() { osascript -e 'tell application "System Events" to tell process "Fiever" to get {name, value, description} of entire contents of window 1' 2>&1; }
+words() { script -e 'tell application "System Events" to tell process "Fiever" to get {name, value, description} of entire contents of window 1' 2>&1; }
 says() { words | grep -qF "$1"; }
 click() {
-  osascript - "$1" <<'APPLESCRIPT'
+  script - "$1" <<'APPLESCRIPT'
 on run {wanted}
   tell application "System Events" to tell process "Fiever"
     repeat with one in (entire contents of window 1)
@@ -47,7 +49,7 @@ APPLESCRIPT
 }
 
 echo "macOS $(sw_vers -productVersion), $(uname -m). Gatekeeper: $(spctl --status 2>&1)"
-osascript -e 'tell application "Finder" to close every window' >/dev/null 2>&1
+script -e 'tell application "Finder" to close every window' >/dev/null 2>&1
 
 # ---- a Mac with nothing on it ----
 for node in $(which -a node 2>/dev/null) /opt/homebrew/bin/node /usr/local/bin/node; do sudo rm -f "$node"; done
@@ -65,9 +67,9 @@ app=$(ls -d "$volume"/*.app | head -1)
 name=$(basename "$app" .app)
 sleep 4
 picture 1-disk-image
-osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 3
+script -e 'tell application "System Events" to tell appearance preferences to set dark mode to true'; sleep 3
 picture 1-disk-image-dark
-osascript -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'; sleep 2
+script -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'; sleep 2
 
 # ---- opened right in that window: it should offer to move ----
 xattr -d com.apple.quarantine "$dmg" 2>/dev/null
@@ -78,7 +80,7 @@ click "Move to Applications"
 installed="/Applications/$name.app"
 check "it moved itself to Applications" within 40 test -d "$installed/Contents/Helpers"
 check "and runs from there" within 40 pgrep -f "$installed/Contents/MacOS/Fiever"
-osascript -e 'tell application "Finder" to close every window'
+script -e 'tell application "Finder" to close every window'
 hdiutil detach "$volume" -force >/dev/null; sleep 1
 check "it still runs with the disk image gone" pgrep -f "$installed/Contents/MacOS/Fiever"
 
@@ -89,13 +91,13 @@ check "the helper runs with the Node it carries" within 20 pgrep -f "$installed/
 click "Get Started"; within 10 says "Add two keys"; sleep 1
 picture 4-keys
 printf 'sk_made_up_by_the_test_0123456789' | pbcopy
-osascript -e 'tell application "System Events" to keystroke "v" using command down'
+script -e 'tell application "System Events" to keystroke "v" using command down'
 check "a wrong key is checked with Sarvam and refused" within 20 says "know this key"
 picture 5-wrong-key
 echo "The window says: $(words | tr ',' '\n' | grep -v 'missing value' | sort -u | tr '\n' '|' | cut -c1-1500)"
 
 # ---- closed halfway, it carries on next time ----
-osascript -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 3
+script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 3
 check "Command Q quits it, with its helper" bash -c "! pgrep -f 'Helpers/node'"
 open "$installed"
 check "the first run comes back at the next launch" within 30 says "Welcome to Fiever"
@@ -109,7 +111,7 @@ echo "helper.log: $(cat "$HOME/Library/Logs/$name/helper.log")"
 echo "Installed: $(du -sh "$installed" | cut -f1)"
 
 # ---- what macOS tells a stranger today ----
-osascript -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 2
+script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 2
 xattr -w com.apple.quarantine "$mark" "$installed"
 echo "Gatekeeper on this copy: $(spctl --assess --type execute --verbose=2 "$installed" 2>&1 | tr '\n' ' ')"
 open "$installed" 2>&1; sleep 6
