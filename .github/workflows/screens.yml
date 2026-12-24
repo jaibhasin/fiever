@@ -108,12 +108,12 @@ jobs:
           node panel/dev/album.mjs bad
           cat bad/seen.json
           grep "Seed is hidden" bad/seen.json
-          grep "NaN" bad/seen.json
+          grep "n at 4 shows" bad/seen.json
           grep "skipped" bad/seen.json
       - name: Print some pictures
         if: always()
         run: |
-          for file in helper/dev/play/album/jet.png helper/dev/play/album/jet-far.png bad/endless.png; do
+          for file in helper/dev/play/album/jet.png helper/dev/play/album/jet-far.png; do
             echo "SCREEN-BEGIN $(basename $file)"
             base64 -w 8000 $file | sed 's/^/SCREEN /'
             echo "SCREEN-END"

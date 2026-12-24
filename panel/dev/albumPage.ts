@@ -59,7 +59,7 @@ function hiddenParts(codes: string[]): string[] {
   return readQuestions(quiz?.args[0]).flatMap(({ part, name }) => (pointOf(part) ? [] : [`${name} is hidden, so it can't be tapped`]));
 }
 
-/** Moves each slider to both ends and back. The numbers have to stay numbers, and something has to change. */
+/** Moves each slider to both ends and back. The numbers have to stay numbers: a Metric shows a dash without one. */
 async function trySliders(): Promise<string[]> {
   const wrong: string[] = [];
   const words = () => all(".oui3-label-tag, .oui3-metric-value").map((el) => el.textContent ?? "");
@@ -68,7 +68,7 @@ async function trySliders(): Promise<string[]> {
     for (const end of [slider.min, slider.max]) {
       move(slider, end);
       await wait(400);
-      const broken = words().find((text) => /NaN|Infinity|undefined|null/.test(text));
+      const broken = words().find((text) => /NaN|Infinity|undefined|null|^\u2014$/.test(text));
       if (broken !== undefined) wrong.push(`${slider.name} at ${end} shows "${broken}"`);
     }
     move(slider, start);
