@@ -5,7 +5,7 @@
 // It only knows values: text, numbers, true/false/null, lists, objects, and names of other parts. No
 // sums, no functions. Anything else makes the whole line unreadable, and the caller then ignores it.
 
-/** The name of another part, as in Find(valve, "..."). */
+/** The name of another part, as in Label(valve, "Valve"). */
 export interface Ref {
   ref: string;
 }

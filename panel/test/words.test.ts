@@ -4,8 +4,8 @@ import { readCall, readState } from "../src/play/words.ts";
 describe("reading a call", () => {
   it("reads text, numbers, names, lists and objects", () => {
     expect(readCall('b = Board({cols: 3, "drop": true, start: "X.O"})')).toEqual({ name: "b", type: "Board", args: [{ cols: 3, drop: true, start: "X.O" }] });
-    expect(readCall('f = Find([intake, squeeze], "Tap them, in order (all 2)")')).toEqual({
-      name: "f", type: "Find", args: [[{ ref: "intake" }, { ref: "squeeze" }], "Tap them, in order (all 2)"],
+    expect(readCall('f = Pick([intake, squeeze], "Tap them, in order (all 2)")')).toEqual({
+      name: "f", type: "Pick", args: [[{ ref: "intake" }, { ref: "squeeze" }], "Tap them, in order (all 2)"],
     });
     expect(readCall("m = Move('it\\'s', -1.5, null)")?.args).toEqual(["it's", -1.5, null]);
     expect(readCall("m = Move()")?.args).toEqual([]);

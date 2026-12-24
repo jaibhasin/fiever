@@ -1,11 +1,11 @@
 /**
- * Drawings the user can play with: board games, "tap the part that ...", switches and sliders.
+ * Drawings the user can play with: board games, quizzes, switches and sliders.
  *
  * Where it fits: the page in the panel (panel/src/play) keeps the real state, checks the rules and answers
  * each tap at once. It tells us two things, through the Mac app:
  *
  *   play.changed  how things stand now, in words. We keep the newest one (PlayMemory).
- *   turn.play     the user did something that Fiever should answer: a move, a right or wrong tap, a launch.
+ *   turn.play     the user did something that Fiever should answer: a move, the end of a quiz, a launch.
  *
  * turn.ts then asks the AI, with the state in a note. So the AI never has to remember a position, and a
  * move that isn't allowed is refused by the page.
