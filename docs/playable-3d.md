@@ -9,6 +9,8 @@ You touch a 3D answer, it reacts at once, and Fiever answers by changing the sam
 | "Let me control a jet engine" | Slide the throttle | Changes it too, when you ask |
 | "How does a heart work?" | Tap any part, then the **Ask** button | Explains that part |
 
+![Noughts and crosses, a quiz on the heart, asking about a part, a jet engine's throttle and a circuit](images/playable-3d.jpg)
+
 Talking still works everywhere. "Put mine in the middle" is the same as a tap on the middle square.
 
 ## The four picks
