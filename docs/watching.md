@@ -133,8 +133,11 @@ is the place. Until then Fiever says it can't hear, and doesn't guess what was s
   [Big Buck Bunny](https://peach.blender.org) (© Blender Foundation, CC BY 3.0).
 - **A moment worth keeping:** anything that stays on for 3 seconds or more, such as a bullet, a finished board or a shot.
 - **The rules:** the app's own Swift code ran on them, on Linux, not a copy of it.
-- **Not measured:** real lectures and real films over hours, how much battery it takes, and answers from a real AI. The
-  numbers above come from screens that were made for testing, so real videos will do somewhat worse.
+- **On a real Mac:** GitHub's Mac watched a pretend lecture and film for a minute with real screenshots. It kept the four
+  finished slides once each and all five shots, and knew the first slide again when it came back. A screenshot took
+  21 ms, and watching took about 6% of one processor core, in a build that isn't optimised, on a small screen.
+- **Not measured:** real lectures and films over hours, battery on a MacBook, and answers from a real AI. The numbers
+  above come from screens that were made for testing, so expect real videos to do somewhat worse.
 
 ## Where the code is
 
