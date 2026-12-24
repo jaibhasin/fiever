@@ -52,9 +52,18 @@ export function defineComponent<I>(config: {
   component: HtmlComponent<I>;
 }): Component;
 
+/** A sum the AI may write inside a statement, as in @Pow(2, 3). The order of the keys in `params` counts. */
+export interface LanguageFunction {
+  name: string;
+  description: string;
+  params: ZodObject;
+  returns: unknown;
+  fn(args: never): unknown;
+}
+
 /** The set of components the AI may use. `extend` gives a new set with more components in it. */
 export interface Library {
-  extend(extension: { components: { add: { component: Component; slots?: string[] }[] } }): Library;
+  extend(extension: { components: { add: { component: Component; slots?: string[] }[] }; functions?: { add: LanguageFunction[] } }): Library;
 }
 
 export const threeLibrary: Library;
