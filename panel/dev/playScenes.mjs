@@ -83,10 +83,11 @@ export const scenes = {
       await wait(900);
       await turnIs("Your turn");
       await tap(0.5, 0.5);
+      await turnIs("Fiever's turn");
       await page.evaluate(() => window.fiever.settled()); // the AI could not be reached
       await wait(1600);
       await turnIs("Your turn");
-      assert.match((await said()).at(-1).note, /Last move: you/);
+      await page.waitForFunction(() => /Last move: you/.test(window.__said.at(-1).note), null, { timeout: 8000 });
       await shot("played without the AI");
     },
   },
