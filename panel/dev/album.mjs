@@ -48,7 +48,9 @@ async function look(name, options) {
     const { stdout } = await run(
       chrome,
       ["--headless=new", `--user-data-dir=${profile}`, "--no-first-run", "--hide-scrollbars", "--allow-file-access-from-files",
-        "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--window-size=760,600", "--timeout=20000", ...options(page)],
+        // A machine without a graphics chip draws in software.
+        ...(process.platform === "linux" ? ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] : []),
+        "--window-size=760,600", "--timeout=20000", ...options(page)],
       { maxBuffer: 1 << 26, timeout: 60_000 },
     );
     return stdout;
@@ -60,12 +62,13 @@ async function look(name, options) {
 const seen = {};
 async function check({ name, kind }) {
   const at = encodeURIComponent(name);
-  const wait = "--virtual-time-budget=9000";
+  const wait = "--virtual-time-budget=9000"; // milliseconds of the page's own clock
+  const longer = "--virtual-time-budget=16000";
   const html = await look(name, (page) => [wait, "--dump-dom", `${page}?check#${at}`]);
   const report = /<script id="seen" type="application\/json">([\s\S]*?)<\/script>/.exec(html)?.[1];
   seen[name] = report ? JSON.parse(report) : ["the page never finished drawing it"];
   await look(name, (page) => [wait, `--screenshot=${join(folder, `${name}.png`)}`, `${page}#${at}`]);
-  if (kind === "values") await look(name, (page) => [wait, `--screenshot=${join(folder, `${name}-far.png`)}`, `${page}?far#${at}`]);
+  if (kind === "values") await look(name, (page) => [longer, `--screenshot=${join(folder, `${name}-far.png`)}`, `${page}?far#${at}`]);
 }
 
 if (chrome) {

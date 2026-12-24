@@ -96,7 +96,20 @@ jobs:
             helper/package-lock.json
       - run: npm ci --prefix panel
       - run: npm ci --prefix helper
-      - run: node helper/dev/try-play.ts --dry
+      - run: node helper/dev/try-play.ts --dry noughts connect heart jet circuit loan cannon
+      - name: Find what is wrong with three bad scenes
+        run: |
+          mkdir bad
+          cat > bad/scenes.json <<'JSON'
+          [{"name": "hidden", "ask": "", "kind": "quiz", "codes": ["root = Stack([fig])", "fig = Figure(\"\", [shell, seed])", "shell = Sphere(1)", "seed = Sphere(0.2)", "quiz = Quiz([[shell, \"Shell\", \"What is outside?\", \"\"], [seed, \"Seed\", \"What is inside?\", \"\"]])"]},
+           {"name": "endless", "ask": "", "kind": "values", "codes": ["root = Stack([fig, row], \"column\")", "$n = 2", "fig = Figure(\"\", [ball])", "ball = Sphere($n / 4)", "row = Stack([s, m], \"row\")", "s = Slider(\"n\", 0, 4, 1, $n, \"Shares\")", "m = Metric(\"Each\", \"NaN \" + $n)"]},
+           {"name": "unknown", "ask": "", "kind": "game", "codes": ["root = Stack([fig])", "fig = Figure(\"\", [ball, thing])", "ball = Sphere(1)", "thing = Spaceship(1)"]}]
+          JSON
+          node panel/dev/album.mjs bad
+          cat bad/seen.json
+          grep "Seed is hidden" bad/seen.json
+          grep "NaN" bad/seen.json
+          grep "skipped" bad/seen.json
       - name: Print two pictures
         if: always()
         run: |
