@@ -292,3 +292,56 @@ describe("Pacer with the saved real replies", () => {
     });
   }
 });
+
+describe("events and values", () => {
+  /** A pacer that takes Move and Find for events, as src/play/play.ts does. */
+  function playing() {
+    const shows: string[] = [];
+    const told: [string, boolean][] = [];
+    const pacer = new Pacer((program) => shows.push(program), undefined, () => {}, (code, isNew) => {
+      told.push([code, isNew]);
+      return /=\s*(Move|Find)\(/.test(code);
+    });
+    pacer.start();
+    pacer.draw(0, "root = Stack([fig])");
+    pacer.draw(0, "$open = 0");
+    pacer.lineStarted(0, 0);
+    pacer.finish();
+    told.length = 0;
+    pacer.start();
+    return { pacer, shows, told };
+  }
+
+  it("tells of an event once, when its sentence starts, and never draws it", () => {
+    const { pacer, shows, told } = playing();
+    pacer.draw(1, 'play1 = Move("b2")');
+    pacer.lineStarted(0, 1);
+    expect(told).toEqual([]);
+    pacer.lineStarted(1, 1);
+    pacer.finish();
+    pacer.start();
+    pacer.draw(0, "ball = Sphere(1)");
+    pacer.lineStarted(0, 0);
+    expect(told).toEqual([['play1 = Move("b2")', false], ["ball = Sphere(1)", false]]);
+    expect(shows.at(-1)).toBe("root = Stack([fig])\n$open = 0\nball = Sphere(1)");
+  });
+
+  it("still sees a new drawing when a value or an event comes before root", () => {
+    const { pacer, shows } = playing();
+    pacer.draw(0, "$throttle = 1");
+    pacer.draw(0, 'f = Find(valve, "Where is it?")');
+    pacer.draw(0, "root = Stack([engine])");
+    pacer.lineStarted(0, 0);
+    expect(shows.at(-1)).toBe("$throttle = 1\nroot = Stack([engine])");
+  });
+
+  it("does nothing for an event when nothing was ever drawn", () => {
+    const shows: string[] = [];
+    const pacer = new Pacer((program) => shows.push(program), undefined, () => {}, () => true);
+    pacer.start();
+    pacer.draw(0, 'play1 = Move("a1")');
+    pacer.lineStarted(0, 0);
+    pacer.finish();
+    expect(shows).toEqual([]);
+  });
+});
