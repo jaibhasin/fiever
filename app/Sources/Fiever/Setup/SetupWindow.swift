@@ -28,6 +28,7 @@ final class SetupModel {
       ?? .first(
         keysAreIn: settings.keysAreIn, microphone: allowed.microphone, accessibility: allowed.accessibility,
         screen: allowed.screenRecording)
+    noteTime()
   }
 
   var canGoOn: Bool {
@@ -38,28 +39,41 @@ final class SetupModel {
 
   func goOn() {
     guard canGoOn else { return }
-    guard page == .ready else { return page = page.next }
+    guard page == .ready else {
+      page = page.next
+      return noteTime()
+    }
+    settings.usage?.changeSetup { $0.left() }
     settings.store.setupIsOpen = false  // closing the window at the question must not bring setup back
     if settings.usage != nil, settings.store.sharesUsage == nil { asksAboutUsage = true } else { onFinished() }
   }
 
-  /// "Sure" or "No thanks". It is asked once. Settings > General has the switch.
+  /// "Share counts" or "No thanks". It is asked once. Settings > General has the switch.
   func answerAboutUsage(_ yes: Bool) {
     settings.usage?.allow(yes)
-    if yes {
-      settings.usage?.count(
-        .setUp(ai: settings.chosenModel.service == .anthropic ? .anthropic : .openai, seesScreen: settings.permissions.screenRecording))
-    }
+    if yes { settings.usage?.countSetup(service: settings.chosenModel.service, seesScreen: settings.permissions.screenRecording) }
     onFinished()
   }
 
-  func goBack() { page = page.previous ?? page }
+  func goBack() {
+    page = page.previous ?? page
+    noteTime()
+  }
+
+  /// How long each page takes, kept on this Mac until the question at the end (UsageSetup).
+  private func noteTime() { settings.usage?.changeSetup { $0.opened(page) } }
+
+  /// The window closed. Closed at the question, that is no answer, and so a no to what was kept.
+  func closed() {
+    if asksAboutUsage { settings.usage?.forgetSetup() } else { settings.usage?.changeSetup { $0.left() } }
+  }
 }
 
 @MainActor
 final class SetupWindow: NSObject, NSWindowDelegate {
   private let settings: SettingsModel
   private var window: NSWindow?
+  private var model: SetupModel?
 
   init(settings: SettingsModel) { self.settings = settings }
 
@@ -68,6 +82,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
       settings.startFirstRun()
       let model = SetupModel(settings: settings)
       model.onFinished = { [weak self] in self?.finish() }
+      self.model = model
       let new = Self.make(model)
       new.delegate = self
       window = new
@@ -86,7 +101,8 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     settings.closed()
-    window = nil
+    model?.closed()
+    (window, model) = (nil, nil)
     NSApp.setActivationPolicy(.accessory)
   }
 

@@ -11,15 +11,15 @@ struct UsageQuestion: View {
 
   var body: some View {
     SetupPageLayout(
-      title: "Can I tell Jai what's working?",
-      text: "Jai is the one person who builds me. Counts, like which features\nyou use and how fast I answer, would show what to fix next.", iconSize: 96
+      title: "Help make Fiever better?",
+      text: "Share simple counts, like which features get used\nand how fast answers come. They show what to improve next.", iconSize: 96
     ) {
       VStack(spacing: 24) {
-        Label("Never what you say, what I answer or what's on your screen.", systemImage: "lock")
+        Label("Never what you say, what's on your screen or your keys.", systemImage: "lock")
           .font(.system(size: 14, weight: .medium))
         HStack(spacing: 12) {
           choice("No thanks", false)
-          choice("Sure", true)
+          choice("Share counts", true)
         }
         UsageDetailsButton()
       }
@@ -44,23 +44,30 @@ struct UsageDetailsButton: View {
   }
 }
 
-/// The whole list, from the same file that decides what can be sent.
+/// The whole list, from the same file that decides what can be sent. Each group is one sentence, and
+/// opens to show every detail.
 struct UsageDetails: View {
   @Environment(\.dismiss) private var dismiss
+  @State private var open: String?
+
+  /// `open`: only for the snapshot pictures, the group that is already open.
+  init(open: String? = nil) { _open = State(initialValue: open) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text("What's shared if you say yes").font(.title2.weight(.bold)).padding([.horizontal, .top], 24).padding(.bottom, 14)
+    VStack(spacing: 0) {
       ScrollView {
-        VStack(alignment: .leading, spacing: 14) {
-          ForEach(UsageEvent.explained, id: \.title) { line($0.title, $0.text) }
-          Divider()
-          line("With each count", UsageEvent.explainedAlways)
-          line("Never", UsageEvent.explainedNever)
-          line("Where it goes", "To PostHog, a service in the EU that adds the counts up.")
+        VStack(alignment: .leading, spacing: 18) {
+          Text("What's shared").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+          SetupCard {
+            ForEach(UsageGroup.all) { group in
+              UsageGroupRow(group: group, isOpen: open == group.id) { open = open == group.id ? nil : group.id }
+            }
+          }
+          note("lock", "Never", UsageGroup.never)
+          note("circle.grid.2x1", "Only roughly", UsageGroup.roughly)
+          note("arrow.up.right", "Where it goes", UsageGroup.always)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
+        .padding(24)
       }
       Divider()
       HStack {
@@ -69,13 +76,63 @@ struct UsageDetails: View {
       }
       .padding(16)
     }
-    .frame(width: 460, height: 480)
+    .frame(width: 500, height: 560)
   }
 
-  private func line(_ title: String, _ text: String) -> some View {
-    VStack(alignment: .leading, spacing: 3) {
-      Text(title).font(.system(size: 13, weight: .semibold))
-      Text(text).font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+  private func note(_ symbol: String, _ title: String, _ text: String) -> some View {
+    UsageLine(symbol: symbol, title: title, text: text).padding(.horizontal, 16)
+  }
+}
+
+private struct UsageGroupRow: View {
+  let group: UsageGroup
+  let isOpen: Bool
+  let toggle: () -> Void
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.25), toggle) } label: {
+        HStack(spacing: 12) {
+          UsageLine(symbol: group.symbol, title: group.title, text: group.text)
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(.tertiary)
+            .rotationEffect(.degrees(isOpen ? 90 : 0))
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityValue(isOpen ? "Open" : "Closed")
+      if isOpen {
+        VStack(alignment: .leading, spacing: 6) {
+          if group.events.contains(.opened) { detail("that Fiever was opened") }
+          ForEach(group.details, id: \.self) { detail($0.plain) }
+        }
+        .padding(.leading, 36)
+        .transition(.opacity)
+      }
     }
+  }
+
+  private func detail(_ text: String) -> some View {
+    Text(text.prefix(1).uppercased() + text.dropFirst()).font(.system(size: 12)).foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+}
+
+private struct UsageLine: View {
+  let symbol: String
+  let title: String
+  let text: String
+
+  var body: some View {
+    HStack(alignment: .firstTextBaseline, spacing: 12) {
+      Image(systemName: symbol).font(.system(size: 14)).foregroundStyle(.secondary).frame(width: 24).accessibilityHidden(true)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(title).font(.system(size: 13, weight: .semibold))
+        Text(text).font(.system(size: 12.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .multilineTextAlignment(.leading)
   }
 }
