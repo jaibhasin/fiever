@@ -241,10 +241,10 @@ private struct Story {
   #expect(book.newDay(100) == [.weeks: 0, .slips: 0])
   #expect(book.newDay(100) == nil)
   book.slipped(4)
-  #expect(book.isFirstToday("the list in the notch"))
-  #expect(!book.isFirstToday("the list in the notch"))
+  #expect(book.isFirstToday("the list in the notch") == true)
+  #expect(book.isFirstToday("the list in the notch") == false)
   #expect(book.newDay(115) == [.weeks: 2, .slips: 4])
-  #expect(book.isFirstToday("the list in the notch"))
+  #expect(book.isFirstToday("the list in the notch") == true)
   #expect(UsageBook.day(Date(timeIntervalSince1970: 86_400 - 60), in: TimeZone(secondsFromGMT: 3600)!) == 1)
 }
 
