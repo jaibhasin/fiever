@@ -28,6 +28,9 @@ enum Mover {
       : "It works best from there, and you can eject the download afterwards."
     alert.addButton(withTitle: isUpdate ? "Replace" : "Move to Applications")
     alert.addButton(withTitle: "Not Now")
+    // An app without a Dock icon can end up behind the others, and nobody would see the question.
+    NSApp.setActivationPolicy(.regular)
+    defer { NSApp.setActivationPolicy(.accessory) }
     NSApp.activate()
     guard alert.runModal() == .alertFirstButtonReturn else { return false }
 

@@ -29,18 +29,40 @@ within() { # seconds, then a command: tries once a second until it works
 }
 # A Mac that nobody watches can leave a script waiting on a question for minutes, so give each 10 seconds.
 script() { perl -e 'alarm 10; exec @ARGV' osascript "$@"; }
-# Everything the app's front window says, and a click on one of its buttons.
-words() { script -e 'tell application "System Events" to tell process "Fiever" to get {name, value, description} of entire contents of window 1' 2>&1; }
+# Everything the app's front window says, one thing a line, and a click on one of its buttons.
+words() {
+  script <<'APPLESCRIPT' 2>&1
+tell application "System Events" to tell process "Fiever"
+  set found to ""
+  set everything to entire contents of window 1
+  repeat with one in everything
+    try
+      set found to found & (name of one as text) & linefeed
+    end try
+    try
+      set found to found & (value of one as text) & linefeed
+    end try
+    try
+      set found to found & (description of one as text) & linefeed
+    end try
+  end repeat
+  return found
+end tell
+APPLESCRIPT
+}
 says() { words | grep -qF "$1"; }
 click() {
   script - "$1" <<'APPLESCRIPT'
 on run {wanted}
   tell application "System Events" to tell process "Fiever"
-    repeat with one in (entire contents of window 1)
-      if class of one is button and (name of one is wanted or description of one is wanted) then
-        click one
-        return "clicked " & wanted
-      end if
+    set everything to entire contents of window 1
+    repeat with one in everything
+      try
+        if role of one is "AXButton" and (name of one is wanted or description of one is wanted) then
+          click one
+          return "clicked " & wanted
+        end if
+      end try
     end repeat
   end tell
   error "no button " & wanted
@@ -97,7 +119,7 @@ printf 'sk_made_up_by_the_test_0123456789' | pbcopy
 script -e 'tell application "System Events" to keystroke "v" using command down'
 check "a wrong key is checked with Sarvam and refused" within 20 says "know this key"
 picture 5-wrong-key
-echo "The window says: $(words | tr ',' '\n' | grep -v 'missing value' | sort -u | tr '\n' '|' | cut -c1-1500)"
+echo "The window says: $(words | grep -v 'missing value' | awk 'NF && !seen[$0]++' | tr '\n' '|' | cut -c1-1500)"
 
 # ---- closed halfway, it carries on next time ----
 script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 3
