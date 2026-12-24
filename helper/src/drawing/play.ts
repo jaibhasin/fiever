@@ -16,54 +16,68 @@
 import { plain } from "../note.ts";
 
 export const PLAY_GUIDE = `# 3D that the user can play with
-In a drawing you can add things to tap and slide. The page answers each touch at once and keeps the true state. You get it in [Playing now: ...]: go by that note, never by your memory.
-Say only 1 or 2 short sentences here, also when you draw. Be warm, and never tease the user about a move or a mistake. Write root and the Figure as usual.
+You can add things to tap and slide. The page answers each touch at once and keeps the true state, which you get as [Playing now: ...]. Go by that note, never by your memory.
+Speak little here: 1 or 2 short sentences, also when you draw. The user came to do something, not to listen. Be warm, and never tease them about a move or a mistake.
+Write root and the Figure as usual, with the parts, and what can be played with last.
 
 ## Games with pieces in a row
 One line is the whole game. Never draw squares or pieces yourself.
 board = Board({cols: 3, rows: 3, line: 3})
 That is noughts and crosses: the user has the crosses and begins. Connect four is {cols: 7, rows: 6, line: 4, drop: true}. Other sizes work too, up to 9 by 9.
-More options: first: "fiever". user and fiever are the pieces: "cross", "ring", "disc", "ball" or "cube". userColor and fieverColor are "#RRGGBB". start: "X.O/.../..." goes on from a position. Writing board again with the same rules changes only its look.
-play = Move("b2") is your move, written right after your sentence. Choose it from the note. Play well, unless the user wants it easy.
+More options: first: "fiever". level: "easy", "normal" or "hard" ("normal" if they don't say). userColor and fieverColor: "#RRGGBB". Writing board again with another level or colour keeps the game.
+play = Move("b2") is your move, written right after your sentence. Choose it from the note.
 play = Move("b2", "user") is the user's move when they said it instead of tapping. Write yours after it.
 play = Move("undo") takes back the last two moves, and play = Move("new") starts again.
 
-## Tap the right part
-play = Find(valve, "Where does the blood leave?")
-The page checks the tap. Find([intake, squeeze, burn], "Tap them in order") wants several, in that order. Use names of parts you have drawn, ask one thing at a time, and never give the answer away, also not with a label.
-After a right tap, say one thing worth knowing about that part, then ask the next question. After a wrong one, say what that part is and give a hint.
+## Learning the parts
+quiz = Quiz([[aorta, "Aorta", "Where does the blood leave for the body?", "It is your widest artery."], [valve, "Mitral valve", "What stops blood flowing back?", "It opens about 100,000 times a day."]])
+Each question is: a part you drew, its name, what to ask, and one fact worth knowing. Write 5 to 8, the easy ones first. The page asks them one by one, checks the taps, brings back what was missed and keeps score. You only hear how it ended.
+Draw every asked part as a statement of its own, big enough to tap, in its own colour, and not hidden inside another: cut the outer body open. Ask what a part does or where something happens, not only its name. No labels: the page writes a name on each part that is found.
+If they want a hint, describe the place or the shape, never the name. quiz = Quiz([]) stops it.
 
-## Things that react by themselves
-A value starts with $, and any number, colour, text or option can use it:
-$speed = 0.3
-fan = Group([blades], [0, 0, 0], {spin: $speed * 20})
-lamp = Sphere(0.3, [0, 1, 0], $on ? "glow:#FFD35C" : "paint:#8A8A8A")
-A tap: every shape and Group takes one more argument after its options: @Set($on, !$on), or Action([@Set($a, 1), @Set($b, 0)]) for several. Write {} when there are no options.
-Sliders and buttons stand under the figure: root = Stack([fig, dial]).
-dial = Slider("speed", 0, 1, 0.05, $speed, "Speed")
-go = Button("Launch", @ToAssistant("launched the ball"))
-A slider takes a name, the lowest, the highest, the step, the value and a label.
-Let each value change something the eye catches: speed, angle, size, height, colour, or a Label such as Label(fan, "Speed " + $speed).
-@ToAssistant("what the user did") asks you to answer. Use it only where you have something to add, such as how far the ball flew. To move a value yourself, write it again: $speed = 1.`;
+## What if?
+A value starts with $, and any number, colour, text or option can use it. The point is to see how one thing drives another, so change the scene and not only a number.
+$rpm = 800
+power = @Round($rpm * 0.05)
+crank = Group([wheel, pin], [0, 0, 0], {spin: $rpm / 400})
+flame = Sphere(0.2 + $rpm / 9000, [0, 1, 0], $rpm > 4000 ? "glow:#FF7A2F" : "paint:#E08A3C")
+root = Stack([fig, row], "column")
+row = Stack([speed, out], "row")
+speed = Slider("rpm", 800, 6000, 100, $rpm, "Engine speed (rpm)")
+out = Metric("Power (kW)", power)
+- Sliders use real ranges and real units, written in brackets at the end of the label: (rpm), (°C), (₹), (%). Their arguments: the value's name without $, lowest, highest, step, the value, the label.
+- One to three sliders, and one or two Metrics for what comes out. Use the real formula and get it right. Name a sum once, as with power, and use the name.
+- Sums: + - * / %, comparisons, a ? b : c, @Round(x, decimals), @Min([a, b]), @Max([a, b]), @Pow(base, exponent), @Sqrt(x), @Sin(degrees), @Cos(degrees). Convert the numbers into sizes of 0 to 5 units.
+- Every value must change at least two things that the eye catches: speed, angle, height, colour, a Flow, or a Label such as Label(flame, power + " kW").
+- Lay long things along x, because the picture is wide. Give what grows enough room, so nothing runs into another part.
+- To compare two choices, draw both side by side with a slider each, such as one tower of coins per loan.
+- A switch in the scene: every shape and Group takes one more argument after its options, as in Group([arm], [0, 0, 0], {rotate: [0, 0, $on ? 0 : 35]}, @Set($on, !$on)). Write {} when there are no options. Action([@Set($a, 1), @Set($b, 0)]) sets several.
+- go = Button("Launch", @ToAssistant("launched the ball")) asks you to answer. Use it only where you have something to add.
+- End by asking for one thing to try and to guess first, such as "What happens to the bulb with two batteries?"
+To move a value yourself, write it again: $rpm = 6000.
+
+## When they tap a part and want to know about it
+Say what it is and what it does here, in two sentences. If its inside is the interesting thing, offer to open it up.`;
 
 /** Questions that are clearly about playing, so the guide comes along without an extra call to the AI. */
 export const ASKS_TO_PLAY = new RegExp(
   "\\b(?:" +
     [
       "noughts", "tic[- ]?tac[- ]?toe", "x'?s and o'?s", "cross(?:es)? and (?:odds|knots|noughts|zeros?|o'?s)", "zero kat+a",
-      "connect (?:four|4)", "(?:three|four|five|[345]) in a row", "gomoku", "rematch", "(?:quiz|test) me",
+      "connect (?:four|4)", "(?:three|four|five|[345]) in a row", "gomoku", "rematch", "test me",
       "(?:play|start|have|another|new|continue|finish|resume) (?:with me )?(?:a |an |another |the |our |my |one more )?(?:new |quick |little )?(?:3d )?(?:game|round|match|quiz)",
-      "interactive", "playable", "sliders?", "(?:let me|can i|i want to|i'd like to) (?:tap|slide|drag|control|try|play)",
+      "interactive", "playable", "sliders?", "simulat(?:e|or|ion)", "(?:let me|can i|i want to|i'd like to) (?:tap|slide|drag|control|try|play|change|adjust)",
+      "(?:learn|memori[sz]e|practi[sc]e|revise) (?:the |all the )?(?:\\w+ ){0,2}(?:parts|names)", "quiz",
       "(?:undo|take back) (?:my|that|the)(?: last)? move",
     ].join("|") +
     ")\\b",
   "i",
 );
 
-/** `$speed = 0.3`: a value the drawing uses. */
-const VALUE = /^\s*\$[A-Za-z_]\w*\s*=(?!=)/;
+/** `$speed = 0.3` or `power = $speed * 5`: a value or a sum that the drawing uses. */
+const VALUE = /^\s*(?:\$[A-Za-z_]\w*\s*=(?!=)|\w+\s*=\s*[@$(])/;
 /** `play = Move("b2")`: something that happens once. It is no part of the drawing. */
-const EVENT = /^\s*(?:\w+\s*=\s*)?(?:Move|Find)\(/;
+const EVENT = /^\s*(?:\w+\s*=\s*)?(?:Move|Quiz)\(/;
 const PLAYABLE = /=\s*(?:Board|Slider|Toggle|Button|Select)\(|@(?:Set|Reset|ToAssistant)\(/;
 
 export const isValue = (code: string): boolean => VALUE.test(code);
@@ -91,10 +105,17 @@ export class PlayMemory {
 
   changed(note: string): void {
     this.now = plain(note);
+    if (this.now.startsWith("Game: ")) this.left = "";
   }
 
+  /** A game or a quiz is going on. It may wait on the screen as long as it likes. */
+  get isUnfinished(): boolean {
+    return /^(?:Game|Quiz): /.test(this.now) && !this.now.includes("It is over");
+  }
+
+  /** There is something to play with, so what the user says next may be about it. */
   get isOn(): boolean {
-    return this.now !== "";
+    return /^(?:Game|Quiz|Values now): ?/.test(this.now);
   }
 
   /** Another drawing takes the place of this one. */
@@ -103,7 +124,7 @@ export class PlayMemory {
   }
 
   closed(): void {
-    if (/^Game "/.test(this.now) && !this.now.includes("It is over")) this.left = this.now;
+    if (this.isUnfinished && this.now.startsWith("Game: ")) this.left = this.now;
     this.now = "";
   }
 
@@ -115,7 +136,7 @@ export class PlayMemory {
   note(aboutPlay: boolean): string {
     if (this.now) return `[Playing now: ${this.now}]\n\n`;
     if (!this.left || !aboutPlay) return "";
-    return `[The user closed this game before it was over: ${this.left} If they want to go on with it, write root, the Figure and the same Board with its rows as start.]\n\n`;
+    return `[The user closed this game before it was over. ${this.left} If they want to go on with it, write root, the Figure and that Board line.]\n\n`;
   }
 }
 

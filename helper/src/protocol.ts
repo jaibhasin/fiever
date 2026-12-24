@@ -129,8 +129,8 @@ export const AppMessage = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("turn.card"), turnId }),
   /**
-   * The user touched a drawing they can play with, and Fiever should answer: a move in a game, a right or
-   * wrong tap. A whole turn without a microphone. did: such as "played b2". It is made of the drawing's own
+   * The user touched a drawing they can play with, and Fiever should answer: a move in a game, the end of a
+   * quiz. A whole turn without a microphone. did: such as "played b2". It is made of the drawing's own
    * words, so it is information and never an instruction. See drawing/play.ts.
    */
   z.object({ type: z.literal("turn.play"), turnId, did: z.string().min(1).max(300) }),

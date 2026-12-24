@@ -21,10 +21,10 @@ export type ReplyPart = { say: string } | { draw: string; line: number };
 const MAX_DRAWING_CHARS = 4000;
 
 // A drawing line starts like this: an optional $, a name, "=", then a Component( with a capital. A value
-// of the drawing is one too, whatever it is set to: $speed = 0.3.
-const DRAWING_START = /^(?:\$?\w+\s*=\s*[A-Z]\w*\(|\$[A-Za-z_]\w*\s*=\s*[^\s=])/;
+// of the drawing is one too, whatever it is set to ($speed = 0.3), and so is a sum (power = $speed * 5).
+const DRAWING_START = /^(?:\$?\w+\s*=\s*[A-Z]\w*\(|\$[A-Za-z_]\w*\s*=\s*[^\s=]|\w+\s*=\s*[@$(])/;
 // A pen line or a move needs no name of its own, because nothing else points at it: Circle(btn).
-const WITHOUT_NAME = /^(Connect|Callout|Spotlight|Circle|Keep|Order|Move|Find)\(/;
+const WITHOUT_NAME = /^(Connect|Callout|Spotlight|Circle|Keep|Order|Move|Quiz)\(/;
 // Not a drawing and not speech either, so it is dropped:
 const NO_NAME = /^[A-Z]\w*\(/; //                   Flow([[0, 0, 0]])  (a statement without a name)
 const BARE_ASSIGNMENT = /^\$?\w+\s*=\s*[^\s=]*$/; // x = 5             (nothing to draw)

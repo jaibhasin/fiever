@@ -413,8 +413,10 @@ export class TurnRunner {
     const now = this.deps.now?.() ?? Date.now();
     if (this.lastTalk !== undefined && now - this.lastTalk > IDLE_RESET_MS && !this.isWaitingForReply()) {
       this.forgetTalk();
-      // A half-played game may wait on the screen as long as it likes.
-      if (!this.play.isOn) this.drawing.clear();
+      if (!this.play.isUnfinished) {
+        this.drawing.clear();
+        this.play.replaced();
+      }
     }
     this.lastTalk = now;
   }
@@ -586,6 +588,14 @@ export class TurnRunner {
     return { type: "turn.done", turnId: turn.id };
   }
 
+  /** What the model is asked, with the pictures that belong to it. */
+  private ask(turn: Turn): { content: string; images: ReturnType<typeof describeScreen>["images"] } {
+    if (turn.card) return { content: AFTER_CARD, images: [] };
+    if (turn.play !== undefined) return { content: askAfterTap(turn.play), images: [] };
+    if (turn.typed) return { content: `The user replied: ${turn.question}`, images: [] };
+    return describeScreen(turn.screen, turn.question);
+  }
+
   /** Ask for an opening line if this answer is likely to be drawn. It must never hold the turn up. */
   private startOpening(turn: Turn): void {
     const write = this.deps.opening;
@@ -667,13 +677,14 @@ export class TurnRunner {
     const messages: ChatMessage[] = past.flatMap(pastExchange);
     // Only the newest question carries the screen and the drawing as it looks now, so old
     // snapshots and drawings are neither sent nor paid for again.
-    const { content, images } = turn.card ? { content: AFTER_CARD, images: [] } : turn.play !== undefined ? { content: askAfterTap(turn.play), images: [] } : turn.typed ? { content: `The user replied: ${turn.question}`, images: [] } : describeScreen(turn.screen, turn.question);
+    const { content, images } = this.ask(turn);
     const drawing = this.drawing.statements();
     const onPanel = drawing.length > 0 ? `[Your drawing on the panel now:\n${drawing.join("\n")}]\n\n` : "";
-    // The groups that come with this question. A drawing that can be touched always brings its guide.
+    // The groups that come with this question. What can be played with always brings its guide,
+    // because a tap has no tools to open it with.
     const { abilities } = this.deps;
     const ready = turn.card || turn.walk ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
-    if (!turn.card && !turn.walk && isPlayable(drawing)) ready.add("play");
+    if (turn.play !== undefined || (!turn.card && !turn.walk && (this.play.isOn || isPlayable(drawing)))) ready.add("play");
     const playing = turn.walk ? "" : `${this.play.note(ready.has("play"))}${guidesOf(ready)}`;
     if (turn.walk) {
       messages.push({ role: "user", content: turn.question, images });
@@ -708,7 +719,9 @@ export class TurnRunner {
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
     const effort = (round: number) =>
-      turn.walk || turn.card || turn.play !== undefined ? "low" : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 });
+      turn.walk || turn.card || turn.play !== undefined
+        ? "low"
+        : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 || ready.has("play") });
     // After the last round the tools stay listed but are off, so the model has to answer.
     const ask = (round: number) =>
       withTimeLimit({
@@ -998,10 +1011,11 @@ export class TurnRunner {
  * One remembered exchange as the model gets it back. The opening line is left out: the model didn't
  * write it, and would start copying it into its own answers. It stays only if nothing else was heard.
  */
-function pastExchange({ question, lines, drew, penLines, opened }: Exchange): ChatMessage[] {
+function pastExchange({ question, lines, drew, penLines, opened, play }: Exchange): ChatMessage[] {
   const own = opened && lines.length > 1 ? lines.slice(1) : lines;
   return [
-    { role: "user", content: question },
+    // The words of a tap come from the drawing, so they must never look like something the user said.
+    { role: "user", content: play ? `[The user touched your drawing. They ${plain(question)}.]` : question },
     { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) },
   ];
 }

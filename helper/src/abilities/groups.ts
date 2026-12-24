@@ -54,7 +54,7 @@ export const GROUPS = {
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
   play: {
-    about: "make your 3D something the user can touch: noughts and crosses, connect four, a quiz about its parts, switches and sliders",
+    about: "let the user play, learn or try out in your 3D: board games, a quiz on the parts, or sliders with real numbers for what-if questions, such as loans, engines, circuits",
     asks: ASKS_TO_PLAY,
     guide: PLAY_GUIDE,
   },
