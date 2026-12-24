@@ -33,6 +33,9 @@ const routes = {
   "/clip.html": async () => ["text/html", (await readFile(`${panel}clip.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
   "/clip.css": async () => ["text/css", await readFile(`${panel}clip.css`)],
   "/clip.js": async () => ["text/javascript", await bundle(`${panel}src/clip/page.ts`)],
+  // For dev/play.mjs. It also needs to know where a part is on the page, to tap it.
+  "/play.html": async () => ["text/html", (await readFile(`${panel}dev/play.html`, "utf8")).replace('src="page.js"', 'src="play.js"')],
+  "/play.js": async () => ["text/javascript", await bundle(`${panel}dev/play.ts`)],
   "/desktop.html": async () => ["text/html", await readFile(`${panel}dev/desktop.html`)],
   "/desktop.js": async () => ["text/javascript", await bundle(`${panel}dev/desktop.ts`, "esm")],
   "/screenhelp.jpg": async () => ["image/jpeg", await readFile(`${panel}../helper/dev/screenhelp.jpg`)],

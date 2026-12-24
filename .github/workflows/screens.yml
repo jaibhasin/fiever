@@ -39,6 +39,12 @@ jobs:
           PRINT_SCREENS=1 node dev/screens.mjs screens
           # Every saved use case on a pretend Mac screen (dev/desktop.html).
           if ls dev/replies/case-*.txt >/dev/null 2>&1; then PRINT_SCREENS=1 node dev/cases.mjs screens/cases; fi
+      # Taps, plays and slides, with a check of what the page tells the app (dev/play.mjs).
+      - name: Play the scenes you can touch
+        if: always()
+        run: |
+          curl -s -o /dev/null http://127.0.0.1:5211/ || (node dev/serve.mjs & sleep 2)
+          PRINT_SCREENS=1 VIDEO=1 node dev/play.mjs screens/play
       - uses: actions/upload-artifact@v4
         with:
           name: screens

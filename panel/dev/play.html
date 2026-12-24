@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- play.html: the real panel page with nothing around it, for dev/play.mjs, which plays, taps and takes
+     pictures. Development only. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Fiever play</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      html { background: linear-gradient(135deg, #b9c7d6, #d9cfc4); }
+      @media (prefers-color-scheme: dark) { html { background: linear-gradient(135deg, #1f2630, #33302c); } }
+    </style>
+  </head>
+  <body>
+    <div id="stage"></div>
+    <div id="guide"></div>
+    <script>
+      // Stands in for the Mac app: it notes what the page says.
+      window.__said = [];
+      window.webkit = { messageHandlers: { fiever: { postMessage: (m) => m.play && window.__said.push(m.play) } } };
+    </script>
+    <script src="page.js"></script>
+  </body>
+</html>
