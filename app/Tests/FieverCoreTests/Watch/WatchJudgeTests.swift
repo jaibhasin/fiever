@@ -11,7 +11,8 @@ private struct Canvas {
   var pixels: [UInt8]
 
   init(_ background: (UInt8, UInt8, UInt8) = (255, 255, 255)) {
-    pixels = (0..<WatchLook.width * WatchLook.height).flatMap { _ in [background.0, background.1, background.2, 255] }
+    pixels = [UInt8](repeating: background.0, count: WatchLook.width * WatchLook.height * 4)
+    if background.1 != background.0 || background.2 != background.0 { box(0, 0, WatchLook.width, WatchLook.height, background) }
   }
 
   mutating func dot(_ x: Int, _ y: Int, _ colour: (UInt8, UInt8, UInt8)) {
@@ -57,6 +58,9 @@ private func filmShot(_ number: Int, _ time: Int) -> WatchLook {
   return canvas.look
 }
 
+/// The same screen for some seconds. Made once, because making a look takes long in a debug build.
+private func stay(_ canvas: Canvas, _ seconds: Int) -> [WatchLook] { Array(repeating: canvas.look, count: seconds) }
+
 /// Everything the judge wanted while it saw `looks`, one a second.
 private struct Kept {
   var pages: [(keep: WatchJudge.PageKeep, takenAt: Int, since: Double)] = []
@@ -74,106 +78,107 @@ private struct Kept {
   }
 }
 
-@Test func aSlideThatGrowsIsKeptOnceWhenItIsComplete() {
-  let looks = (0..<30).map { slide(1, lines: $0 / 7).look } + (0..<10).map { _ in slide(2, lines: 1).look }
-  let kept = Kept(looks)
-  #expect(kept.pages.map(\.keep) == [.new(0)])
-  // The fifth stage began at 28, and one more look made sure that it holds still.
-  #expect(kept.pages.first.map { $0.takenAt >= 28 } == true)
-  #expect(kept.pages.first.map { $0.since <= 2 } == true)
-  #expect(kept.shots.isEmpty)
-}
-
-@Test func aBlinkingCursorOrAClockIsNothingNew() {
-  let looks = (0..<60).map { second in
-    var page = slide(1, lines: 5)
-    page.box(200, 90, 1, 8, second % 2 == 0 ? (0, 0, 0) : (255, 255, 255))
-    page.write(second, line: 15, letters: 3, left: 350)
-    return page.look
+/// One after another: each is a lot of work in a debug build, and other tests watch the clock.
+@Suite(.serialized) struct WatchJudgeTests {
+  @Test func aSlideThatGrowsIsKeptOnceWhenItIsComplete() {
+    let looks = (0..<5).flatMap { stay(slide(1, lines: $0), 4) } + stay(slide(2, lines: 1), 4)
+    let kept = Kept(looks)
+    #expect(kept.pages.map(\.keep) == [.new(0)])
+    // The fifth stage began at 16, and one more look made sure that it holds still.
+    #expect(kept.pages.first.map { $0.takenAt >= 16 } == true)
+    #expect(kept.pages.first.map { $0.since <= 2 } == true)
+    #expect(kept.shots.isEmpty)
   }
-  let kept = Kept(looks)
-  #expect(kept.pages.isEmpty)
-  #expect(kept.shots.isEmpty)
-  #expect(kept.judge.lastChange < 5)
-}
 
-@Test func aFaceBesideTheSlidesDoesNotCount() {
-  let looks = (0..<80).map { second in
-    var page = slide(1 + second / 20, lines: 4)
-    // It sways and talks, on about a twentieth of the screen.
-    page.box(300, 150, 72, 72, (70, 80, 100))
-    page.box(315 + second * 7 % 13, 160 + second * 5 % 9, 34, 40, (210, 160, 130))
-    page.box(325 + second * 7 % 13, 185 + second * 5 % 9, 12, 2 + second * 3 % 8, (110, 40, 40))
-    return page.look
+  @Test func aBlinkingCursorOrAClockIsNothingNew() {
+    let looks = (0..<25).map { second in
+      var page = slide(1, lines: 5)
+      page.box(200, 90, 1, 8, second % 2 == 0 ? (0, 0, 0) : (255, 255, 255))
+      page.write(second, line: 15, letters: 3, left: 350)
+      return page.look
+    }
+    let kept = Kept(looks)
+    #expect(kept.pages.isEmpty)
+    #expect(kept.shots.isEmpty)
+    #expect(kept.judge.lastChange < 5)
   }
-  let kept = Kept(looks)
-  #expect(kept.pages.map(\.keep) == [.new(0), .new(1), .new(2)])
-  #expect(kept.shots.count <= 1)
-}
 
-@Test func writingTooSlowToSeeIsStillKept() {
-  // One letter more every three seconds: no two looks in a row differ by more than a letter.
-  let looks = (0..<150).map { second in
-    var board = Canvas()
-    for line in 0..<5 { board.write(line, line: line, letters: max(0, min(10, second / 3 - line * 10))) }
-    return board.look
+  @Test func aFaceBesideTheSlidesDoesNotCount() {
+    let looks = (0..<32).map { second in
+      var page = slide(1 + second / 8, lines: 4)
+      // It sways and talks, on about a twentieth of the screen.
+      page.box(300, 150, 72, 72, (70, 80, 100))
+      page.box(315 + second * 7 % 13, 160 + second * 5 % 9, 34, 40, (210, 160, 130))
+      page.box(325 + second * 7 % 13, 185 + second * 5 % 9, 12, 2 + second * 3 % 8, (110, 40, 40))
+      return page.look
+    }
+    let kept = Kept(looks)
+    #expect(kept.pages.map(\.keep) == [.new(0), .new(1), .new(2)])
+    #expect(kept.shots.count <= 1)
   }
-  let wiped = (0..<5).map { _ in slide(3, lines: 5).look }
-  let kept = Kept(looks + wiped)
-  #expect(kept.pages.count == 1)
-  #expect(kept.pages.first.map { $0.takenAt >= 125 } == true)
-}
 
-@Test func anEditorIsRecognisedAfterALookAtTheBrowser() {
-  func stay(_ page: Canvas, _ seconds: Int) -> [WatchLook] { (0..<seconds).map { _ in page.look } }
-  let editor = slide(1, lines: 9)
-  let more = slide(1, lines: 10)
-  let kept = Kept(stay(editor, 15) + stay(slide(2, lines: 6), 15) + stay(editor, 15) + stay(slide(3, lines: 6), 15) + stay(more, 15) + stay(slide(4, lines: 2), 5))
-  #expect(kept.pages.map(\.keep) == [.new(0), .new(1), .again(0), .new(2), .replace(0)])
-}
+  @Test func writingTooSlowToSeeIsStillKept() {
+    // One letter more each second: no two looks in a row differ by more than a letter.
+    let looks = (0..<40).map { second in
+      var board = Canvas()
+      for line in 0..<4 { board.write(line, line: line, letters: max(0, min(10, second - line * 10))) }
+      return board.look
+    }
+    let wiped = stay(slide(3, lines: 5), 4)
+    let kept = Kept(looks + wiped)
+    #expect(kept.pages.count == 1)
+    #expect(kept.pages.first.map { $0.takenAt >= 32 } == true)
+  }
 
-@Test func aFilmGivesOnePictureForEachShot() {
-  // Shots of eight seconds.
-  let kept = Kept((0..<80).map { filmShot($0 / 8, $0) })
-  let shots = Set(kept.shots.map { $0 / 8 })
-  #expect(shots.count >= 9)
-  #expect(kept.shots.count <= 12)
-}
+  @Test func anEditorIsRecognisedAfterALookAtTheBrowser() {
+    let editor = slide(1, lines: 9)
+    let more = slide(1, lines: 10)
+    let kept = Kept(stay(editor, 12) + stay(slide(2, lines: 6), 12) + stay(editor, 12) + stay(slide(3, lines: 6), 12) + stay(more, 12) + stay(slide(4, lines: 2), 4))
+    #expect(kept.pages.map(\.keep) == [.new(0), .new(1), .again(0), .new(2), .replace(0)])
+  }
 
-@Test func aFranticTrailerCannotFillTheAlbum() {
-  // Another shot every second, for two minutes.
-  let kept = Kept((0..<120).map { filmShot($0, $0) })
-  #expect(kept.shots.count <= 120 / Int(WatchJudge.shotEvery) + Int(WatchJudge.shotsInStock) + 1)
-  for (one, next) in zip(kept.shots, kept.shots.dropFirst()) { #expect(next - one >= Int(WatchJudge.shotGap)) }
-}
+  @Test func aFilmGivesOnePictureForEachShot() {
+    // Shots of eight seconds.
+    let kept = Kept((0..<40).map { filmShot($0 / 8, $0) })
+    #expect(Set(kept.shots.map { $0 / 8 }) == [0, 1, 2, 3, 4])
+    #expect(kept.shots.count <= 7)
+  }
 
-@Test func aLongShotIsKeptNowAndThen() {
-  let kept = Kept((0..<100).map { filmShot(1, $0) })
-  #expect((3...7).contains(kept.shots.count))
-}
+  @Test func aFranticTrailerCannotFillTheAlbum() {
+    // Another shot every second, for most of a minute.
+    let kept = Kept((0..<50).map { filmShot($0, $0) })
+    #expect(kept.shots.count <= 50 / Int(WatchJudge.shotEvery) + Int(WatchJudge.shotsInStock) + 1)
+    for (one, next) in zip(kept.shots, kept.shots.dropFirst()) { #expect(next - one >= Int(WatchJudge.shotGap)) }
+  }
 
-@Test func theMomentTheKeysGoDownCountsAsKept() {
-  var judge = WatchJudge()
-  for second in 0..<10 { _ = judge.see(filmShot(1, second), at: Double(second)) }
-  #expect(judge.isFilm)
-  _ = judge.see(filmShot(2, 10), at: 10)
-  judge.keptLast(at: 10)
-  // The same shot goes on: nothing new.
-  let next = (11..<16).map { judge.see(filmShot(2, $0), at: Double($0)).keepShot }
-  #expect(!next.contains(true))
-}
+  @Test func aLongShotIsKeptNowAndThen() {
+    let kept = Kept((0..<45).map { filmShot(1, $0) })
+    #expect((2...4).contains(kept.shots.count))
+  }
 
-@Test func blackScreensAreNoticedAndNeverKept() {
-  let black = Canvas((0, 0, 0)).look
-  #expect(black.isBlank)
-  #expect(black.blackShare == 1)
-  #expect(slide(1, lines: 3).look.blackShare < 0.05)
-  // A dark film is dark, not black.
-  #expect(Canvas((9, 8, 12)).look.blackShare == 0)
-  let kept = Kept((0..<10).map { _ in slide(1, lines: 4).look } + (0..<20).map { _ in black } + (0..<10).map { _ in slide(2, lines: 4).look })
-  #expect(kept.pages.map(\.keep) == [.new(0)])
-}
+  @Test func theMomentTheKeysGoDownCountsAsKept() {
+    var judge = WatchJudge()
+    for second in 0..<10 { _ = judge.see(filmShot(1, second), at: Double(second)) }
+    #expect(judge.isFilm)
+    _ = judge.see(filmShot(2, 10), at: 10)
+    judge.keptLast(at: 10)
+    // The same shot goes on: nothing new.
+    let next = (11..<16).map { judge.see(filmShot(2, $0), at: Double($0)).keepShot }
+    #expect(!next.contains(true))
+  }
 
-@Test func aLookNeedsTheRightNumberOfDots() {
-  #expect(WatchLook(pixels: [1, 2, 3]) == nil)
+  @Test func blackScreensAreNoticedAndNeverKept() {
+    let black = Canvas((0, 0, 0)).look
+    #expect(black.isBlank)
+    #expect(black.blackShare == 1)
+    #expect(slide(1, lines: 3).look.blackShare < 0.05)
+    // A dark film is dark, not black.
+    #expect(Canvas((9, 8, 12)).look.blackShare == 0)
+    let kept = Kept(stay(slide(1, lines: 4), 6) + Array(repeating: black, count: 10) + stay(slide(2, lines: 4), 4))
+    #expect(kept.pages.map(\.keep) == [.new(0)])
+  }
+
+  @Test func aLookNeedsTheRightNumberOfDots() {
+    #expect(WatchLook(pixels: [1, 2, 3]) == nil)
+  }
 }
