@@ -143,7 +143,7 @@ final class SettingsStore {
     didSet { defaults.set(setupIsOpen, forKey: "setupIsOpen") }
   }
 
-  /// Whether Fiever may count how it is used (Usage.swift). Nil until the user has answered.
+  /// Whether Fiever may count how it is used (Usage/UsageList.swift). Nil until the user has answered.
   var sharesUsage: Bool? {
     didSet { defaults.set(sharesUsage, forKey: "sharesUsage") }
   }
