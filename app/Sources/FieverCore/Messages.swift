@@ -145,6 +145,7 @@ private enum Field: String, CodingKey {
   case jobId, textBox, summary
   case options, entries
   case item, windows, widgets
+  case did, note
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
@@ -165,6 +166,10 @@ public enum AppMessage: Equatable, Sendable {
   case turnText(turnId: String, text: String)
   /// A clicked card has finished: Fiever says what came of it, without being asked.
   case turnCard(turnId: String)
+  /// The user touched a drawing they can play with, and Fiever should answer. did: such as "played b2".
+  case turnPlay(turnId: String, did: String)
+  /// How such a drawing stands now, in words for the AI. Starts nothing.
+  case playChanged(note: String)
   /// Delete the saved conversation.
   case historyClear
   /// Start a fresh session: drop active context while keeping memory files and the Recent list.
@@ -206,6 +211,8 @@ extension AppMessage: Codable {
     case turnEnd = "turn.end"
     case turnText = "turn.text"
     case turnCard = "turn.card"
+    case turnPlay = "turn.play"
+    case playChanged = "play.changed"
     case historyClear = "history.clear"
     case sessionReset = "session.reset"
     case turnScreen = "turn.screen"
@@ -281,6 +288,10 @@ extension AppMessage: Codable {
       self = .turnText(turnId: try box.decode(String.self, forKey: .turnId), text: try box.decode(String.self, forKey: .text))
     case .turnCard:
       self = .turnCard(turnId: try box.decode(String.self, forKey: .turnId))
+    case .turnPlay:
+      self = .turnPlay(turnId: try box.decode(String.self, forKey: .turnId), did: try box.decode(String.self, forKey: .did))
+    case .playChanged:
+      self = .playChanged(note: try box.decode(String.self, forKey: .note))
     case .historyClear:
       self = .historyClear
     case .sessionReset:
@@ -336,6 +347,13 @@ extension AppMessage: Codable {
       try box.encode(Kind.turnText, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
       try box.encode(text, forKey: .text)
+    case .turnPlay(let turnId, let did):
+      try box.encode(Kind.turnPlay, forKey: .type)
+      try box.encode(turnId, forKey: .turnId)
+      try box.encode(did, forKey: .did)
+    case .playChanged(let note):
+      try box.encode(Kind.playChanged, forKey: .type)
+      try box.encode(note, forKey: .note)
     case .turnCard(let turnId):
       try box.encode(Kind.turnCard, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
