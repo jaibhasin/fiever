@@ -7,6 +7,7 @@
 // The keys in the Keychain move the first time they are read (KeychainStore). Nothing is deleted
 // under the old name except the folder, which is moved, not copied.
 
+import FieverCore
 import Foundation
 
 enum OldName {
@@ -14,6 +15,7 @@ enum OldName {
   static let keychainService = "app.fievur.mac"
 
   static func moveOver() {
+    guard !AppCopy.current.isTrial else { return }
     let support = URL.applicationSupportDirectory
     let old = support.appending(path: "Fievur")
     let new = support.appending(path: "Fiever")

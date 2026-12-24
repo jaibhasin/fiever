@@ -33,19 +33,16 @@ final class HelperProcess {
     resting = false
     generation += 1
     let current = generation
-    guard let node = Bundle.main.object(forInfoDictionaryKey: "FieverNodePath") as? String,
-      let script = Bundle.main.resourceURL?.appending(path: "helper/src/main.ts")
-    else {
+    let copy = AppCopy.current
+    guard let node = copy.node else {
       onStopped(true)
       return
     }
     let process = Process()
-    process.executableURL = URL(filePath: node)
-    process.arguments = [script.path]
+    process.executableURL = node
+    process.arguments = [copy.helper.path]
     // A short list of our own, so the helper doesn't inherit unrelated settings or secrets.
-    var environment = ["HOME": NSHomeDirectory(), "PATH": "/usr/bin:/bin"]
-    environment["FIEVER_ENV_FILE"] = SettingsStore.envFile
-    process.environment = environment
+    process.environment = copy.helperEnvironment(home: NSHomeDirectory(), envFile: SettingsStore.envFile)
 
     let stdin = Pipe()
     let stdout = Pipe()
@@ -139,9 +136,8 @@ final class HelperProcess {
   }
 
   private static func openLog() -> FileHandle {
-    let folder = URL.libraryDirectory.appending(path: "Logs/Fiever")
-    let file = folder.appending(path: "helper.log")
-    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let file = AppCopy.current.log
+    try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
     let size = (try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? Int) ?? 0
     // Start afresh when there is no log yet, or when it has grown past 1 MB.
     if size == 0 || size > 1_000_000 { try? Data().write(to: file) }

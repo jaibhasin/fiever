@@ -32,30 +32,36 @@ struct AccountsPane: View {
       Section("Optional") {
         ForEach(model.optionalKeys, id: \.self) { KeyRow(service: $0, model: model) }
       }
-      Section {
-        LabeledContent {
-          if model.gmailConnected {
-            Button("Disconnect") { model.signOutOfGmail() }
-          } else {
-            Text("Not connected")
-          }
-        } label: {
-          Text("Gmail")
-          Text("Reads your mail when you ask, and writes drafts. It never sends.")
-        }
-      } footer: {
-        Text(
-          model.gmailConnected
-            ? "Disconnecting signs Fiever out and removes its access at Google."
-            : "To connect, ask Fiever about your mail and sign in on the page it opens.")
-      }
+      // Gmail needs a Google app of one's own in the .env file, which a downloaded copy doesn't read.
+      if !AppCopy.current.isDownload { gmail }
     }
     .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.editing)
     .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.keys.results)
   }
+
+  private var gmail: some View {
+    Section {
+      LabeledContent {
+        if model.gmailConnected {
+          Button("Disconnect") { model.signOutOfGmail() }
+        } else {
+          Text("Not connected")
+        }
+      } label: {
+        Text("Gmail")
+        Text("Reads your mail when you ask, and writes drafts. It never sends.")
+      }
+    } footer: {
+      Text(
+        model.gmailConnected
+          ? "Disconnecting signs Fiever out and removes its access at Google."
+          : "To connect, ask Fiever about your mail and sign in on the page it opens.")
+    }
+  }
 }
 
-private struct KeyRow: View {
+/// Also used by the first run (Setup/SetupView.swift).
+struct KeyRow: View {
   let service: KeyService
   let model: SettingsModel
   @State private var isRemoving = false
@@ -136,7 +142,7 @@ private struct KeyRow: View {
 }
 
 /// A coloured symbol and quiet words.
-private struct MarkStyle: LabelStyle {
+struct MarkStyle: LabelStyle {
   let color: Color
 
   func makeBody(configuration: Configuration) -> some View {
@@ -191,6 +197,11 @@ private struct KeyBox: View {
       .font(.callout)
     }
     .onAppear { isFocused = true }
+    // While a page of the first run fades in, macOS lets go of the cursor again.
+    .task {
+      try? await Task.sleep(for: .milliseconds(400))
+      isFocused = true
+    }
   }
 
   private func submit() {

@@ -37,6 +37,7 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - Keys are kept in your Mac's Keychain. Each one goes only to its own service.
 - Settings asks each service whether its key works, when you open Settings and when you add a key. Nothing
   else is sent, and it costs nothing.
+- The first run checks a key the same way, before it saves it. A key that is refused is never saved.
 - Pressing play beside a voice sends one ready-made sentence to Sarvam or Fish Audio, like a very short answer.
 
 ## What it remembers
@@ -53,6 +54,13 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
   drawing, the words and Fiever's own voice, about a quarter of a megabyte each. Your question, your voice, your
   screen and your red marks are not in there, and so never in a clip. **Clear** deletes these too.
 - A clip is made on your Mac, with no upload. Fiever saves it to Downloads when you click, and never posts it.
+
+## When something goes wrong
+
+- **Report a Problem…** in the menu opens a GitHub page with Fiever's version, the commit it was built from and your macOS
+  version filled in, and shows you `helper.log`. Nothing is sent until you post it, and everyone can read what you post.
+- That log holds times and error codes, never your words, your screen or a key.
+- To remove everything Fiever keeps, see [Removing Fiever](download.md#removing-fiever).
 
 ## What subagents can do
 

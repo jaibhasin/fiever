@@ -39,7 +39,7 @@ export function messageFor(error: unknown): string {
     case "bad_key":
       return `${name} didn't accept your key. Check it in Settings.`;
     case "limit":
-      return `You've reached your ${name} limit.`;
+      return `Your ${name} account is out of credit, or at its limit.`;
     case "refused":
       return `${name} refused the request. Try another model or voice in Settings.`;
     case "flagged": // Its safety check said no, often by mistake, so other words may well work.
