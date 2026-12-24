@@ -200,7 +200,7 @@ export class Board {
   /** Take back the user's last piece, and Fiever's answer to it. False if there is none. */
   undo(): boolean {
     if (!this.canUndo()) return false;
-    const last = this.played.findLastIndex(({ side }) => side === "user");
+    const last = this.played.map(({ side }) => side).lastIndexOf("user");
     for (const { cell } of this.played.splice(last)) this.grid[cell] = undefined;
     return true;
   }

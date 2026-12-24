@@ -180,14 +180,14 @@ export class Play {
 
   /** The program for the renderer: every Board line becomes its squares and pieces. */
   program(text: string): string {
-    const codes = text.split("\n");
+    const codes = text.split("\n").filter((code) => !isEvent(code));
     this.labels = labelsIn(codes);
     this.canTouch = codes.some((code) => TAPPABLE.test(code) || CONTROL.test(code));
     const line = codes.find((code) => BOARD.test(code));
-    if (!line) return text;
+    if (!line) return codes.join("\n");
     if (this.board?.name !== nameOf(line)) this.newBoard(line);
     const board = this.board;
-    if (!board) return text;
+    if (!board) return codes.join("\n");
     const uses = new RegExp(`\\b${board.name}\\b`);
     // Lying flat it is seen from above, and an upright one almost from the front.
     const view = `{tilt: ${board.rules.drop ? 9 : 47}}`;
