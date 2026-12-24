@@ -6,7 +6,7 @@ import Foundation
 import Security
 
 enum KeychainStore {
-  private static var item: [String: Any] { item(service: "app.fiever.mac") }
+  private static var item: [String: Any] { item(service: AppCopy.current.keychainService) }
 
   private static func item(service: String) -> [String: Any] { [
     kSecClass as String: kSecClassGenericPassword,
@@ -17,7 +17,7 @@ enum KeychainStore {
   static func load() -> ApiKeys {
     if let keys = read(item) { return keys }
     // Saved when the app was called Fievur: move them to the new name.
-    guard let keys = read(item(service: OldName.keychainService)) else { return ApiKeys() }
+    guard !AppCopy.current.isTrial, let keys = read(item(service: OldName.keychainService)) else { return ApiKeys() }
     _ = save(keys)
     return keys
   }
