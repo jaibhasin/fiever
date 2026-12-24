@@ -71,6 +71,11 @@ const anchors = z.array(anchor).min(1).max(6);
 const penWords = z.string().min(1).max(60);
 export const PEN_STYLES = ["pen", "dotted", "subtle"] as const;
 
+/** A stretch of time while watching along, in seconds since it began. */
+const watchTime = z.object({ from: z.number().nonnegative(), to: z.number().nonnegative() });
+/** A picture that was kept while watching along, or a sheet with several, and when each was on. */
+const watchedPicture = z.object({ jpeg: z.base64(), times: z.array(watchTime).min(1).max(12) });
+
 /** One canvas line of the answer, as docs/canvas.md describes it. `id` is the line's own name. */
 const canvasItem = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("spot"), id: anchor, box }),
@@ -177,6 +182,19 @@ export const AppMessage = z.discriminatedUnion("type", [
       )
       .max(12)
       .optional(),
+    /**
+     * Only while Fiever watches along (docs/watching.md): for how many seconds, how many pictures can be
+     * looked back at, and the last few things that were on, small, oldest first. black: most of the
+     * screen has been pure black, so a player may be hiding its picture.
+     */
+    watch: z
+      .object({
+        seconds: z.number().nonnegative(),
+        kept: z.number().int().nonnegative(),
+        black: z.literal(true).optional(),
+        recent: z.array(watchedPicture).max(3),
+      })
+      .optional(),
   }),
   /** linesPlayed: how many spoken lines the user heard, so we remember only those. */
   z.object({ type: z.literal("turn.cancel"), turnId, linesPlayed: line }),
@@ -254,6 +272,8 @@ export const AppMessage = z.discriminatedUnion("type", [
   }),
   /** The user ended the walkthrough: Esc, the Stop pill, or ten minutes away from the Mac. */
   z.object({ type: z.literal("walk.stop"), walkId, why: z.enum(["esc", "button", "idle"]) }),
+  /** The answer to watch.look with the same id. No picture: nothing was kept, or watching is off. */
+  z.object({ type: z.literal("watch.looked"), id: z.string(), picture: watchedPicture.optional() }),
   /** What became of a card that waited for the user's click. text: what a script or command printed. */
   z.object({
     type: z.literal("app.outcome"),
@@ -313,6 +333,8 @@ export const HelperMessage = z.discriminatedUnion("type", [
   }),
   /** Nobody waits for this answer any more. */
   z.object({ type: z.literal("places.cancel"), id: z.string() }),
+  /** What was on the screen between these seconds of watching along? The app answers with watch.looked. */
+  z.object({ type: z.literal("watch.look"), id: z.string(), from: z.number().nonnegative(), to: z.number().nonnegative() }),
   /** Play this YouTube video in its own window. It starts when the answer has been spoken. */
   z.object({
     type: z.literal("video.play"),
@@ -416,6 +438,8 @@ export const HelperMessage = z.discriminatedUnion("type", [
         at: z.object({ x: z.number().min(0).max(1000), y: z.number().min(0).max(1000) }).optional(),
         size: z.enum(WIDGET_RESIZES).optional(),
       }),
+      /** Watch the screen along with the user, or stop. */
+      z.object({ kind: z.literal("watch"), on: z.boolean() }),
       /** Times are local, such as "2026-12-20T18:00". A date alone means all day. */
       z.object({ kind: z.literal("reminder"), title: z.string().min(1).max(200), at: localTime.optional() }),
       z.object({

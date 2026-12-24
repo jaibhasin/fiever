@@ -42,7 +42,8 @@ public struct Ask: Equatable, Sendable {
 public func permission(for action: AppAction) -> Permission {
   switch action {
   // Fiever's own widgets are only windows it opened itself, and any of them can be asked for again.
-  case .type, .openApp, .playTrack, .music, .volume, .windows, .widgets:
+  // Watching looks at the same screen a question does, says so under the notch, and obeys the same settings.
+  case .type, .openApp, .playTrack, .music, .volume, .windows, .widgets, .watch:
     return .free
   // Added items get a card with Undo, because a misheard time is easy to fix. Nobody is invited.
   case .reminder, .event, .note, .readCalendar, .readReminders, .tabs, .goToTab:

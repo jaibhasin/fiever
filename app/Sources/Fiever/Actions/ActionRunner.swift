@@ -21,6 +21,9 @@ final class ActionRunner {
   /// Changes Fiever's own widgets. AppController connects it to WidgetDesk.
   var changeWidgets: (WidgetChange) -> ActionResult = { _ in ActionResult(.failed) }
 
+  /// Starts or stops watching along. AppController connects it to WatchTogether.
+  var watch: (Bool) -> ActionResult = { _ in ActionResult(.failed) }
+
   private let cards = ActionCards()
   private let planner = Planner()
   /// Actions the helper gave up on before they started. They never run.
@@ -74,6 +77,7 @@ final class ActionRunner {
     case .volume(let percent): return await AppControl.setVolume(percent)
     case .windows(let moves): return await WindowMover.arrange(moves)
     case .widgets(let change): return changeWidgets(change)
+    case .watch(let on): return watch(on)
     case .reminder(let title, let at): return added(await planner.addReminder(title: title, at: at))
     case .event(let title, let from, let to, let place): return added(await planner.addEvent(title: title, from: from, to: to, place: place))
     case .note(let title, let text): return added(await planner.addNote(title: title, text: text))

@@ -66,10 +66,12 @@ public struct Screen: Equatable, Sendable {
   public var windows: [ScreenWindow]?
   /// Fiever's own drawings, video and build cards that are open. Nil when there are none.
   public var widgets: [OpenWidget]?
+  /// While Fiever watches along: the last few things that were on. Nil when it doesn't.
+  public var watch: WatchNews?
 
   public init(
     status: ScreenStatus, app: String? = nil, images: [Snapshot] = [], textBox: TextBox? = nil,
-    windows: [ScreenWindow]? = nil, widgets: [OpenWidget]? = nil
+    windows: [ScreenWindow]? = nil, widgets: [OpenWidget]? = nil, watch: WatchNews? = nil
   ) {
     self.status = status
     self.app = app
@@ -77,6 +79,7 @@ public struct Screen: Equatable, Sendable {
     self.textBox = textBox
     self.windows = windows
     self.widgets = widgets
+    self.watch = watch
   }
 }
 
@@ -144,7 +147,7 @@ private enum Field: String, CodingKey {
   case jobs, button, text
   case jobId, textBox, summary
   case options, entries
-  case item, windows, widgets
+  case item, windows, widgets, watch, to, picture
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
@@ -196,6 +199,8 @@ public enum AppMessage: Equatable, Sendable {
   case walkNext(turnId: String, WalkReport)
   /// The user ended the walkthrough on the Mac.
   case walkStop(walkId: String, why: WalkStopReason)
+  /// The answer to watchLook with the same id. Nil when nothing was kept, or watching is off.
+  case watchLooked(id: String, picture: WatchedPicture?)
 }
 
 extension AppMessage: Codable {
@@ -221,6 +226,7 @@ extension AppMessage: Codable {
     case appOutcome = "app.outcome"
     case walkNext = "walk.next"
     case walkStop = "walk.stop"
+    case watchLooked = "watch.looked"
   }
 
   public init(from decoder: any Decoder) throws {
@@ -246,6 +252,9 @@ extension AppMessage: Codable {
     case .walkStop:
       self = .walkStop(
         walkId: try box.decode(String.self, forKey: .walkId), why: try box.decode(WalkStopReason.self, forKey: .why))
+    case .watchLooked:
+      self = .watchLooked(
+        id: try box.decode(String.self, forKey: .id), picture: try box.decodeIfPresent(WatchedPicture.self, forKey: .picture))
     case .widgetClosed:
       self = .widgetClosed(id: try box.decode(String.self, forKey: .id))
     case .googleDisconnect:
@@ -294,7 +303,8 @@ extension AppMessage: Codable {
           images: try box.decode([Snapshot].self, forKey: .images),
           textBox: try box.decodeIfPresent(TextBox.self, forKey: .textBox),
           windows: try box.decodeIfPresent([ScreenWindow].self, forKey: .windows),
-          widgets: try box.decodeIfPresent([OpenWidget].self, forKey: .widgets)))
+          widgets: try box.decodeIfPresent([OpenWidget].self, forKey: .widgets),
+          watch: try box.decodeIfPresent(WatchNews.self, forKey: .watch)))
     case .turnCancel:
       self = .turnCancel(
         turnId: try box.decode(String.self, forKey: .turnId),
@@ -352,6 +362,7 @@ extension AppMessage: Codable {
       try box.encodeIfPresent(screen.textBox, forKey: .textBox)
       try box.encodeIfPresent(screen.windows, forKey: .windows)
       try box.encodeIfPresent(screen.widgets, forKey: .widgets)
+      try box.encodeIfPresent(screen.watch, forKey: .watch)
     case .turnCancel(let turnId, let linesPlayed):
       try box.encode(Kind.turnCancel, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
@@ -406,6 +417,10 @@ extension AppMessage: Codable {
       try box.encode(Kind.walkStop, forKey: .type)
       try box.encode(walkId, forKey: .walkId)
       try box.encode(why, forKey: .why)
+    case .watchLooked(let id, let picture):
+      try box.encode(Kind.watchLooked, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encodeIfPresent(picture, forKey: .picture)
     }
   }
 }
@@ -460,6 +475,9 @@ public enum HelperMessage: Equatable, Sendable {
   case walkLook(turnId: String, walkId: String)
   /// The walkthrough is over. It belongs to no turn, because it can end after its turn did.
   case walkEnd(walkId: String, reason: WalkEndReason)
+  /// The AI wants to see what was on between these times, in seconds since watching began. Answered by
+  /// watchLooked. It belongs to no turn, like placesFind.
+  case watchLook(id: String, from: Double, to: Double)
   /// One short sentence for the notch, such as "Can't reach Sarvam. Using your Mac's voice." It
   /// belongs to no turn, and an answer that is going on just carries on.
   case notice(message: String)
@@ -497,6 +515,7 @@ extension HelperMessage: Codable {
     case walkStep = "walk.step"
     case walkLook = "walk.look"
     case walkEnd = "walk.end"
+    case watchLook = "watch.look"
     case notice
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
@@ -532,6 +551,11 @@ extension HelperMessage: Codable {
     case .placesCancel:
       self = .placesCancel(id: try box.decode(String.self, forKey: .id))
       return
+    case .watchLook:
+      self = .watchLook(
+        id: try box.decode(String.self, forKey: .id), from: try box.decode(Double.self, forKey: .from),
+        to: try box.decode(Double.self, forKey: .to))
+      return
     case .widgetUpdate:
       self = .widgetUpdate(
         LiveWidget(
@@ -560,7 +584,7 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd, .watchLook:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -674,6 +698,11 @@ extension HelperMessage: Codable {
     case .placesCancel(let id):
       try start(.placesCancel, nil)
       try box.encode(id, forKey: .id)
+    case .watchLook(let id, let from, let to):
+      try start(.watchLook, nil)
+      try box.encode(id, forKey: .id)
+      try box.encode(from, forKey: .from)
+      try box.encode(to, forKey: .to)
     case .widgetUpdate(let widget):
       try start(.widgetUpdate, nil)
       try box.encode(widget.id, forKey: .id)
