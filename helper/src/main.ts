@@ -363,6 +363,12 @@ function handle(message: AppMessage): void {
     case "turn.card":
       void runner.cardDone(message.turnId);
       break;
+    case "turn.play":
+      void runner.played(message.turnId, message.did);
+      break;
+    case "play.changed":
+      runner.playChanged(message.note);
+      break;
     case "history.clear":
       conversations.clear();
       sendHistory();
