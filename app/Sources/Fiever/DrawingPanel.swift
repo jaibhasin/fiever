@@ -15,6 +15,8 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
+  /// The user is playing in the drawing. note: how it stands now. did: what Fiever should answer, if anything.
+  var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
 
@@ -39,6 +41,7 @@ final class DrawingPanel {
       let window = WidgetWindow(corner: corner)
       window.onClosed = { [weak self] in self?.slotClosed(corner.rawValue) }
       window.onOpen = { [weak self] in self?.onOpen($0) }
+      window.onPlay = { [weak self] in self?.onPlay($0, $1) }
       window.onAnchorsChanged = { [weak self] in self?.onAnchorsChanged() }
       return window
     }
@@ -201,6 +204,11 @@ final class DrawingPanel {
     turnStarted = false
   }
 
+  /// Fiever is quiet again. A game in which it still owes a move then makes one by itself.
+  func settled() {
+    for slot in activeSlots { windows[slot].settled() }
+  }
+
   func showPhoto(number: Int, mime: String, data: Data) {
     turnPhotos.append((number: number, mime: mime, data: data))
     for slot in activeSlots {
@@ -318,6 +326,7 @@ final class DrawingPanel {
 private final class WidgetWindow: NSPanel {
   var onClosed: () -> Void = {}
   var onOpen: (Int) -> Void = { _ in }
+  var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
 
   /// Frames this window must not cover, given by DrawingPanel.
   var taken: () -> [CGRect] = { [] }
@@ -357,6 +366,8 @@ private final class WidgetWindow: NSPanel {
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
   private var moveWatch: [NSObjectProtocol] = []
+  /// Tells the page where the pointer is, so 3D parts can light up under it.
+  private var pointer: PointerWatcher?
 
   private struct Call {
     let script: String
@@ -508,6 +519,10 @@ private final class WidgetWindow: NSPanel {
     call("window.fiever.finish()")
   }
 
+  func settled() {
+    call("window.fiever.settled()")
+  }
+
   func showPhoto(number: Int, mime: String, data: Data) {
     guard Self.photoTypes.contains(mime) else { return }
     let address = "data:\(mime);base64,\(data.base64EncodedString())"
@@ -548,6 +563,12 @@ private final class WidgetWindow: NSPanel {
     web.autoresizingMask = [.width, .height]
     web.underPageBackgroundColor = .clear
     web.setValue(false, forKey: "drawsBackground")
+
+    pointer = PointerWatcher(over: web) { [weak self] point in
+      // Only a 3D figure has anything that lights up.
+      guard let self, self.lastLoneFigure, self.pageIsReady, !self.crashed else { return }
+      self.run(Call(script: "window.fiever.hover(x, y)", values: ["x": Double(point?.x ?? -1), "y": Double(point?.y ?? -1)]))
+    }
 
     let bar = DragBar(
       frame: CGRect(x: 0, y: content.bounds.maxY - Self.barHeight, width: content.bounds.width, height: Self.barHeight))
@@ -658,6 +679,11 @@ extension WidgetWindow: WKScriptMessageHandler {
     if let note = message.body as? [String: Any] {
       if let number = note["open"] as? Int {
         onOpen(number)
+        return
+      }
+      if let play = note["play"] as? [String: Any], let now = play["note"] as? String {
+        let did = (play["did"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
+        onPlay(String(now.prefix(1400)), did)
         return
       }
       if let parts = note["anchors"] as? [String: Any] {

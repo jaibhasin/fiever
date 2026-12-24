@@ -180,6 +180,13 @@ final class AppController {
       }
     }
     panel.onOpen = { [weak self] in self?.openCard($0) }
+    panel.onPlay = { [weak self] note, did in
+      guard let self else { return }
+      _ = self.helper.send(.playChanged(note: note))  // first, so the answer already knows how things stand
+      guard let did else { return }
+      self.message = nil
+      self.handle(.played(did))
+    }
     video.onMessage = { [weak self] in self?.show($0) }
     live.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: id)) }
     dock.actions.press = { [weak self] id, button in _ = self?.helper.send(.jobDo(id: id, button: button)) }
@@ -469,8 +476,10 @@ final class AppController {
     events.append(event)
     guard !working else { return }
     working = true
+    var wasBusy = machine.state != .idle
     while !events.isEmpty {
       let effects = machine.handle(events.removeFirst())
+      wasBusy = wasBusy || machine.state != .idle
       // The new state goes first, so a video that starts with this event already knows Fiever is quiet.
       if state != machine.state {
         state = machine.state
@@ -481,6 +490,7 @@ final class AppController {
       for effect in effects { perform(effect) }
     }
     working = false
+    if wasBusy, machine.state == .idle { panel.settled() }
     resumeWalk()
     keepTake()
     refreshShownState()
