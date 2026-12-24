@@ -151,27 +151,33 @@ private struct KeysPage: View {
     ) {
       VStack(spacing: 14) {
         SetupCard {
-          ForEach(model.neededKeys, id: \.self) { service in
-            VStack(alignment: .leading, spacing: 8) {
-              KeyRow(service: service, model: model)
-              if model.editing == service, let hint = hint(service) {
-                Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-              }
-            }
-          }
+          ForEach(model.neededKeys, id: \.self) { row($0) }
         }
-        HStack {
-          Label("Kept in your Mac's Keychain", systemImage: "lock").foregroundStyle(.secondary)
-          Spacer()
-          let other = usesClaude ? KeyService.openai : .anthropic
-          Button(usesClaude ? "Use GPT instead" : "Use Claude instead") { model.answer(with: other) }.buttonStyle(.link)
-        }
-        .font(.callout)
-        .padding(.horizontal, 4)
+        underneath
       }
       .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.editing)
       .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: model.keys.results)
     }
+  }
+
+  private func row(_ service: KeyService) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      KeyRow(service: service, model: model)
+      if model.editing == service, let words = hint(service) {
+        Text(words).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  private var underneath: some View {
+    HStack {
+      Label("Kept in your Mac's Keychain", systemImage: "lock").foregroundStyle(.secondary)
+      Spacer()
+      Button(usesClaude ? "Use GPT instead" : "Use Claude instead") { model.answer(with: usesClaude ? .openai : .anthropic) }
+        .buttonStyle(.link)
+    }
+    .font(.callout)
+    .padding(.horizontal, 4)
   }
 
   private var usesClaude: Bool { model.chosenModel.service == .anthropic }
@@ -221,9 +227,9 @@ private struct PermissionRow: View {
   let text: String
   let isAllowed: Bool
   let button: String
-  let action: () -> Void
+  let action: @MainActor () -> Void
   /// For someone who closed macOS's request, when the button already does something else.
-  var openList: (() -> Void)?
+  var openList: (@MainActor () -> Void)?
 
   var body: some View {
     HStack(spacing: 14) {
