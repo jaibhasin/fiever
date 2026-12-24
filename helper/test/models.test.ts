@@ -496,6 +496,45 @@ describe("continuing after tools", () => {
       },
     ]);
   });
+
+  // Looking back at a picture from earlier (abilities/watch.ts).
+  const lookedBack = (asked: ToolCalls): ChatMessage[] => [
+    { role: "user", content: "what was that?" },
+    { role: "tools", asked, results: [{ id: "c1", text: "From 1:00.", images: [{ jpeg: "AAAA", caption: "Then." }] }] },
+  ];
+  const requestBody = async (id: string, keys: object, reply: () => Response) => {
+    const fetch = vi.fn(async () => reply());
+    await collectAll(createModel(id, keys, { fetch }), undefined, lookedBack({ calls: [], replay: [] }), { tools: [TOOL] });
+    return JSON.parse(String((fetch.mock.calls[0] as unknown as [unknown, RequestInit])[1].body));
+  };
+
+  it("openai: a result can hold a picture", async () => {
+    const body = await requestBody("gpt-6-luna", { openai: "k" }, () => sse(openaiEvents(["Done."])));
+    expect(body.input.at(-1)).toEqual({
+      type: "function_call_output",
+      call_id: "c1",
+      output: [
+        { type: "input_text", text: "From 1:00." },
+        { type: "input_text", text: "Then." },
+        { type: "input_image", image_url: "data:image/jpeg;base64,AAAA", detail: "high" },
+      ],
+    });
+  });
+
+  it("anthropic: a result can hold a picture", async () => {
+    const body = await requestBody("claude-sonnet-5-5", { anthropic: "k" }, () => sse(anthropicEvents(["Done."])));
+    expect(body.messages.at(-1).content).toEqual([
+      {
+        type: "tool_result",
+        tool_use_id: "c1",
+        content: [
+          { type: "text", text: "From 1:00." },
+          { type: "text", text: "Then." },
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "AAAA" } },
+        ],
+      },
+    ]);
+  });
 });
 
 describe("tools opened in the middle of a conversation", () => {

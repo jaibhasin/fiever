@@ -6,7 +6,7 @@
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { ServiceError, problemForStatus } from "../errors.ts";
-import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
+import type { ChatImage, ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
 
 function toServiceError(error: unknown): ServiceError {
   if (error instanceof ServiceError) return error;
@@ -28,10 +28,10 @@ function toAnthropic(message: ChatMessage): Anthropic.Beta.BetaMessageParam[] {
       { role: "assistant", content: message.asked.replay as Anthropic.Beta.BetaContentBlockParam[] },
       {
         role: "user",
-        content: message.results.map(({ id, text }) => ({
+        content: message.results.map(({ id, text, images }) => ({
           type: "tool_result" as const,
           tool_use_id: id,
-          content: text,
+          content: images?.length ? [{ type: "text" as const, text }, ...images.flatMap(toImageBlocks)] : text,
         })),
       },
     ];
@@ -53,16 +53,18 @@ function toAnthropic(message: ChatMessage): Anthropic.Beta.BetaMessageParam[] {
     {
       role,
       content: [
-        ...images.flatMap(({ jpeg, caption }) => [
-          { type: "text" as const, text: caption },
-          {
-            type: "image" as const,
-            source: { type: "base64" as const, media_type: "image/jpeg" as const, data: jpeg },
-          },
-        ]),
+        ...images.flatMap(toImageBlocks),
         { type: "text", text: content },
       ],
     },
+  ];
+}
+
+/** A picture with its caption in front. */
+function toImageBlocks({ jpeg, caption }: ChatImage) {
+  return [
+    { type: "text" as const, text: caption },
+    { type: "image" as const, source: { type: "base64" as const, media_type: "image/jpeg" as const, data: jpeg } },
   ];
 }
 

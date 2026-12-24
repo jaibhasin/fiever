@@ -46,7 +46,7 @@ import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
 import { messageFor, ServiceError } from "./errors.ts";
 import type { Service } from "./errors.ts";
-import type { ChatMessage, ChatModel, ToolCalls } from "./models/types.ts";
+import type { ChatImage, ChatMessage, ChatModel, ToolCalls, ToolResult } from "./models/types.ts";
 import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
 import { closingQuestion, isChoices, readChoices } from "./drawing/choices.ts";
@@ -655,7 +655,7 @@ export class TurnRunner {
       messages.push({ role: "opened", tools: abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool) });
     };
     // After a card the tools are off, and a walkthrough step has its tools already: nothing to open.
-    if (!turn.card && !turn.walk) open(alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets));
+    if (!turn.card && !turn.walk) open(alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets, turn.screen?.watch !== undefined));
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
@@ -795,7 +795,7 @@ export class TurnRunner {
    * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
    * groups it wants open are added to `opened`.
    */
-  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string }[]> {
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<ToolResult[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
@@ -822,12 +822,13 @@ export class TurnRunner {
           return { id, text: held };
         }
         const startedAt = performance.now();
-        const text = await runAbility(this.deps.abilities, { name, input }, context);
+        const images: ChatImage[] = [];
+        const text = await runAbility(this.deps.abilities, { name, input }, { ...context, images });
         if (READS_OUTSIDE.has(name)) turn.readOutside = true;
         // The model makes up the name, so it is only logged if it is one of ours.
         const known = this.deps.abilities.some((ability) => ability.name === name);
         this.deps.log(`ability ${known ? name : "unknown"} took`, performance.now() - startedAt);
-        return { id, text };
+        return { id, text, ...(images.length ? { images } : {}) };
       }),
     );
   }
