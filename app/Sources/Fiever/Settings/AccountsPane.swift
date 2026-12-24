@@ -197,6 +197,11 @@ private struct KeyBox: View {
       .font(.callout)
     }
     .onAppear { isFocused = true }
+    // While a page of the first run fades in, macOS lets go of the cursor again.
+    .task {
+      try? await Task.sleep(for: .milliseconds(400))
+      isFocused = true
+    }
   }
 
   private func submit() {
