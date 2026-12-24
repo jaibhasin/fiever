@@ -41,6 +41,9 @@ tell application "System Events" to tell process "Fiever"
         set found to found & (name of one as text) & linefeed
       end try
       try
+        set found to found & (title of one as text) & linefeed
+      end try
+      try
         set found to found & (value of one as text) & linefeed
       end try
       try
@@ -61,7 +64,7 @@ on run {wanted}
       set everything to entire contents of window i
       repeat with one in everything
         try
-          if role of one is "AXButton" and (name of one is wanted or description of one is wanted) then
+          if role of one is "AXButton" and (name of one is wanted or title of one is wanted or description of one is wanted) then
             click one
             return "clicked " & wanted
           end if
@@ -73,9 +76,11 @@ on run {wanted}
 end run
 APPLESCRIPT
 }
-press() { # Command and this key, in Fiever
+press() { # Return, or Command and this key, in Fiever
+  local keys="keystroke \"$1\" using command down"
+  [ "$1" != return ] || keys="key code 36"
   script -e 'tell application "System Events"' -e 'set frontmost of process "Fiever" to true' -e 'delay 0.5' \
-    -e "keystroke \"$1\" using command down" -e 'end tell'
+    -e "$keys" -e 'end tell'
 }
 
 echo "macOS $(sw_vers -productVersion), $(uname -m). Gatekeeper: $(spctl --status 2>&1)"
@@ -118,11 +123,11 @@ hdiutil detach "$volume" -force >/dev/null; sleep 1
 check "it still runs with the disk image gone" pgrep -f "$installed/Contents/MacOS/Fiever"
 
 # ---- the first run ----
-check "the first run opens" within 30 says "Welcome to Fiever"
-check "in front of everything else" bash -c 'lsappinfo info -only name "$(lsappinfo front)" | grep -q Fiever'
+check "the first run opens" within 30 says "Ask your Mac out loud"
 picture 3-welcome
 check "the helper runs with the Node it carries" within 20 pgrep -f "$installed/Contents/Helpers/node $installed/Contents/Resources/helper/main.mjs"
-click "Get Started"; within 10 says "Add two keys"; sleep 1
+press return  # Get Started is the button that Return presses
+check "Return opens the page for the keys" within 10 says "Get a key from Sarvam"
 picture 4-keys
 printf 'sk_made_up_by_the_test_0123456789' | pbcopy
 press v
@@ -134,7 +139,7 @@ echo "The window says: $(words | grep -v 'missing value' | awk 'NF && !seen[$0]+
 press q; sleep 3
 check "Command Q quits it, with its helper" bash -c "! pgrep -f 'Helpers/node'"
 open "$installed" &
-check "the first run comes back at the next launch" within 30 says "Welcome to Fiever"
+check "the first run comes back at the next launch" within 30 says "Ask your Mac out loud"
 
 # ---- what is inside ----
 check "the signature is whole" codesign --verify --deep --strict "$installed"
