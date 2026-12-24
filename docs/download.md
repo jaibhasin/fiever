@@ -74,6 +74,17 @@ Then `packaging/make-dmg.sh` makes the real **Fiever**, sends it to Apple, waits
 GitHub's own build stays a trial copy. Signing there would mean keeping the certificate in GitHub's secrets, which isn't worth it
 while one person makes the releases.
 
+## Counting how it is used
+
+The download can ask people whether it may count how they use it ([what is counted](privacy.md#counting-how-fiever-is-used)). It asks
+only if it was built with a key:
+
+1. Make a free account at [eu.posthog.com](https://eu.posthog.com), so the counts stay in the EU, and one project called Fiever.
+2. In **Settings > Project > Privacy**, check that **IP data capture** is off. `docs/privacy.md` promises that.
+3. Copy the project key, which starts with `phc_`, into your `.env` as `FIEVER_USAGE_KEY=phc_…`. It never goes into Git.
+
+`packaging/make-dmg.sh` puts it in the app. GitHub's own build has no key, so trial copies from there count nothing.
+
 ## A new version
 
 1. Raise `CFBundleShortVersionString` in `app/Info.plist`, such as 0.1.0 to 0.2.0. The number in brackets, the build

@@ -16,7 +16,9 @@
 # Apple's check if a notarytool profile called fiever-notary is there too. Without the certificate it
 # makes "Fiever Trial", which leaves a real Fiever on the same Mac alone (AppCopy.swift).
 #
-# FIEVER_SITE=https://… adds "Get the Newest Version…" to the menu, which opens that page.
+# Two settings, from the environment or from a line in your .env:
+#   FIEVER_SITE=https://…      adds "Get the Newest Version…" to the menu, which opens that page
+#   FIEVER_USAGE_KEY=phc_…     PostHog's project key. Without it, the app asks nobody and counts nothing
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
@@ -99,7 +101,17 @@ set_plist CFBundleIdentifier "$id"
 set_plist CFBundleName "$name"
 set_plist CFBundleVersion "$build"
 set_plist FieverCommit "$(git rev-parse --short "$commit")"
-[ -z "${FIEVER_SITE:-}" ] || set_plist FieverSite "$FIEVER_SITE"
+setting() { # only this one line of .env is read, never the rest
+  if [ -n "${!1:-}" ]; then echo "${!1}"; else sed -n "s/^$1=//p" "$repo/.env" 2>/dev/null | tail -1 | tr -d "\"' "; fi
+}
+site=$(setting FIEVER_SITE)
+usage_key=$(setting FIEVER_USAGE_KEY)
+[ -z "$site" ] || set_plist FieverSite "$site"
+if [ -n "$usage_key" ]; then
+  # PostHog has two kinds. A phc_ key can only add counts, so it may be in an app. A phx_ key can read them.
+  [[ $usage_key == phc_* ]] || stop "FIEVER_USAGE_KEY should start with phc_. It is the project key, not a personal one."
+  set_plist FieverUsageKey "$usage_key"
+fi
 
 # ---- signed from the inside out ----
 sign() { # entitlements, file, more options

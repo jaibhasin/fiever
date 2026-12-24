@@ -55,6 +55,28 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
   screen and your red marks are not in there, and so never in a clip. **Clear** deletes these too.
 - A clip is made on your Mac, with no upload. Fiever saves it to Downloads when you click, and never posts it.
 
+## Counting how Fiever is used
+
+Only if you say yes. A download asks once, when setup is over, and **Settings > General > Privacy** has the switch. Until you say yes,
+nothing is counted or sent. When you switch it off, it stops at once. An app built from the code has nowhere to send counts, so it
+never asks.
+
+| When | What is sent |
+|---|---|
+| You open Fiever | That it was opened |
+| You finish setting up | OpenAI or Anthropic, and whether Fiever may see your screen |
+| It answers | Spoken, cards or 3D; about how long it took to start, in four steps; which AI model |
+| It does more than talk | Which kind of feature, such as "web search" or "reminders, calendar and notes" |
+| A service fails | Which one, and one of six kinds of problem, such as "limit" |
+
+- Each count carries Fiever's version, your macOS version and a random number made on your Mac, so one busy person isn't mistaken
+  for many. Switching it off deletes the number.
+- **Never sent:** your words, the answers, your screen, names of files, apps, people or places, your keys, your email or your name.
+- It goes to [PostHog](https://posthog.com) in the EU. As with any website, your internet address reaches PostHog with the request.
+  Fiever asks it not to look up where that is, and the project is set not to keep it.
+- The whole list is one file, `app/Sources/FieverCore/Usage.swift`. An event can hold only the choices written there, and a test goes
+  through every one.
+
 ## When something goes wrong
 
 - **Report a Problem…** in the menu opens a GitHub page with Fiever's version, the commit it was built from and your macOS
