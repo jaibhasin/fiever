@@ -20,6 +20,17 @@ Keep holding the keys, then press and drag on the trackpad to circle something o
 - Circle part of a chart and ask, "What does this mean?"
 - Circle a word and ask, "Explain this simply."
 
+## Watch something together
+
+Open a lecture, a tutorial or a film, then say, "Watch this with me." Fiever sees the screen from then on. It can't hear yet.
+
+- "What does that second line mean?"
+- "Go back to the slide with the list. What was the third point?"
+- "Sum up what we've seen so far."
+
+A pill under the notch shows that it is watching. Click it, or say "Stop watching", and every picture is gone.
+Netflix and Apple TV hide their picture from every screenshot, so there it sees only black.
+
 ## Move things around by voice
 
 Drawings, the video and build cards are all widgets. You can drag them, or just say it.
