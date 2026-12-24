@@ -369,8 +369,9 @@ export class Board {
     };
     const n = (value: number) => String(Math.round(value * 1000) / 1000);
 
-    // Seen by nobody: it keeps room for the pieces, so the camera doesn't move with the first one.
-    if (!drop) add(`${this.name}_room`, `Box([${cols}, 0.4, ${rows}], [0, 0.2, 0], "plastic", {opacity: 0, outline: false})`);
+    // Seen by nobody: it keeps room for the pieces, so the camera doesn't move with the first one. It is a bit
+    // longer in front, which leaves a free strip under the board for whose turn it is.
+    if (!drop) add(`${this.name}_room`, `Box([${n(cols + 0.2)}, 0.4, ${n(rows + 0.7)}], [-0.1, 0.2, 0.35], "plastic", {opacity: 0, outline: false})`);
     if (drop) {
       // Upright, like the real thing: a frame, and a dark hole behind every ring.
       add(`${this.name}_frame`, `Box([${n(cols + 0.3)}, ${n(rows + 0.3)}, 0.22], [0, 0, -0.16], "paint:#2C62C9", {bevel: 0.1})`);
@@ -384,7 +385,7 @@ export class Board {
         add(this.partOf(cell), `Group([Cyl(0.39, 0.05, [0, 0, -0.03], "paint:#17356F", {axis: "z", outline: false}), Torus(0.41, 0.045, [0, 0, 0.02], "paint:#3E78E6", {axis: "z", outline: false})], [${n(x)}, ${n(y)}, 0])`);
       } else {
         const light = (Math.floor(cell / cols) + (cell % cols)) % 2 === 0;
-        add(this.partOf(cell), `Box([0.94, 0.14, 0.94], [${n(x)}, 0, ${n(-y)}], "paint:${light ? "#F6EFE2" : "#E9DEC9"}", {bevel: 0.06, outline: false})`);
+        add(this.partOf(cell), `Box([0.94, 0.14, 0.94], [${n(x)}, 0, ${n(-y)}], "paint:${light ? "#EFE3CF" : "#DDCBAE"}", {bevel: 0.06, outline: false})`);
       }
     });
     this.played.forEach(({ cell, side }, i) => {
@@ -395,7 +396,7 @@ export class Board {
       const place = drop ? `[${n(x)}, ${n(y)}, 0.04]` : `[${n(x)}, 0.07, ${n(-y)}]`;
       add(this.pieceOf(i), piece(this.looks[side], place, drop, options));
     });
-    const turned = drop ? "" : ", {rotate: [0, 14, 0]}";
+    const turned = drop ? "" : ", {rotate: [0, 20, 0]}";
     return [`${this.name} = Group([${parts.join(", ")}], [0, 0, 0]${turned})`, ...codes];
   }
 }
