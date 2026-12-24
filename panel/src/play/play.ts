@@ -101,6 +101,10 @@ export class Play {
   private lastNote = "";
   private stopOwnMove: (() => void) | undefined;
   private stopReport: (() => void) | undefined;
+  /** The pacer is showing new lines and draws them itself in a moment, so nothing is drawn in between. */
+  private revealing = false;
+  /** Pieces to let fall as soon as they are drawn. */
+  private falling: { id: string; height: number }[] = [];
 
   constructor(host: PlayHost) {
     this.host = host;
@@ -119,9 +123,22 @@ export class Play {
     }
     if (!isEvent(code)) return false;
     const call = readCall(code);
+    this.revealing = true;
     if (call?.type === "Move") this.moveByFiever(call.args);
     if (call?.type === "Find") this.ask(call.args);
+    this.revealing = false;
     return true;
+  }
+
+  /** The program is on the page now. */
+  drawn(): void {
+    for (const { id, height } of this.falling.splice(0)) this.host.land(id, height);
+    this.refresh();
+  }
+
+  /** main.ts draws, and then calls drawn(). */
+  private redraw(): void {
+    if (!this.revealing) this.host.redraw();
   }
 
   private newBoard(code: string): void {
@@ -167,11 +184,8 @@ export class Play {
     this.labels = labelsIn(codes);
     this.canTouch = codes.some((code) => TAPPABLE.test(code) || CONTROL.test(code));
     const line = codes.find((code) => BOARD.test(code));
-    if (!line) {
-      this.board = undefined;
-    } else if (this.board?.name !== nameOf(line)) {
-      this.newBoard(line);
-    }
+    if (!line) return text;
+    if (this.board?.name !== nameOf(line)) this.newBoard(line);
     const board = this.board;
     if (!board) return text;
     const uses = new RegExp(`\\b${board.name}\\b`);
@@ -212,6 +226,7 @@ export class Play {
     this.board = this.find = this.forced = this.selected = undefined;
     this.values = {};
     this.labels.clear();
+    this.falling = [];
     this.touched = this.waiting = this.canTouch = false;
     this.host.offer(null);
     this.host.status(null);
@@ -298,9 +313,9 @@ export class Play {
     const board = this.board!;
     if (!board.play(cell, side)) return false;
     this.stopOwnMove?.();
-    this.host.redraw(); // first, or there is no piece yet to let fall
     const row = Math.floor(cell! / board.rules.cols);
-    this.host.land(board.pieceOf(board.moves.length - 1), board.rules.drop ? row + 1.2 : 1.1);
+    this.falling.push({ id: board.pieceOf(board.moves.length - 1), height: board.rules.drop ? row + 1.2 : 1.1 });
+    this.redraw();
     return true;
   }
 
@@ -367,7 +382,7 @@ export class Play {
   }
 
   private changed(): void {
-    this.host.redraw();
+    this.redraw();
     this.refresh();
     this.reportSoon();
   }

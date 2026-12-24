@@ -182,15 +182,17 @@ export class Pacer {
       if (this.base.length > 0) this.clear();
       this.base = [];
     }
+    let happened = false;
     for (const p of shown) {
       if (p.told) continue;
       p.told = true;
       p.event = this.reveal(p.code, this.isNew);
+      happened ||= p.event;
     }
     const program = merge(this.base, shown.filter((p) => !p.event)).map((s) => s.code).join("\n");
     if (!program) return; // only events, and no drawing they could belong to
     const key = `${isStreaming ? "s" : "f"}${program}`;
-    if (key === this.last) return; // nothing new to draw
+    if (key === this.last && !happened) return; // nothing new to draw
     this.last = key;
     this.show(program, isStreaming);
   }

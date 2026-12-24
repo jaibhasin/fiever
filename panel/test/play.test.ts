@@ -32,6 +32,7 @@ class Page {
   private show(raw: string): void {
     this.raw = raw;
     this.program = this.play.program(raw);
+    this.play.drawn();
   }
   /** One whole answer, spoken in one sentence. */
   answer(...codes: string[]): void {
@@ -159,6 +160,7 @@ describe("noughts and crosses", () => {
   it("asks Fiever to begin again when it goes first", () => {
     page.answer("root = Stack([fig])", 'fig = Figure("Game", [board])', 'board = Board({first: "fiever"})', 'play1 = Move("b2")');
     expect(page.program).toContain("board_p1_0 = ");
+    expect(page.landed).toEqual(["board_p1_0"]);
     page.play.again();
     expect(page.asked.at(-1)).toContain("you go first");
   });

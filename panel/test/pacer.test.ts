@@ -326,6 +326,17 @@ describe("events and values", () => {
     expect(shows.at(-1)).toBe("root = Stack([fig])\n$open = 0\nball = Sphere(1)");
   });
 
+  it("draws again after an event, although the program is the same", () => {
+    const { pacer, shows } = playing();
+    pacer.draw(0, 'play1 = Move("b2")');
+    pacer.draw(1, 'play2 = Move("c3")');
+    pacer.lineStarted(0, 0);
+    const before = shows.length;
+    pacer.lineStarted(1, 0);
+    expect(shows).toHaveLength(before + 1);
+    expect(shows.at(-1)).toBe(shows.at(-2));
+  });
+
   it("still sees a new drawing when a value or an event comes before root", () => {
     const { pacer, shows } = playing();
     pacer.draw(0, "$throttle = 1");
