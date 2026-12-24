@@ -126,7 +126,7 @@ body .oui3-figure-viewport {
 
 /* ---------- things to play with (src/play/) ---------- */
 /* Whose turn it is, with Undo and Play again. It hangs at the bottom of the figure, in the middle. */
-.fv-play {
+.fv-turn {
   position: absolute;
   left: 50%;
   bottom: 10px;
@@ -145,16 +145,16 @@ body .oui3-figure-viewport {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
   color: var(--oui3-ink);
   font: 500 13px/1.25 -apple-system, "SF Pro Text", system-ui, sans-serif;
-  animation: fv-play-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  animation: fv-turn-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
-.fv-play [hidden] { display: none; }
-.fv-play-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
-.fv-play-text { padding: 5px 0; }
-.fv-play[data-tone="good"] .fv-play-text { color: #1f9d58; }
+.fv-turn [hidden] { display: none; }
+.fv-turn-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.fv-turn-text { padding: 5px 0; }
+.fv-turn[data-tone="good"] .fv-turn-text { color: #1f9d58; }
 @media (prefers-color-scheme: dark) {
-  .fv-play[data-tone="good"] .fv-play-text { color: #5fd795; }
+  .fv-turn[data-tone="good"] .fv-turn-text { color: #5fd795; }
 }
-.fv-play-button {
+.fv-turn-button {
   appearance: none;
   height: 24px;
   margin-right: -9px;
@@ -166,13 +166,13 @@ body .oui3-figure-viewport {
   font: inherit;
   cursor: pointer;
 }
-.fv-play-button:hover { background: var(--fv-line); }
-.fv-play-button:active { transform: scale(0.96); }
-.fv-play-again { background: var(--fv-blue); color: #fff; }
-.fv-play-again:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
+.fv-turn-button:hover { background: var(--fv-line); }
+.fv-turn-button:active { transform: scale(0.96); }
+.fv-turn-again { background: var(--fv-blue); color: #fff; }
+.fv-turn-again:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
 /* Three dots that breathe while Fiever thinks. */
-.fv-play-dots { display: inline-flex; gap: 3px; }
-.fv-play-dots i {
+.fv-turn-dots { display: inline-flex; gap: 3px; }
+.fv-turn-dots i {
   width: 4px;
   height: 4px;
   border-radius: 50%;
@@ -180,10 +180,10 @@ body .oui3-figure-viewport {
   opacity: 0.25;
   animation: fv-dots 1.2s infinite ease-in-out;
 }
-.fv-play-dots i:nth-child(2) { animation-delay: 0.16s; }
-.fv-play-dots i:nth-child(3) { animation-delay: 0.32s; }
+.fv-turn-dots i:nth-child(2) { animation-delay: 0.16s; }
+.fv-turn-dots i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes fv-dots { 40% { opacity: 0.9; } }
-@keyframes fv-play-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@keyframes fv-turn-in { from { opacity: 0; transform: translate(-50%, 8px); } }
 
 /* "Ask about the turbine", just above the tapped part. */
 .fv-ask {
@@ -208,9 +208,9 @@ body .oui3-figure-viewport {
 .fv-ask:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
 .fv-ask:active { transform: translateX(-50%) scale(0.97); }
 @keyframes fv-ask-in { from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); } }
-.fv-play-button:focus-visible, .fv-ask:focus-visible { outline: 2px solid var(--fv-blue); outline-offset: 2px; }
+.fv-turn-button:focus-visible, .fv-ask:focus-visible { outline: 2px solid var(--fv-blue); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
-  .fv-play, .fv-ask, .fv-play-dots i { animation: none; }
+  .fv-turn, .fv-ask, .fv-turn-dots i { animation: none; }
 }
 
 /* The squares as real buttons, for VoiceOver and the Tab key. The one in use shows itself. */

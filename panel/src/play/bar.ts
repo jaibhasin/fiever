@@ -1,6 +1,6 @@
 // bar.ts: the small things around a drawing you can play with: whose turn it is, Undo, New game, the
 // "Ask about the ..." button, and a list of the squares for people who don't use a pointer.
-// Fits in: play.ts says what to show, main.ts passes it here, and style.css holds the looks (.fv-play...).
+// Fits in: play.ts says what to show, main.ts passes it here, and style.css holds the looks (.fv-turn...).
 // Everything is written as text, never as HTML, because some of these words come from the AI.
 
 import type { Status } from "./play.ts";
@@ -31,10 +31,10 @@ function button(className: string, words: string, parent: HTMLElement, press: ()
 
 export class Bar {
   private readonly stage: HTMLElement;
-  private readonly bar = make("div", "fv-play");
-  private readonly dot = make("i", "fv-play-dot", this.bar);
-  private readonly text = make("span", "fv-play-text", this.bar);
-  private readonly dots = make("span", "fv-play-dots", this.bar);
+  private readonly bar = make("div", "fv-turn");
+  private readonly dot = make("i", "fv-turn-dot", this.bar);
+  private readonly text = make("span", "fv-turn-text", this.bar);
+  private readonly dots = make("span", "fv-turn-dots", this.bar);
   private readonly undo: HTMLButtonElement;
   private readonly again: HTMLButtonElement;
   private readonly chip: HTMLButtonElement;
@@ -48,8 +48,8 @@ export class Bar {
     this.text.setAttribute("role", "status"); // read aloud by VoiceOver when it changes
     this.dots.setAttribute("aria-hidden", "true");
     this.dots.append(make("i", ""), make("i", ""), make("i", ""));
-    this.undo = button("fv-play-button", "Undo", this.bar, actions.undo);
-    this.again = button("fv-play-button fv-play-again", "Play again", this.bar, actions.again);
+    this.undo = button("fv-turn-button", "Undo", this.bar, actions.undo);
+    this.again = button("fv-turn-button fv-turn-again", "Play again", this.bar, actions.again);
     this.chip = button("fv-ask", "", this.bar, actions.ask);
     this.chip.remove();
     this.squares.setAttribute("role", "group");
