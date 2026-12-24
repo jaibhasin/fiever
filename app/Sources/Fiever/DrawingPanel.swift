@@ -359,6 +359,8 @@ private final class WidgetWindow: NSPanel {
   private var movedByVoice = false
   private var compact = false
   private var lastLoneFigure = false
+  /// How often this page has asked Fiever to answer a tap.
+  private var tapsHeard = 0
   private var lastMeasuredHeight: CGFloat = initialCardHeight
   private var preferredScreen: NSScreen?
   private var anchor: CGRect?
@@ -519,8 +521,9 @@ private final class WidgetWindow: NSPanel {
     call("window.fiever.finish()")
   }
 
+  /// Says how many taps have arrived here, so the page knows whether one is still on its way.
   func settled() {
-    call("window.fiever.settled()")
+    call("window.fiever.settled(heard)", ["heard": tapsHeard])
   }
 
   func showPhoto(number: Int, mime: String, data: Data) {
@@ -682,8 +685,10 @@ extension WidgetWindow: WKScriptMessageHandler {
         return
       }
       if let play = note["play"] as? [String: Any], let now = play["note"] as? String {
-        let did = (play["did"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(300)) }
-        onPlay(String(now.prefix(1400)), did)
+        let did = (play["did"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        if did != nil { tapsHeard += 1 }
+        // A last word of a drawing the user has just closed: nobody can see it any more.
+        if isVisible { onPlay(now, did) }
         return
       }
       if let parts = note["anchors"] as? [String: Any] {
@@ -731,6 +736,7 @@ extension WidgetWindow: WKNavigationDelegate {
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     calls = []
     crashed = true
+    tapsHeard = 0
     let wasShowing = isVisible
     orderOut(nil)
     loadPage()

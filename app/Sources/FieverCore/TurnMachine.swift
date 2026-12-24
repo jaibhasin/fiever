@@ -320,6 +320,8 @@ public struct TurnMachine: Sendable {
       guard state == .thinking, id == turnId else { return [] }
       return [.send(.turnScreen(turnId: id, screen: screen))]
     case .drawingClosed:
+      tapsToTell = []
+      if !taps.isEmpty, state != .idle { return dropTaps() }
       // Also remembered after the answer, so a late photo is not sent to a panel the user closed.
       if state == .idle || drawing == .open { panelClosed = true }
       guard drawing == .open else { return [] }
@@ -436,12 +438,26 @@ public struct TurnMachine: Sendable {
     }
   }
 
-  /// A turn about these taps, straight to thinking. The newest ones count when there are many.
+  /// A turn about these taps, straight to thinking. The pen's marks stay, as they may belong to a walkthrough.
   private mutating func answerTaps(_ new: [String]) -> [TurnEffect] {
-    let effects = beginTurn(answering: nil)
-    taps = Array(new.suffix(4))
+    let effects = beginTurn(answering: nil).filter { $0 != .clearHighlights }
+    taps = new
+    // The protocol takes 300 UTF-16 units. When there are many, the newest ones count.
+    while taps.count > 1, taps.joined(separator: ", then ").utf16.count > 300 { taps.removeFirst() }
+    var did = taps.joined(separator: ", then ")
+    while did.utf16.count > 300 { did.removeLast() }
     state = .thinking
-    return effects + [.send(.turnPlay(turnId: turnId, did: String(taps.joined(separator: ", then ").prefix(300))))]
+    return effects + [.send(.turnPlay(turnId: turnId, did: did))]
+  }
+
+  /// The user closed the drawing while Fiever was answering a tap in it. The answer would open it again.
+  private mutating func dropTaps() -> [TurnEffect] {
+    let finish: [TurnEffect] = drawing == .open ? [.finishDrawing] : []
+    drawing = .closed
+    panelClosed = true
+    taps = []
+    state = .idle
+    return finish + [.stopPlayback, .send(.turnCancel(turnId: turnId, linesPlayed: linesHeard.count))]
   }
 
   /// Stops recording and throws the turn away, with no message.

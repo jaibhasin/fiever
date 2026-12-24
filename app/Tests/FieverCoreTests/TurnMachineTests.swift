@@ -807,7 +807,7 @@ private func pen(_ item: CanvasItem, line: Int, turn: String = "t1") -> TurnEven
 
 @Test func aTapStartsAnAnswerWithoutTheMicrophone() {
   var m = makeMachine()
-  #expect(m.handle(.played("played b2")) == [.clearHighlights, .send(.turnPlay(turnId: "t1", did: "played b2"))])
+  #expect(m.handle(.played("played b2")) == [.send(.turnPlay(turnId: "t1", did: "played b2"))])  // the pen's marks stay
   #expect(m.state == .thinking)
   #expect(m.handle(.helper(.turnDrawing(turnId: "t1", line: 0, code: "play_t1_1 = Move(\"a1\")"))).contains(.startDrawing))
   _ = m.handle(.helper(.turnDone(turnId: "t1")))
@@ -837,7 +837,7 @@ private func pen(_ item: CanvasItem, line: Int, turn: String = "t1") -> TurnEven
   #expect(m.handle(.played("played b2")).isEmpty)
   #expect(m.state == .speaking)
   _ = m.handle(.helper(.turnDone(turnId: "t1")))
-  #expect(m.handle(.playbackFinished) == [.clearHighlights, .send(.turnPlay(turnId: "t2", did: "played b2"))])
+  #expect(m.handle(.playbackFinished) == [.send(.turnPlay(turnId: "t2", did: "played b2"))])
 }
 
 @Test func aTapNeverCutsOffTheUser() {
@@ -856,4 +856,33 @@ private func pen(_ item: CanvasItem, line: Int, turn: String = "t1") -> TurnEven
   _ = m.handle(.played("played b2"))
   _ = m.handle(.escape)
   #expect(m.state == .idle)
+}
+
+@Test func closingTheGameStopsTheAnswerThatWouldOpenItAgain() {
+  var m = makeMachine()
+  _ = m.handle(.played("played b2"))
+  #expect(m.handle(.drawingClosed) == [.stopPlayback, .send(.turnCancel(turnId: "t1", linesPlayed: 0))])
+  #expect(m.state == .idle)
+  #expect(m.handle(.helper(.turnDrawing(turnId: "t1", line: 0, code: "play_t1_1 = Move(\"a1\")"))).isEmpty)
+}
+
+@Test func closingAnotherAnswersDrawingLetsFieverFinishItsWords() {
+  var m = speaking()
+  _ = m.handle(.played("played b2"))
+  _ = m.handle(.drawingClosed)
+  #expect(m.state == .speaking)
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  #expect(m.handle(.playbackFinished).isEmpty)  // the tap is forgotten with its drawing
+}
+
+@Test func tooManyTapsKeepTheNewestAndFitTheProtocol() {
+  var m = makeMachine()
+  let long = String(repeating: "\u{915}\u{94D}\u{937}\u{93F}", count: 40)  // 40 letters to a reader, 160 to the protocol
+  for did in [long, long, "played the last one"] { _ = m.handle(.played(did)) }
+  guard case .send(.turnPlay(_, let did)) = m.handle(.played(long)).last else {
+    Issue.record("no turn")
+    return
+  }
+  #expect(did.utf16.count <= 300)
+  #expect(did.hasSuffix(long))
 }

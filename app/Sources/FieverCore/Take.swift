@@ -156,11 +156,11 @@ func statementName(_ code: String) -> String? {
   return name
 }
 
-/// `play = Move("b2")` or `play = Find(valve, "...")`: something that happens once in a game.
+/// `play = Move("b2")` or `quiz = Quiz([...])`: something that happens once, for the user who plays.
 func isPlayEvent(_ code: String) -> Bool {
   guard statementName(code) != nil, let equals = code.firstIndex(of: "=") else { return false }
   let call = code[code.index(after: equals)...].drop(while: \.isWhitespace)
-  return call.hasPrefix("Move(") || call.hasPrefix("Find(")
+  return call.hasPrefix("Move(") || call.hasPrefix("Quiz(")
 }
 
 /// A 3D model, as in `engine = Figure("Rocket engine", [...])`. Cards and sketches are not.

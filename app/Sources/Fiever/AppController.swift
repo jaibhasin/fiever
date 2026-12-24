@@ -182,6 +182,7 @@ final class AppController {
     panel.onOpen = { [weak self] in self?.openCard($0) }
     panel.onPlay = { [weak self] note, did in
       guard let self else { return }
+      if did != nil { self.helper.wakeIfStopped() }
       _ = self.helper.send(.playChanged(note: note))  // first, so the answer already knows how things stand
       guard let did else { return }
       self.message = nil
