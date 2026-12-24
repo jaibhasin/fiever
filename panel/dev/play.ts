@@ -1,9 +1,10 @@
-// play.ts: the real page, plus a way for dev/play.mjs to find a part so that it can tap it. Development only.
+// play.ts: the real page, plus a way for dev/play.mjs and dev/albumPage.ts to find a part, to tap it.
+// Development only.
 import "../src/main.ts";
 import { figures, pick } from "../src/play/touch.ts";
 
 /** Where on its figure a tap would hit this part, from 0 to 1. */
-function pointOf(id: string): { x: number; y: number } | null {
+export function pointOf(id: string): { x: number; y: number } | null {
   const steps = 60;
   for (const figure of figures.keys()) {
     const box = figure.element.getBoundingClientRect();
@@ -17,4 +18,13 @@ function pointOf(id: string): { x: number; y: number } | null {
   }
   return null;
 }
-(window as unknown as { __pointOf: typeof pointOf }).__pointOf = pointOf;
+
+/** The parts whose label really points at them. */
+function labelled(): string[] {
+  const parts = [...document.querySelectorAll<HTMLElement>(".oui3-label:not([hidden])")].filter((label) => {
+    const dot = label.querySelector(".oui3-label-dot")?.getBoundingClientRect();
+    return !!dot && [...figures.keys()].some((figure) => pick(figure, dot.x + dot.width / 2, dot.y + dot.height / 2)?.ids.includes(label.dataset.part ?? ""));
+  });
+  return parts.map((label) => label.dataset.part!).sort();
+}
+Object.assign(window, { __pointOf: pointOf, __labelled: labelled });

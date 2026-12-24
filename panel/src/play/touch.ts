@@ -22,6 +22,7 @@ interface Context {
   view: { triggerAction(words: string, form: string | undefined, action: unknown): unknown };
   formName?: string;
   loop: FrameLoop;
+  parts: { get(id: string): THREE.Object3D | undefined; subscribe(tell: () => void): () => void };
 }
 interface FigureHandle {
   element: HTMLElement;
@@ -72,6 +73,7 @@ export function makeTouchable(library: Library): void {
     if (name === "Figure") wrapFigure(component);
     else if (name === "Label") wrapLabel(component);
     else if (component.kind === "object3d") wrapPart(component);
+    if (name === "Flow") roundDots(component);
   }
 }
 
@@ -97,13 +99,50 @@ function wrapPart(component: AnyComponent): void {
   };
 }
 
-/** A label keeps the name of its part, so a tap on it can count for the part. */
+/**
+ * A label keeps the name of its part, so a tap on it can count for the part. And it points at the part: the
+ * renderer takes the middle of the box around it, which for a bent pipe is thin air.
+ */
 function wrapLabel(component: AnyComponent): void {
+  const create = component.create.bind(component);
   const update = component.update?.bind(component);
+  component.create = (ctx, props) => {
+    const { parts } = ctx;
+    const pointedAt = { get: (id: string) => middleOf(parts.get(id)), subscribe: (tell: () => void) => parts.subscribe(tell) };
+    return create(Object.create(ctx, { parts: { value: pointedAt } }), props);
+  };
   component.update = (inst, props, ctx, prev) => {
     update?.(inst, props, ctx, prev);
     const { el, targetId } = inst as { el?: HTMLElement; targetId?: unknown };
     if (el && typeof targetId === "string") el.dataset.part = targetId;
+  };
+}
+
+const spots = new WeakMap<THREE.BufferGeometry, THREE.Object3D>();
+
+/** A spot halfway along a pipe. Any other part is returned as it is. */
+function middleOf(part: THREE.Object3D | undefined): THREE.Object3D | undefined {
+  const pipe = part?.name === "Tube" ? part.children[0] : undefined;
+  const geometry = pipe instanceof THREE.Mesh ? pipe.geometry : undefined;
+  if (!pipe || !(geometry instanceof THREE.TubeGeometry)) return part;
+  let spot = spots.get(geometry);
+  if (!spot) {
+    spots.set(geometry, (spot = new THREE.Object3D()));
+    spot.position.copy(geometry.parameters.path.getPointAt(0.5));
+  }
+  if (spot.parent !== pipe) pipe.add(spot);
+  return spot;
+}
+
+/** The dots of a Flow are square until they are told otherwise. */
+function roundDots(component: AnyComponent): void {
+  const create = component.create.bind(component);
+  component.create = (ctx, props) => {
+    const inst = create(ctx, props) as { material: THREE.Material };
+    inst.material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace("#include <map_particle_fragment>", "$&\nif (length(gl_PointCoord - 0.5) > 0.5) discard;");
+    };
+    return inst;
   };
 }
 
