@@ -21,10 +21,14 @@
  * instead, because the model can't see that group's tools. So "play Levels" doesn't go to Spotify, and
  * "is my build passing?" isn't answered with a terminal command.
  *
+ * A group can also be a guide instead of tools: text that teaches the model something it seldom needs, such
+ * as drawing a game. It then comes with the question, or as the answer to open_tools.
+ *
  * To add a group: one line in GROUPS, and `group` on each of its abilities. To make a tool always
  * there, leave its `group` out.
  */
 import { z } from "zod";
+import { ASKS_TO_PLAY, PLAY_GUIDE } from "../drawing/play.ts";
 import type { Tool } from "../models/types.ts";
 import type { Ability, AbilityContext } from "./types.ts";
 
@@ -33,6 +37,8 @@ interface Group {
   about: string;
   /** Questions that always need this group, so it is open from the start. Only for clear cases. */
   asks?: RegExp;
+  /** What the model reads when the group is open. For a group without tools of its own. */
+  guide?: string;
 }
 
 export const GROUPS = {
@@ -47,6 +53,11 @@ export const GROUPS = {
   video: { about: "find and play YouTube videos, also when the user asks for a song without naming Spotify" },
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
+  play: {
+    about: "make your 3D something the user can touch: noughts and crosses, connect four, a quiz about its parts, switches and sliders",
+    asks: ASKS_TO_PLAY,
+    guide: PLAY_GUIDE,
+  },
 } satisfies Record<string, Group>;
 
 export type GroupName = keyof typeof GROUPS;
@@ -55,9 +66,20 @@ export type GroupName = keyof typeof GROUPS;
 export const OPEN_TOOLS = "open_tools";
 const openInput = z.object({ groups: z.array(z.string()).min(1).max(4) });
 
-/** The groups that have at least one ability here. Without Gmail, say, nobody is told about mail. */
+const guideOf = (name: GroupName): string | undefined => (GROUPS[name] as Group).guide;
+
+/**
+ * The groups that have at least one ability here. Without Gmail, say, nobody is told about mail. A guide
+ * needs no ability of its own, but it doesn't bring open_tools along where nothing else has to be opened.
+ */
 export function groupsIn(abilities: Ability<any>[]): GroupName[] {
-  return (Object.keys(GROUPS) as GroupName[]).filter((name) => abilities.some(({ group }) => group === name));
+  if (!abilities.some(({ group }) => group)) return [];
+  return (Object.keys(GROUPS) as GroupName[]).filter((name) => guideOf(name) || abilities.some(({ group }) => group === name));
+}
+
+/** The guides of these groups, to go with a question. */
+export function guidesOf(names: Iterable<GroupName>): string {
+  return [...names].flatMap((name) => guideOf(name) ?? []).map((guide) => `[For this answer:\n${guide}]\n\n`).join("");
 }
 
 /** open_tools as the model sees it, or undefined when there is nothing to open. */
@@ -97,8 +119,12 @@ export function openGroups(abilities: Ability<any>[], input: unknown, open: Read
   const known = names.filter((name) => asked.includes(name));
   if (known.length === 0) return { opened: [], text: `Not done: there is no such group. The groups are: ${names.join(", ")}.` };
   const tools = abilities.filter(({ group }) => group && known.includes(group)).map(({ name }) => name);
+  const guides = known.flatMap((name) => guideOf(name) ?? []);
   return {
     opened: known.filter((name) => !open.has(name)),
-    text: `Open now: ${tools.join(", ")}. Go on with what the user asked, and don't mention opening anything.`,
+    text: [
+      `Open now: ${[...tools, ...known.filter((name) => guideOf(name))].join(", ")}. Go on with what the user asked, and don't mention opening anything.`,
+      ...guides,
+    ].join("\n\n"),
   };
 }
