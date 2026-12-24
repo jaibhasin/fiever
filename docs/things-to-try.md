@@ -15,11 +15,13 @@ video of it, with the voice and captions, to Downloads.
 
 ## Play in the 3D
 
-Touch it and it answers. The full list of ideas is in [playable 3D](playable-3d.md).
+Touch it and it answers. How it works is in [playable 3D](playable-3d.md), and there are
+[many more ideas](playable-3d-ideas.md).
 
-- "Let's play noughts and crosses." Tap a square, or say "put mine in the middle." Connect four works too.
-- "Quiz me on the parts of the heart." Tap the part it asks for.
-- "Let me control a jet engine." Slide the throttle and watch what follows.
+- "Let's play noughts and crosses, hard mode." Tap a square, or say "put mine in the middle." Connect four works too.
+- "Help me learn the parts of the heart." Tap the part it asks for. What you miss comes back.
+- "Let me control the throttle of a jet engine." Guess the thrust first, then slide.
+- "Compare a 50 lakh loan at 8.5 and 9.5 percent, with sliders."
 - On any 3D answer, tap a part and press **Ask about** to hear about it.
 
 ## Show it what you mean
