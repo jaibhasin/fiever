@@ -107,9 +107,14 @@
       "entries": [{ "id": "t1", "at": "2026-12-20T10:00:00.000Z", "question": "Find a monitor", "reply": "Nova is on it." }]
     },
     { "type": "ready" },
-    { "type": "usage", "tool": "search_web" },
+    { "type": "usage", "tool": "search_web", "went": "worked", "ms": 640 },
     { "type": "usage", "service": "OpenAI", "problem": "limit" },
     { "type": "notice", "message": "Sarvam limit reached. Using your Mac's voice." },
+    {
+      "type": "turn.stats", "turnId": "t1", "heardMs": 410, "read": 12400, "saved": 9000, "written": 820, "pictures": 1,
+      "lookups": 2, "language": "Hindi and English"
+    },
+    { "type": "turn.stats", "turnId": "t1", "read": 0, "saved": 0, "written": 0, "pictures": 0, "lookups": 0 },
     { "type": "turn.transcribed", "turnId": "t1" },
     { "type": "turn.speech", "turnId": "t1", "line": 0, "pcm": "AAEC/w==" },
     { "type": "turn.speechEnd", "turnId": "t1", "line": 0, "text": "This is a rocket engine." },

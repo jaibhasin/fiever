@@ -58,6 +58,7 @@ const asked = (question: string) => ({ role: "user", content: `The user said: ${
 
 interface ModelCall {
   onActivity?: () => void;
+  onTokens?: (tokens: { read: number; saved: number; written: number }) => void;
   system: string;
   messages: ChatMessage[];
   tools?: Tool[];
@@ -1234,7 +1235,32 @@ describe("looking things up in the middle of an answer", () => {
     await t.until(() => t.modelCalls.length === 2);
     t.modelCalls[1]!.reply.fail(new ServiceError("OpenAI", "limit"));
     await over;
-    expect(used).toEqual([{ tool: "find" }, { service: "OpenAI", problem: "limit" }]);
+    expect(used).toEqual([
+      { tool: "find", went: "worked", ms: expect.any(Number) },
+      { service: "OpenAI", problem: "limit" },
+    ]);
+  });
+
+  it("measures an answer in numbers, without a word of it", async () => {
+    const measured: unknown[] = [];
+    const t = setup({ measured: (...what) => void measured.push(what) });
+    const { ability, runs } = finder();
+    t.abilities.push(ability);
+    const { over, call } = await t.ask("a", "मेरा secret plan");
+    call.reply.push("Let me check.", calls(["1", { query: "my secret" }])).end();
+    call.onTokens!({ read: 100, saved: 80, written: 5 });
+    await t.until(() => runs.length === 1);
+    runs[0]!.finish(["Found"]);
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.onTokens!({ read: 200, saved: 100, written: 7 });
+    t.modelCalls[1]!.reply.push("Here it is.").end();
+    await over;
+    expect(measured).toEqual([
+      [
+        "a",
+        { heardMs: expect.any(Number), read: 300, saved: 180, written: 12, pictures: 0, lookups: 1, language: "Hindi and English" },
+      ],
+    ]);
   });
 
   it("runs several lookups together, and one failure doesn't stop the others", async () => {

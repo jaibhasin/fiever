@@ -56,6 +56,8 @@ import type { Box } from "./drawing/canvas.ts";
 import { CardTiming } from "./drawing/timing.ts";
 import type { Placed } from "./drawing/timing.ts";
 import { plain } from "./note.ts";
+import { languageOf, outcomeOf } from "./measure.ts";
+import type { Outcome, TurnStats } from "./measure.ts";
 import { SYSTEM_PROMPT } from "./prompt.ts";
 import type { ApiKeys, HelperMessage } from "./protocol.ts";
 import { describeScreen } from "./screen.ts";
@@ -143,8 +145,10 @@ export interface TurnDeps {
   /** Guided walkthroughs. Left out, a walk.next only ends the walkthrough on the Mac. */
   walk?: WalkGuide;
   send(message: HelperMessage): void;
-  /** One of our tools ran, or a service failed. Only fixed names, for the app's counts. */
-  used?(what: { tool: string } | { service: Service; problem: Problem }): void;
+  /** One of our tools ran, or a service failed. Only fixed names and a time, for the app's counts. */
+  used?(what: { tool: string; went: Outcome; ms: number } | { service: Service; problem: Problem }): void;
+  /** What a question's answer took to make, just before its last message. For the same counts. */
+  measured?(turnId: string, stats: TurnStats): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
   /** Timings only, in milliseconds since turn.end. Never pass text or sound here. */
@@ -209,6 +213,7 @@ interface Turn {
   spots: Map<string, Box>;
   /** The spoken line of every pen stroke sent this turn. */
   penLines: number[];
+  stats: TurnStats;
   /** Set for a walkthrough step: what the user did. Such a turn has no words and no sound to hear. */
   walk?: WalkReport;
 }
@@ -265,6 +270,7 @@ export class TurnRunner {
       used: new Set(),
       spots: new Map(),
       penLines: [],
+      stats: noStats(),
     };
     this.live = turn;
     if (typed !== undefined) {
@@ -335,6 +341,7 @@ export class TurnRunner {
       spots: new Map(),
       choices: [],
       penLines: [],
+      stats: noStats(),
       walk: report,
     };
     this.live = turn;
@@ -462,6 +469,7 @@ export class TurnRunner {
       if (final.type === "turn.done" && !turn.walk) walk.endIfUntouched(turn.id);
     }
     this.stopQuietly(turn, heard);
+    if (turn.question && !turn.walk && !turn.card) this.deps.measured?.(turn.id, turn.stats);
     if (final.type === "turn.done" && !turn.jobId) this.deps.notesHeard?.();
     this.deps.send(final);
   }
@@ -536,6 +544,9 @@ export class TurnRunner {
     if (!question) return { type: "turn.empty", turnId: turn.id };
     if (turn.jobId) return this.answerRobot(turn, turn.jobId, question);
     turn.question = question;
+    if (!turn.typed) turn.stats.heardMs = performance.now() - turn.endedAt;
+    const language = languageOf(question);
+    if (language) turn.stats.language = language;
     // "The words were heard" closes an open question in the notch. After a card nobody said anything.
     if (!turn.card) this.send(turn, { type: "turn.transcribed", turnId: turn.id });
 
@@ -670,6 +681,12 @@ export class TurnRunner {
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
     const effort = (round: number) =>
       turn.walk || turn.card ? "low" : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 });
+    turn.stats.pictures = images.length;
+    const onTokens = (now: { read: number; saved: number; written: number }) => {
+      turn.stats.read += now.read;
+      turn.stats.saved += now.saved;
+      turn.stats.written += now.written;
+    };
     // After the last round the tools stay listed but are off, so the model has to answer.
     const ask = (round: number) =>
       withTimeLimit({
@@ -682,6 +699,7 @@ export class TurnRunner {
             effort: effort(round),
             signal,
             onActivity: alive,
+            onTokens,
           }),
         signal: turn.stop.signal,
         firstMs: FIRST_TEXT_MS,
@@ -831,12 +849,16 @@ export class TurnRunner {
           return { id, text: held };
         }
         const startedAt = performance.now();
-        const text = await runAbility(this.deps.abilities, { name, input }, context);
+        const text = await runAbility(this.deps.abilities, { name, input }, context, ({ service, problem }) =>
+          this.deps.used?.({ service, problem }),
+        );
         if (READS_OUTSIDE.has(name)) turn.readOutside = true;
         // The model makes up the name, so it is only logged if it is one of ours.
         const known = this.deps.abilities.some((ability) => ability.name === name);
-        this.deps.log(`ability ${known ? name : "unknown"} took`, performance.now() - startedAt);
-        if (known) this.deps.used?.({ tool: name });
+        const ms = performance.now() - startedAt;
+        this.deps.log(`ability ${known ? name : "unknown"} took`, ms);
+        turn.stats.lookups++;
+        if (known) this.deps.used?.({ tool: name, went: outcomeOf(text), ms });
         return { id, text };
       }),
     );
@@ -970,6 +992,10 @@ function drewNote(drew: boolean, heard: number, penLines: number[] = []): string
   if (drew && pointed) return "\n\n[You also drew this on the panel, and with the pen on the screen.]";
   if (drew) return "\n\n[You also drew this on the panel.]";
   return pointed ? "\n\n[You also drew with the pen on the screen.]" : "";
+}
+
+function noStats(): TurnStats {
+  return { read: 0, saved: 0, written: 0, pictures: 0, lookups: 0 };
 }
 
 // ── Small tools for streams ────────────────────────────────────────────────────────────────────

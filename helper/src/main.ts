@@ -23,7 +23,7 @@ import { searchAbility } from "./abilities/search.ts";
 import { weatherAbility } from "./abilities/weather.ts";
 import { AppActions } from "./actions/appActions.ts";
 import { createGitHub } from "./builds/github.ts";
-import { messageFor } from "./errors.ts";
+import { messageFor, ServiceError } from "./errors.ts";
 import { checkKey } from "./settings/keyCheck.ts";
 import { sampleFor } from "./settings/voiceSample.ts";
 import { createGoogleAuth } from "./google/auth.ts";
@@ -246,6 +246,9 @@ const backup = new VoiceBackup({
     log("the Mac's voice took over");
     send({ type: "notice", message });
   },
+  failed: (problem) => {
+    if (problem instanceof ServiceError) send({ type: "usage", service: problem.service, problem: problem.problem });
+  },
 });
 
 // The runner asks for its services at each turn, so it always gets the newest settings. It lives as
@@ -316,6 +319,7 @@ const runner = new TurnRunner({
   noteAboutNow: () => noteAboutNow(new Date(), region, city),
   send,
   used: (what) => send({ type: "usage", ...what }),
+  measured: (turnId, stats) => send({ type: "turn.stats", turnId, ...stats }),
   log: (event, ms) => log(`${event} ${Math.round(ms)} ms`),
 });
 

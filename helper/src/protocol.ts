@@ -11,6 +11,7 @@
  * protocol/examples.json, so change all three together.
  */
 import { z } from "zod";
+import { LANGUAGES, OUTCOMES } from "./measure.ts";
 
 const turnId = z.string().min(1);
 /** Sound as text: 16-bit mono samples in base64. JSON cannot hold raw bytes. */
@@ -491,14 +492,29 @@ export const HelperMessage = z.discriminatedUnion("type", [
    */
   z.object({ type: z.literal("notice"), message: z.string().min(1).max(200) }),
   /**
-   * Which of its tools the AI used, or how a service failed. The app may count it, if the user said yes
-   * (app/Sources/FieverCore/Usage.swift). Only our own fixed names, never what the tool was given or found.
+   * Which of its tools the AI used and how that went, or how a service failed. The app may count it, if the
+   * user said yes (app/Sources/FieverCore/Usage/UsageList.swift). Only our own fixed names and a time, never
+   * what the tool was given or found.
    */
   z.object({
     type: z.literal("usage"),
     tool: z.string().max(40).optional(),
+    went: z.enum(OUTCOMES).optional(),
+    ms: z.number().min(0).optional(),
     service: z.string().max(20).optional(),
     problem: z.string().max(20).optional(),
+  }),
+  /** What the answer took to make, just before the turn's last message. For the same counts. See measure.ts. */
+  z.object({
+    type: z.literal("turn.stats"),
+    turnId,
+    heardMs: z.number().min(0).optional(),
+    read: z.number().min(0),
+    saved: z.number().min(0),
+    written: z.number().min(0),
+    pictures: z.number().min(0),
+    lookups: z.number().min(0),
+    language: z.enum(LANGUAGES).optional(),
   }),
   z.object({ type: z.literal("turn.done"), turnId }),
   z.object({ type: z.literal("turn.empty"), turnId }),

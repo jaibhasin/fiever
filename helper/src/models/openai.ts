@@ -121,7 +121,7 @@ export function createOpenAIModel(
   } = {},
 ): ChatModel {
   return {
-    async *stream({ system, messages, tools, toolsOff, effort, signal, onActivity }) {
+    async *stream({ system, messages, tools, toolsOff, effort, signal, onActivity, onTokens }) {
       // An empty or whitespace-only key counts as missing. No client is built, so no request is made.
       if (!key || !key.trim()) throw new ServiceError("OpenAI", "missing_key");
       if (signal.aborted) return;
@@ -167,6 +167,16 @@ export function createOpenAIModel(
         );
         for await (const event of stream) {
           onActivity?.();
+          if (event.type === "response.completed" || event.type === "response.incomplete") {
+            const { usage } = event.response;
+            if (usage) {
+              onTokens?.({
+                read: usage.input_tokens,
+                saved: usage.input_tokens_details?.cached_tokens ?? 0,
+                written: usage.output_tokens,
+              });
+            }
+          }
           if (event.type === "response.output_text.delta") {
             if (event.delta) yield event.delta;
           } else if (event.type === "response.completed") {
