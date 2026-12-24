@@ -1,15 +1,11 @@
 // touch.ts: finds out which 3D part was tapped, and makes parts feel like something you can touch.
 //
-//   pointer ──▶ pick() shoots a ray into the scene ──▶ the names of the part it hits ──▶ play.ts
-//   play.ts ──▶ flash(), glint(), land()           ──▶ light and movement on the parts
+//   pointer ──▶ aim() shoots a ray into the scene     ──▶ the names of the part it hits ──▶ play.ts
+//   play.ts ──▶ flash(), glint(), land(), keepLit()   ──▶ light and movement on the parts
 //
 // The renderer (vendor/) can tell taps by itself, but only once the voice has stopped, without any sign of
-// what can be tapped, and it also "hits" parts that are hidden or cut away. vendor/ is a copy we never edit,
-// so this is done from outside, the way anchors.ts does it: each kind of 3D part is wrapped once, takes its
-// onClick out before the renderer sees it, and keeps it on the 3D object for us.
-//
-// A tap and a drag start the same way, because dragging turns the model. What moved less than a few points
-// was a tap.
+// what can be tapped, and it also "hits" parts that are hidden or cut away. We never edit vendor/, so each
+// kind of part is wrapped once: it takes its onClick out before the renderer sees it, and keeps it for us.
 
 import * as THREE from "three";
 import type { Library } from "../../vendor/threejs-lang.mjs";
@@ -31,6 +27,8 @@ interface FigureHandle {
   element: HTMLElement;
   camera: THREE.Camera;
   root: THREE.Object3D;
+  /** Something moved or grew: measure the scene again and move the camera so that all of it fits. */
+  boundsChanged(): void;
 }
 interface AnyComponent {
   kind: string;
@@ -51,15 +49,18 @@ const infoOf = (object: THREE.Object3D): PartInfo | undefined => object.userData
 /** Who listens. Set by main.ts; the clip page sets nobody. */
 export interface TouchHost {
   tap(tap: Tap, at: { x: number; y: number }): void;
-  tapLabel(text: string): void;
   invites(tap: Tap): boolean;
 }
 
-const STILL = 5; // points: a finger is never perfectly still
-const LONG = 900; // ms: longer than this, the user was thinking about it and not tapping
+/** Points. Dragging turns the model, but a finger is never perfectly still, so less than this was a tap. */
+const STILL = 8;
+/** Points. A tap this close to a small part still means it. */
+const REACH = 10;
+/** The camera waits this long after the last move of a slider, so the model doesn't slide away under it. */
+const CALM_MS = 350;
 
 /** Every figure on the page now. */
-const figures = new Map<FigureHandle, FrameLoop>();
+export const figures = new Map<FigureHandle, FrameLoop>();
 let host: TouchHost | undefined;
 
 /** Wrap the library's 3D parts and figures, once. */
@@ -69,6 +70,7 @@ export function makeTouchable(library: Library): void {
     if (component.touchable) continue;
     component.touchable = true;
     if (name === "Figure") wrapFigure(component);
+    else if (name === "Label") wrapLabel(component);
     else if (component.kind === "object3d") wrapPart(component);
   }
 }
@@ -95,6 +97,16 @@ function wrapPart(component: AnyComponent): void {
   };
 }
 
+/** A label keeps the name of its part, so a tap on it can count for the part. */
+function wrapLabel(component: AnyComponent): void {
+  const update = component.update?.bind(component);
+  component.update = (inst, props, ctx, prev) => {
+    update?.(inst, props, ctx, prev);
+    const { el, targetId } = inst as { el?: HTMLElement; targetId?: unknown };
+    if (el && typeof targetId === "string") el.dataset.part = targetId;
+  };
+}
+
 function wrapFigure(component: AnyComponent): void {
   const create = component.create.bind(component);
   const dispose = component.dispose?.bind(component);
@@ -103,6 +115,7 @@ function wrapFigure(component: AnyComponent): void {
     if (inst.handle?.element) {
       figures.set(inst.handle, ctx.loop);
       watch(inst.handle);
+      steady(inst.handle);
     }
     return inst;
   };
@@ -139,10 +152,15 @@ export function pick(figure: FigureHandle, x: number, y: number): (Tap & { objec
   const { hit } = seen.find(({ solid }) => solid === "yes") ?? seen[0] ?? {};
   if (!hit) return null;
 
+  return tapAt(hit.object, figure) ?? null;
+}
+
+/** What a tap on this object means: the names around it, and the nearest action. */
+function tapAt(start: THREE.Object3D, figure: FigureHandle): (Tap & { object: THREE.Object3D }) | undefined {
   const ids: string[] = [];
   let act: (() => void) | undefined;
   let object: THREE.Object3D | undefined;
-  for (let o: THREE.Object3D | null = hit.object; o && o !== figure.root; o = o.parent) {
+  for (let o: THREE.Object3D | null = start; o && o !== figure.root; o = o.parent) {
     const info = infoOf(o);
     if (!info) continue;
     if (!ids.includes(info.id)) ids.push(info.id);
@@ -152,43 +170,43 @@ export function pick(figure: FigureHandle, x: number, y: number): (Tap & { objec
       object = o; // the part that does something is the one that lights up
     }
   }
-  return object ? { ids, object, ...(act ? { act } : {}) } : null;
+  return object && { ids, object, ...(act ? { act } : {}) };
 }
 
-/** Where on its figure a tap would hit this part, from 0 to 1. For tests, which can't see the model. */
-export function pointOf(id: string): { x: number; y: number } | null {
-  const steps = 60;
-  for (const figure of figures.keys()) {
-    const box = figure.element.getBoundingClientRect();
-    const hits: { x: number; y: number }[] = [];
-    for (let i = 1; i < steps * steps; i++) {
-      const at = { x: (i % steps) / steps, y: Math.floor(i / steps) / steps };
-      if (pick(figure, box.left + at.x * box.width, box.top + at.y * box.height)?.ids.includes(id)) hits.push(at);
-    }
-    // One in the middle of the list is well inside the part.
-    if (hits.length > 0) return hits[Math.floor(hits.length / 2)]!;
+/** The part the user meant: the one right there, or one just beside it when only that one does something. */
+function aim(figure: FigureHandle, x: number, y: number): ReturnType<typeof pick> {
+  const there = pick(figure, x, y);
+  if (there && host?.invites(there)) return there;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]] as const) {
+    const near = pick(figure, x + dx * REACH, y + dy * REACH);
+    if (near && host?.invites(near)) return near;
   }
-  return null;
+  return there;
+}
+
+/** A tap on this part, made without a pointer. */
+export function tapOn(id: string): (Tap & { object: THREE.Object3D }) | undefined {
+  for (const [figure, object] of partsNamed(id)) return tapAt(object, figure);
+  return undefined;
 }
 
 // ---- the pointer ----
 
 function watch(figure: FigureHandle): void {
   const { element } = figure;
-  let down: { x: number; y: number; at: number } | undefined;
+  let down: { x: number; y: number } | undefined;
   element.addEventListener("pointerdown", (event) => {
-    down = event.button === 0 ? { x: event.clientX, y: event.clientY, at: event.timeStamp } : undefined;
-    const part = down && pick(figure, event.clientX, event.clientY);
-    if (part && host?.invites(part)) light(figure, part.object, 0.38, 320);
+    down = event.button === 0 ? { x: event.clientX, y: event.clientY } : undefined;
   });
   element.addEventListener("pointerup", (event) => {
     const start = down;
     down = undefined;
-    if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) >= STILL || event.timeStamp - start.at > LONG) return;
     const at = { x: event.clientX, y: event.clientY };
+    if (!start || Math.hypot(at.x - start.x, at.y - start.y) >= STILL) return;
     const label = labelAt(element, at.x, at.y);
-    if (label) return host?.tapLabel(label);
-    host?.tap(pick(figure, at.x, at.y) ?? { ids: [] }, at);
+    const part = (label ? tapOn(label) : undefined) ?? aim(figure, at.x, at.y);
+    if (part && host?.invites(part)) light(figure, part.object, 0.38, 320);
+    host?.tap(part ?? { ids: [] }, at);
   });
   element.addEventListener("pointercancel", () => (down = undefined));
   element.addEventListener("pointermove", (event) => {
@@ -197,14 +215,33 @@ function watch(figure: FigureHandle): void {
   element.addEventListener("pointerleave", () => hover(-1, -1));
 }
 
-/** Labels let taps through to the model behind them, so look for one by its place. */
+/** Labels let taps through to the model behind them, so look for one by its place. Gives its part. */
 function labelAt(element: HTMLElement, x: number, y: number): string | undefined {
   for (const tag of element.querySelectorAll<HTMLElement>(".oui3-label-tag")) {
-    if (tag.closest(".oui3-label")?.hasAttribute("hidden")) continue;
+    const label = tag.closest<HTMLElement>(".oui3-label");
     const box = tag.getBoundingClientRect();
-    if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return tag.textContent?.trim() || undefined;
+    if (label && !label.hidden && x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return label.dataset.part;
   }
   return undefined;
+}
+
+/**
+ * The renderer moves the camera whenever the model grows or shrinks. With a slider that is dozens of times a
+ * second, and the model seems to stand still while everything else moves. So it does that once, at rest.
+ */
+function steady(figure: FigureHandle): void {
+  const fit = figure.boundsChanged.bind(figure);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  figure.boundsChanged = () => {
+    clearTimeout(timer);
+    if (performance.now() > slidUntil) return fit();
+    timer = setTimeout(fit, CALM_MS);
+  };
+}
+let slidUntil = 0;
+/** A slider or a switch has just changed the drawing. */
+export function valuesChanged(): void {
+  slidUntil = performance.now() + CALM_MS;
 }
 
 let hovered: { object: THREE.Object3D; off: () => void } | undefined;
@@ -221,16 +258,19 @@ export function hover(x: number, y: number): void {
   requestAnimationFrame(() => {
     const at = nextHover!;
     nextHover = undefined;
+    let object: THREE.Object3D | undefined;
+    let over: FigureHandle | undefined;
     for (const figure of figures.keys()) {
       const box = figure.element.getBoundingClientRect();
-      const inside = at.x >= box.left && at.x <= box.right && at.y >= box.top && at.y <= box.bottom;
-      const part = inside ? pick(figure, at.x, at.y) : null;
-      const object = part && host?.invites(part) ? part.object : undefined;
-      if (inside || hovered) figure.element.style.cursor = object ? "pointer" : "";
-      if (object === hovered?.object) continue;
-      hovered?.off();
-      hovered = object ? { object, off: shine(figure, object, 0.2) } : undefined;
+      if (at.x < box.left || at.x > box.right || at.y < box.top || at.y > box.bottom) continue;
+      over = figure;
+      const part = pick(figure, at.x, at.y);
+      if (part && host?.invites(part)) object = part.object;
+      figure.element.style.cursor = object ? "pointer" : "";
     }
+    if (object === hovered?.object) return;
+    hovered?.off();
+    hovered = object && over ? { object, off: shine(over, object, 0.16) } : undefined;
   });
 }
 
@@ -301,7 +341,7 @@ function light(figure: FigureHandle, object: THREE.Object3D, strength: number, m
   });
 }
 
-function* partsNamed(ids: Iterable<string>): Generator<[FigureHandle, THREE.Object3D]> {
+function* partsNamed(...ids: string[]): Generator<[FigureHandle, THREE.Object3D]> {
   const wanted = new Set(ids);
   for (const figure of figures.keys()) {
     const found: THREE.Object3D[] = [];
@@ -315,22 +355,29 @@ function* partsNamed(ids: Iterable<string>): Generator<[FigureHandle, THREE.Obje
 }
 
 /** Right or wrong, for a moment. A wrong one also shakes its head. */
-export function flash(ids: string[], tone: "right" | "wrong"): void {
-  for (const [figure, object] of partsNamed(ids)) {
+export function flash(id: string, tone: "right" | "wrong"): void {
+  for (const [figure, object] of partsNamed(id)) {
     light(figure, object, 0.7, tone === "right" ? 1300 : 700, TONES[tone]);
     if (tone === "wrong") move(figure, object, 380, (t) => [Math.sin(t * Math.PI * 5) * 0.05 * (1 - t), 0]);
   }
 }
 
+let lit: (() => void)[] = [];
+/** Keep this part lit, so it is clear what "this" means. Or none. */
+export function keepLit(id: string | null): void {
+  lit.splice(0).forEach((off) => off());
+  if (id !== null) lit = [...partsNamed(id)].map(([figure, object]) => shine(figure, object, 0.3));
+}
+
 /** A wave of light over the parts that can be tapped, so nobody has to be told. */
 export function glint(ids: string[]): void {
   if (calm()) return;
-  [...partsNamed(ids)].slice(0, 81).forEach(([figure, object], i) => light(figure, object, 0.4, 560, WHITE, 250 + i * 45));
+  [...partsNamed(...ids)].forEach(([figure, object], i) => light(figure, object, 0.4, 560, WHITE, 250 + i * 45));
 }
 
 /** Let a part fall `height` down to its place, with two small bounces. */
-export function land(ids: string[], height: number): void {
-  for (const [figure, object] of partsNamed(ids)) move(figure, object, 260 + 150 * Math.sqrt(height), (t) => [0, height * fall(t)]);
+export function land(id: string, height: number): void {
+  for (const [figure, object] of partsNamed(id)) move(figure, object, 260 + 150 * Math.sqrt(height), (t) => [0, height * fall(t)]);
 }
 
 /** How high something still is, from 1 to 0: a fall and two bounces, each half as long as the one before. */
@@ -349,8 +396,11 @@ function move(figure: FigureHandle, object: THREE.Object3D, ms: number, where: (
   const loop = figures.get(figure);
   if (!loop || calm()) return;
   // Where the renderer wants the part. It may write the position again at any time.
-  const home = () => (object.userData.oui3Rest as THREE.Vector3 | undefined) ?? object.position;
   if (!object.userData.oui3Rest) return;
+  const home = () => {
+    const { oui3Rest, oui3Offset } = object.userData as { oui3Rest: THREE.Vector3; oui3Offset?: THREE.Vector3 };
+    return oui3Offset ? oui3Rest.clone().add(oui3Offset) : oui3Rest;
+  };
   // The first step waits for the next frame: the renderer is about to measure the scene for its camera,
   // and must find the part in its place.
   let past = 0;

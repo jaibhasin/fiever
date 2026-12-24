@@ -1,5 +1,5 @@
 // main.ts: the page's entry point. It creates `window.fiever`, the functions the Mac app calls,
-// and connects the pieces: Pacer (when parts may appear) -> Play (games and taps, src/play/) -> renderer
+// and connects the pieces: Pacer (when parts may appear) -> Play (what can be played with, src/play/) -> renderer
 // (draws them) -> guide cursor.
 // Fits in: runs inside the WKWebView of the floating panel. The app calls
 //   start() / draw(line, code) / lineStarted(line, seconds) / finish()
@@ -15,7 +15,7 @@ import { library } from "./library.ts";
 import { Pacer } from "./pacer.ts";
 import { Bar } from "./play/bar.ts";
 import { Play, type Report } from "./play/play.ts";
-import { flash, glint, hover, land, listen, makeTouchable } from "./play/touch.ts";
+import { flash, glint, hover, keepLit, land, listen, makeTouchable, tapOn, valuesChanged } from "./play/touch.ts";
 import { cleanStatement } from "./sanitize.ts";
 import { watchZoom } from "./zoom.ts";
 
@@ -35,8 +35,11 @@ export interface FieverApi {
    * else is ignored.
    */
   photo(number: number, dataUrl: string): void;
-  /** Fiever has nothing more to say or draw. Unlike finish(), it also comes after an answer without a drawing. */
-  settled(): void;
+  /**
+   * Fiever has nothing more to say or draw. Unlike finish(), it also comes after an answer without a drawing.
+   * `heard` is how many times this page has asked for an answer, as far as the app has heard.
+   */
+  settled(heard?: number): void;
   /** Where the pointer is on the page, or -1, -1 when it left. macOS tells only the app, not the page. */
   hover(x: number, y: number): void;
 }
@@ -73,7 +76,7 @@ watchAnchors(stage, (anchors) => {
 });
 
 /** What a slider, switch or button is on the page, or a row of them. */
-const CONTROLS = ".oui3-field, .oui3-button-group, .oui3-stack:not(:has(> :not(.oui3-field, .oui3-button-group)))";
+const CONTROLS = ".oui3-field, .oui3-button-group, .oui3-metric, .oui3-stack:not(:has(> :not(.oui3-field, .oui3-button-group, .oui3-metric)))";
 
 /** A figure with nothing but controls under it fills the window, as a figure alone does (style.css). */
 function markControls(): void {
@@ -99,38 +102,41 @@ const play = new Play({
   },
   status(status) {
     bar.show(status);
-    bar.list(play.squares());
+    bar.list(play.targets());
   },
   flash,
-  land: (id, height) => land([id], height),
-  offer: (about) => bar.offer(about?.words ?? null, tappedAt),
+  land,
+  select(about) {
+    keepLit(about?.id ?? null);
+    bar.offer(about?.words ?? null, tappedAt);
+  },
   later(ms, run) {
     const timer = setTimeout(run, ms);
     return () => clearTimeout(timer);
   },
 });
 const bar = new Bar(stage, {
-  undo: () => play.undo(),
-  again: () => {
-    play.again();
-    glint(play.inviting());
-  },
+  press: (button) => play.press(button),
   ask: () => play.askAbout(),
-  square: (id) => play.tap({ ids: [id] }),
+  target(id) {
+    const tap = tapOn(id);
+    if (tap) play.tap(tap);
+  },
 });
 listen({
   tap(tap, at) {
     tappedAt = at;
     play.tap(tap);
   },
-  tapLabel: (text) => play.tapLabel(text),
   invites: (tap) => play.invites(tap),
 });
 
 let renderer: Renderer | null = null;
 /** The renderer reads these again before every drawing. */
 let options: RendererOptions | undefined;
-let streaming = true; // only used to decide when problems are worth a log line
+let streaming = true;
+/** The drawing on the page has something to play with, and all of it is there: it works from now on. */
+let open = false;
 let lastResize = "";
 let resizeFrame = 0;
 
@@ -188,14 +194,20 @@ function show(program: string, isStreaming: boolean): void {
         if (!streaming && errors.length > 0) console.warn(`[fiever] ${errors.length} statement(s) skipped`);
       },
       onAction: (event) => play.action(event),
-      onStateUpdate: (values) => play.state(values),
+      onStateUpdate: (values) => {
+        valuesChanged();
+        play.state(values);
+      },
     };
-    const drawn = play.program(program);
+    const drawn = play.program(program, !isStreaming);
+    // The renderer locks sliders and the camera while an answer is still coming. But an answer is spoken for
+    // half a minute, and what can be played with has to work as soon as it can be seen.
+    open ||= play.isPlayable && !pacer.isWaiting;
     // A fresh renderer starts with the values as they are. Otherwise only Fiever's newest ones go in: the
     // rest belongs to the user, who may have moved a slider since.
     options.initialState = renderer ? play.takeForced() : play.allValues();
     renderer ??= createRenderer(stage, options);
-    renderer.update(drawn, isStreaming);
+    renderer.update(drawn, isStreaming && !open);
     options.initialState = undefined;
     markControls();
     play.drawn();
@@ -208,6 +220,7 @@ function show(program: string, isStreaming: boolean): void {
 /** Remove the old scene completely, just before a new drawing takes its place. */
 function clear(): void {
   play.forget();
+  open = false;
   forgetOldPhotos(); // photos of the old cards must not show up on the new ones
   lastResize = "";
   try {
@@ -280,8 +293,8 @@ window.fiever = {
   photo(number, dataUrl) {
     setPhoto(number, dataUrl); // checks everything itself and ignores what it does not accept
   },
-  settled() {
-    play.settled();
+  settled(heard) {
+    play.settled(heard);
     glint(play.inviting());
   },
   hover(x, y) {

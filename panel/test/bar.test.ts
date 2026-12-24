@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-// bar.test.ts: the strip under a game, the "Ask about" button and the squares for VoiceOver (src/play/bar.ts).
+// bar.test.ts: the strip under a drawing, the "Ask about" button and the buttons for VoiceOver (src/play/bar.ts).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Bar } from "../src/play/bar.ts";
 
 let stage: HTMLElement;
 let bar: Bar;
-const actions = { undo: vi.fn(), again: vi.fn(), ask: vi.fn(), square: vi.fn() };
+const actions = { press: vi.fn(), ask: vi.fn(), target: vi.fn() };
 const strip = () => stage.querySelector<HTMLElement>(".fv-turn");
+const buttons = () => [...strip()!.querySelectorAll("button")].filter((b) => !b.hidden).map((b) => b.textContent);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -15,25 +16,27 @@ beforeEach(() => {
   bar = new Bar(stage, actions);
 });
 
-describe("the strip under a game", () => {
+describe("the strip", () => {
   it("says whose turn it is, and offers only what makes sense now", () => {
-    bar.show({ text: "Your turn", dot: "#E8553D" });
-    expect(strip()!.textContent).toContain("Your turn");
-    const [undo, again] = strip()!.querySelectorAll("button");
-    expect([undo!.hidden, again!.hidden]).toEqual([true, true]);
-    bar.show({ text: "You win", again: true, tone: "good" });
-    expect([undo!.hidden, again!.hidden]).toEqual([true, false]);
-    again!.click();
-    expect(actions.again).toHaveBeenCalledOnce();
+    bar.show({ text: "Your turn", dot: "#E8553D", aloud: "Fiever played A1." });
+    expect(strip()!.querySelector('[role="status"]')!.textContent).toBe("Fiever played A1.Your turn");
+    expect(buttons()).toEqual([]);
+    bar.show({ text: "You win", good: true, buttons: ["undo", "again"] });
+    expect(buttons()).toEqual(["Undo", "Play again"]);
+    [...strip()!.querySelectorAll("button")].find((b) => b.textContent === "Play again")!.click();
+    expect(actions.press).toHaveBeenCalledWith("again");
     bar.show(null);
     expect(strip()).toBeNull();
   });
 
-  it("moves over to the next figure", () => {
+  it("moves over to the next figure, and is on no page without one", () => {
     bar.show({ text: "Your turn" });
     stage.innerHTML = '<figure class="oui3-figure" id="next"></figure>';
     bar.show({ text: "Your turn" });
     expect(strip()!.parentElement!.id).toBe("next");
+    stage.innerHTML = "";
+    bar.show({ text: "Your turn" });
+    expect(strip()).toBeNull();
   });
 
   it("shares no class with the play button of a video card, which would restyle it", () => {
@@ -55,14 +58,22 @@ describe("asking about a part", () => {
   });
 });
 
-describe("the squares for VoiceOver", () => {
-  it("has a named button for every free square, and none when it isn't your turn", () => {
+describe("the buttons for VoiceOver", () => {
+  const list = () => [...stage.querySelectorAll<HTMLButtonElement>(".fv-targets button")];
+
+  it("stand for everything that can be tapped", () => {
     bar.list([{ id: "board_c0", words: "Square A1" }, { id: "board_c1", words: "Square B1" }]);
-    const buttons = [...stage.querySelectorAll<HTMLButtonElement>(".fv-squares button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Square A1", "Square B1"]);
-    buttons[1]!.click();
-    expect(actions.square).toHaveBeenCalledWith("board_c1");
+    expect(list().map((b) => b.textContent)).toEqual(["Square A1", "Square B1"]);
+    list()[1]!.click();
+    expect(actions.target).toHaveBeenCalledWith("board_c1");
     bar.list([]);
-    expect(stage.querySelector(".fv-squares")).toBeNull();
+    expect(list()).toEqual([]);
+  });
+
+  it("stay the same buttons when one goes, so VoiceOver keeps its place", () => {
+    bar.list([{ id: "a", words: "A" }, { id: "b", words: "B" }]);
+    const kept = list()[1];
+    bar.list([{ id: "b", words: "B" }]);
+    expect(list()).toEqual([kept]);
   });
 });

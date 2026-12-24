@@ -73,7 +73,7 @@ let take: Take = { before: [], draws: [], lines: [] };
 let time: Timeline = plan(take);
 let title = "";
 /** Turns a game's one line into its board, as in the panel. Nobody can tap here. */
-const play = new Play({ post() {}, redraw() {}, status() {}, flash() {}, land() {}, offer() {}, later: () => () => {} });
+const play = new Play({ post() {}, redraw() {}, status() {}, flash() {}, land() {}, select() {}, later: () => () => {} });
 const newPacer = () => new Pacer(show, clock, clear, (code, isNewDrawing) => play.reveal(code, isNewDrawing));
 let pacer = newPacer();
 let next = 0; // the frame that comes next
@@ -89,7 +89,7 @@ let lowered = LOWER;
 function show(program: string, isStreaming: boolean): void {
   try {
     renderer ??= createRenderer(stage, { library, fontUrl: null, onError: () => {} });
-    renderer.update(play.program(program), isStreaming);
+    renderer.update(play.program(program, !isStreaming), isStreaming);
   } catch {
     console.error("[fiever] could not draw this part of the clip");
   }

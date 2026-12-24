@@ -125,7 +125,7 @@ body .oui3-figure-viewport {
 .oui3-streaming .fv-zoom { display: none; }
 
 /* ---------- things to play with (src/play/) ---------- */
-/* Whose turn it is, with Undo and Play again. It hangs at the bottom of the figure, in the middle. */
+/* Whose turn it is, or a question, with its buttons. It hangs at the bottom of the figure, in the middle. */
 .fv-turn {
   position: absolute;
   left: 50%;
@@ -133,31 +133,33 @@ body .oui3-figure-viewport {
   z-index: calc(var(--oui3-canvas-z, 10) + 2);
   transform: translateX(-50%);
   box-sizing: border-box;
-  max-width: calc(100% - 170px); /* the zoom buttons stay free */
-  min-height: 32px;
+  width: max-content;
+  max-width: calc(100% - 180px); /* the zoom buttons stay free */
+  min-height: 34px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 5px 6px 5px 14px;
   border: 1px solid var(--fv-line);
-  border-radius: 16px;
+  border-radius: 17px;
   background: var(--fv-surface);
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
   color: var(--oui3-ink);
-  font: 500 13px/1.25 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  font: 500 13px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif;
   animation: fv-turn-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 .fv-turn [hidden] { display: none; }
 .fv-turn-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
-.fv-turn-text { padding: 5px 0; }
-.fv-turn[data-tone="good"] .fv-turn-text { color: #1f9d58; }
+.fv-turn-words { flex: 0 1 auto; padding-right: 8px; }
+.fv-turn-above { margin-bottom: 1px; color: var(--oui3-ink-soft); font-weight: 400; }
+.fv-good .fv-turn-above, .fv-good .fv-turn-words:has(> .fv-turn-above[hidden]) .fv-turn-text { color: #1f9d58; }
 @media (prefers-color-scheme: dark) {
-  .fv-turn[data-tone="good"] .fv-turn-text { color: #5fd795; }
+  .fv-good .fv-turn-above, .fv-good .fv-turn-words:has(> .fv-turn-above[hidden]) .fv-turn-text { color: #5fd795; }
 }
 .fv-turn-button {
   appearance: none;
+  flex: none;
   height: 24px;
-  margin-right: -9px;
   padding: 0 11px;
   border: 0;
   border-radius: 12px;
@@ -171,7 +173,7 @@ body .oui3-figure-viewport {
 .fv-turn-again { background: var(--fv-blue); color: #fff; }
 .fv-turn-again:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
 /* Three dots that breathe while Fiever thinks. */
-.fv-turn-dots { display: inline-flex; gap: 3px; }
+.fv-turn-dots { display: inline-flex; gap: 3px; padding-right: 8px; }
 .fv-turn-dots i {
   width: 4px;
   height: 4px;
@@ -208,27 +210,18 @@ body .oui3-figure-viewport {
 .fv-ask:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
 .fv-ask:active { transform: translateX(-50%) scale(0.97); }
 @keyframes fv-ask-in { from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); } }
-.fv-turn-button:focus-visible, .fv-ask:focus-visible { outline: 2px solid var(--fv-blue); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .fv-turn, .fv-ask, .fv-turn-dots i { animation: none; }
 }
 
-/* The squares as real buttons, for VoiceOver and the Tab key. The one in use shows itself. */
-.fv-squares button {
+/* Read by VoiceOver, seen by nobody. */
+.fv-unseen {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-.fv-squares button:focus-visible {
-  left: 12px;
-  bottom: 12px;
-  z-index: calc(var(--oui3-canvas-z, 10) + 3);
-  width: auto;
-  height: 28px;
-  clip-path: none;
 }
 
 /* Sliders, switches and buttons under a figure: one quiet strip, and the figure keeps the rest.
@@ -270,6 +263,25 @@ body .oui3-figure-viewport {
 }
 #stage .fv-controls .oui3-button--secondary { background: var(--fv-surface); color: var(--oui3-ink); }
 #stage .fv-controls .oui3-button:active:not(:disabled) { transform: scale(0.97); }
+
+/* What comes out of the sliders: numbers in the same strip. */
+#stage .fv-controls .oui3-metric {
+  flex: 1 1 120px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  font: 500 13px/40px -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+#stage .fv-controls .oui3-metric-label { color: var(--oui3-ink-soft); font: inherit; text-transform: none; letter-spacing: 0; }
+#stage .fv-controls .oui3-metric-value { color: var(--oui3-ink); font: 600 17px/40px -apple-system, "SF Pro Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+#stage .fv-controls .oui3-slider-value { min-width: 64px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* A small, quiet title instead of a ruled grid-paper bar. */
 body .oui3-figure-title {
