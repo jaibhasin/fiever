@@ -79,7 +79,7 @@ export const scenes = {
       await shot("you win");
       assert.equal(await status(), "You win");
       assert.equal((await did()).at(-1), "played a3, and won the game");
-      await page.locator(".fv-play-again").click();
+      await page.locator(".fv-turn-again").click();
       await wait(900);
       assert.equal(await status(), "Your turn");
       await tap(0.5, 0.5);
@@ -158,7 +158,7 @@ export const scenes = {
       await wait(700);
       await shot("closed");
       assert.match((await said()).at(-1).note, /\$closed = true/);
-      await page.locator(".oui3-button").click();
+      await page.getByRole("button", { name: "Why does it light up?" }).click();
       await wait(300);
       assert.deepEqual(await did(), ["asked why the bulb lights up"]);
     },

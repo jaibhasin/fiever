@@ -2,7 +2,7 @@
 // after each tap. It also checks what the page tells the app. Development only; screens.yml runs it.
 //   node dev/serve.mjs &   then   node dev/play.mjs [out-folder] [scene ...]
 // Needs Playwright with Chromium. PRINT_SCREENS=1 also prints the pictures into the log, as screens.mjs
-// does, and VIDEO=1 records each scene. The AI's lines are written here by hand: no AI is asked.
+// does. VIDEO=1 records each scene as a film instead, without the pictures. The AI's lines are written here by hand: no AI is asked.
 import assert from "node:assert/strict";
 import { mkdir, readFile, rename } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -52,6 +52,7 @@ for (const [name, scene] of Object.entries(scenes)) {
       await page.waitForTimeout(ms);
     },
     async shot(what) {
+      if (process.env.VIDEO) return; // a picture makes the film jump
       const file = `${name}-${++shots}-${what}.jpg`;
       await page.screenshot({ path: `${out}/${file}`, type: "jpeg", quality: 80 });
       await print(file);
@@ -63,7 +64,7 @@ for (const [name, scene] of Object.entries(scenes)) {
     },
     said: () => page.evaluate(() => window.__said),
     did: () => page.evaluate(() => window.__said.flatMap((s) => (s.did ? [s.did] : []))),
-    status: () => page.evaluate(() => document.querySelector(".fv-play-text")?.textContent ?? null),
+    status: () => page.evaluate(() => document.querySelector(".fv-turn-text")?.textContent ?? null),
     assert,
   };
   const began = Date.now();

@@ -47,6 +47,7 @@ jobs:
         if: always()
         run: |
           curl -s -o /dev/null http://127.0.0.1:5211/ || (node dev/serve.mjs & sleep 2)
+          PRINT_SCREENS=1 node dev/play.mjs screens/play
           PRINT_SCREENS=1 VIDEO=1 node dev/play.mjs screens/play
       - uses: actions/upload-artifact@v4
         with:
