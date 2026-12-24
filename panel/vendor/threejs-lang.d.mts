@@ -18,6 +18,12 @@ export interface RendererOptions {
   fontUrl: string | null;
   /** Called with the problems found in a program; broken statements are skipped, not fatal. */
   onError?: (errors: unknown[]) => void;
+  /** Called when a tapped part or a button asks the page to do something. */
+  onAction?: (event: { type?: unknown; humanFriendlyMessage?: unknown }) => void;
+  /** Called with every `$value` after one of them changed. */
+  onStateUpdate?: (values: Record<string, unknown>) => void;
+  /** Read before each drawing: these values replace the ones the program or the user set. */
+  initialState?: Record<string, unknown> | undefined;
 }
 
 /** One part of the picture language, made by defineComponent. We only pass it back to `extend`. */

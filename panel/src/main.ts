@@ -1,17 +1,21 @@
-// main.ts: the page's entry point. It creates `window.fiever`, the four functions the Mac app calls,
-// and connects the pieces: Pacer (when parts may appear) -> renderer (draws them) -> guide cursor.
+// main.ts: the page's entry point. It creates `window.fiever`, the functions the Mac app calls,
+// and connects the pieces: Pacer (when parts may appear) -> Play (games and taps, src/play/) -> renderer
+// (draws them) -> guide cursor.
 // Fits in: runs inside the WKWebView of the floating panel. The app calls
 //   start() / draw(line, code) / lineStarted(line, seconds) / finish()
 // and the page posts "ready" back once these exist. Text from the AI only ever goes to the renderer,
 // never into the page as HTML or script.
 
-import { createRenderer, type Renderer } from "../vendor/threejs-lang.mjs";
+import { createRenderer, type Renderer, type RendererOptions } from "../vendor/threejs-lang.mjs";
 import { tagAnchors, watchAnchors, type Box } from "./anchors.ts";
 import { forgetOldPhotos, setPhoto, startAnswer, watchNewestCard } from "./cards.ts";
 import { createGuide } from "./guide.ts";
 import { keepLabelsInside } from "./labelFit.ts";
 import { library } from "./library.ts";
 import { Pacer } from "./pacer.ts";
+import { Bar } from "./play/bar.ts";
+import { Play, type Report } from "./play/play.ts";
+import { flash, glint, hover, land, listen, makeTouchable } from "./play/touch.ts";
 import { cleanStatement } from "./sanitize.ts";
 import { watchZoom } from "./zoom.ts";
 
@@ -31,6 +35,10 @@ export interface FieverApi {
    * else is ignored.
    */
   photo(number: number, dataUrl: string): void;
+  /** Fiever has nothing more to say or draw. Unlike finish(), it also comes after an answer without a drawing. */
+  settled(): void;
+  /** Where the pointer is on the page, or -1, -1 when it left. macOS tells only the app, not the page. */
+  hover(x: number, y: number): void;
 }
 
 declare global {
@@ -41,7 +49,7 @@ declare global {
       messageHandlers?: {
         fiever?: {
           postMessage(
-            message: string | { open: number } | { resize: { height: number; loneFigure: boolean } } | { anchors: Record<string, Box> },
+            message: string | { open: number } | { play: Report } | { resize: { height: number; loneFigure: boolean } } | { anchors: Record<string, Box> },
           ): void;
         };
       };
@@ -55,6 +63,7 @@ keepLabelsInside(stage); // no label is ever cut off by the panel's edge
 watchZoom(stage); // scroll or pinch over a 3D figure zooms it, by a sensible amount
 watchNewestCard(stage); // on pages without a 3D figure, the newest card scrolls into view
 tagAnchors(library); // every HTML part carries the name of its statement, for the pen
+makeTouchable(library); // every 3D part can be tapped
 watchAnchors(stage, (anchors) => {
   try {
     window.webkit?.messageHandlers?.fiever?.postMessage({ anchors });
@@ -63,7 +72,64 @@ watchAnchors(stage, (anchors) => {
   }
 });
 
+/** What a slider, switch or button is on the page, or a row of them. */
+const CONTROLS = ".oui3-field, .oui3-button-group, .oui3-stack:not(:has(> :not(.oui3-field, .oui3-button-group)))";
+
+/** A figure with nothing but controls under it fills the window, as a figure alone does (style.css). */
+function markControls(): void {
+  const root = stage.querySelector<HTMLElement>(".openui-three-root");
+  const [figure, ...rest] = root?.querySelector(":scope > .oui3-stack")?.children ?? [];
+  const controls = rest.length > 0 && !!figure?.classList.contains("oui3-figure") && rest.every((part) => part.matches(CONTROLS));
+  root?.classList.toggle("fv-controls", controls);
+}
+
+/** Where the last tap was, for the button that offers to ask about it. */
+let tappedAt: { x: number; y: number } | undefined;
+
+const play = new Play({
+  post(report) {
+    try {
+      window.webkit?.messageHandlers?.fiever?.postMessage({ play: report });
+    } catch {
+      // The app is not listening: the drawing itself still works.
+    }
+  },
+  redraw: () => {
+    if (lastProgram !== null) show(lastProgram, streaming);
+  },
+  status(status) {
+    bar.show(status);
+    bar.list(play.squares());
+  },
+  flash,
+  land: (id, height) => land([id], height),
+  offer: (about) => bar.offer(about?.words ?? null, tappedAt),
+  later(ms, run) {
+    const timer = setTimeout(run, ms);
+    return () => clearTimeout(timer);
+  },
+});
+const bar = new Bar(stage, {
+  undo: () => play.undo(),
+  again: () => {
+    play.again();
+    glint(play.inviting());
+  },
+  ask: () => play.askAbout(),
+  square: (id) => play.tap({ ids: [id] }),
+});
+listen({
+  tap(tap, at) {
+    tappedAt = at;
+    play.tap(tap);
+  },
+  tapLabel: (text) => play.tapLabel(text),
+  invites: (tap) => play.invites(tap),
+});
+
 let renderer: Renderer | null = null;
+/** The renderer reads these again before every drawing. */
+let options: RendererOptions | undefined;
 let streaming = true; // only used to decide when problems are worth a log line
 let lastResize = "";
 let resizeFrame = 0;
@@ -73,7 +139,8 @@ function reportSize(): void {
   const root = stage.querySelector<HTMLElement>(".openui-three-root");
   if (!root) return;
   const stack = root.querySelector<HTMLElement>(":scope > .oui3-stack");
-  const loneFigure = !!stack && stack.children.length === 1 && stack.children[0]!.classList.contains("oui3-figure");
+  const alone = !!stack && stack.children.length === 1 && stack.children[0]!.classList.contains("oui3-figure");
+  const loneFigure = alone || root.classList.contains("fv-controls");
   const height = Math.ceil(root.scrollHeight);
   if (!loneFigure && height <= 0) return;
   const key = `${loneFigure ? 1 : 0}:${height}`;
@@ -111,7 +178,7 @@ function show(program: string, isStreaming: boolean): void {
   lastProgram = program;
   try {
     // Made on first use, so the page costs nothing until there is something to draw.
-    renderer ??= createRenderer(stage, {
+    options ??= {
       library, // the renderer's components plus our cards (src/library.ts)
       fontUrl: null, // no web fonts: the panel has no internet. Our CSS uses the system font.
       // Broken statements are skipped by the renderer and the rest still draws. While the answer is
@@ -120,8 +187,18 @@ function show(program: string, isStreaming: boolean): void {
       onError: (errors) => {
         if (!streaming && errors.length > 0) console.warn(`[fiever] ${errors.length} statement(s) skipped`);
       },
-    });
-    renderer.update(program, isStreaming);
+      onAction: (event) => play.action(event),
+      onStateUpdate: (values) => play.state(values),
+    };
+    const drawn = play.program(program);
+    // A fresh renderer starts with the values as they are. Otherwise only Fiever's newest ones go in: the
+    // rest belongs to the user, who may have moved a slider since.
+    options.initialState = renderer ? play.takeForced() : play.allValues();
+    renderer ??= createRenderer(stage, options);
+    renderer.update(drawn, isStreaming);
+    options.initialState = undefined;
+    markControls();
+    play.drawn();
     scheduleResize();
   } catch {
     console.error("[fiever] could not draw the scene");
@@ -130,6 +207,7 @@ function show(program: string, isStreaming: boolean): void {
 
 /** Remove the old scene completely, just before a new drawing takes its place. */
 function clear(): void {
+  play.forget();
   forgetOldPhotos(); // photos of the old cards must not show up on the new ones
   lastResize = "";
   try {
@@ -141,7 +219,7 @@ function clear(): void {
   stage.replaceChildren();
 }
 
-const pacer = new Pacer(show, undefined, clear);
+const pacer = new Pacer(show, undefined, clear, (code, isNewDrawing) => play.reveal(code, isNewDrawing));
 
 // If macOS resets the GPU, the 3D canvas loses its context and goes blank while its labels keep
 // floating. The events don't bubble, so they are caught on their way down. Saying we will handle a
@@ -201,6 +279,13 @@ window.fiever = {
   },
   photo(number, dataUrl) {
     setPhoto(number, dataUrl); // checks everything itself and ignores what it does not accept
+  },
+  settled() {
+    play.settled();
+    glint(play.inviting());
+  },
+  hover(x, y) {
+    hover(Number(x), Number(y));
   },
 };
 

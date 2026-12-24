@@ -124,6 +124,153 @@ body .oui3-figure-viewport {
 /* The figure can't be moved while Fiever is still drawing it, so don't offer it yet. */
 .oui3-streaming .fv-zoom { display: none; }
 
+/* ---------- things to play with (src/play/) ---------- */
+/* Whose turn it is, with Undo and Play again. It hangs at the bottom of the figure, in the middle. */
+.fv-play {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: calc(var(--oui3-canvas-z, 10) + 2);
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  max-width: calc(100% - 170px); /* the zoom buttons stay free */
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--fv-line);
+  border-radius: 16px;
+  background: var(--fv-surface);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+  color: var(--oui3-ink);
+  font: 500 13px/1.25 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  animation: fv-play-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.fv-play [hidden] { display: none; }
+.fv-play-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.fv-play-text { padding: 5px 0; }
+.fv-play[data-tone="good"] .fv-play-text { color: #1f9d58; }
+@media (prefers-color-scheme: dark) {
+  .fv-play[data-tone="good"] .fv-play-text { color: #5fd795; }
+}
+.fv-play-button {
+  appearance: none;
+  height: 24px;
+  margin-right: -9px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fv-line-soft);
+  color: var(--oui3-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.fv-play-button:hover { background: var(--fv-line); }
+.fv-play-button:active { transform: scale(0.96); }
+.fv-play-again { background: var(--fv-blue); color: #fff; }
+.fv-play-again:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
+/* Three dots that breathe while Fiever thinks. */
+.fv-play-dots { display: inline-flex; gap: 3px; }
+.fv-play-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.25;
+  animation: fv-dots 1.2s infinite ease-in-out;
+}
+.fv-play-dots i:nth-child(2) { animation-delay: 0.16s; }
+.fv-play-dots i:nth-child(3) { animation-delay: 0.32s; }
+@keyframes fv-dots { 40% { opacity: 0.9; } }
+@keyframes fv-play-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* "Ask about the turbine", just above the tapped part. */
+.fv-ask {
+  position: absolute;
+  z-index: calc(var(--oui3-canvas-z, 10) + 3);
+  transform: translateX(-50%);
+  height: 30px;
+  max-width: 80%;
+  padding: 0 14px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 15px;
+  background: var(--fv-blue);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  color: #fff;
+  font: 500 13px/30px -apple-system, "SF Pro Text", system-ui, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  animation: fv-ask-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+.fv-ask:hover { background: color-mix(in srgb, var(--fv-blue) 88%, #000); }
+.fv-ask:active { transform: translateX(-50%) scale(0.97); }
+@keyframes fv-ask-in { from { opacity: 0; transform: translate(-50%, 6px) scale(0.92); } }
+.fv-play-button:focus-visible, .fv-ask:focus-visible { outline: 2px solid var(--fv-blue); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .fv-play, .fv-ask, .fv-play-dots i { animation: none; }
+}
+
+/* The squares as real buttons, for VoiceOver and the Tab key. The one in use shows itself. */
+.fv-squares button {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.fv-squares button:focus-visible {
+  left: 12px;
+  bottom: 12px;
+  z-index: calc(var(--oui3-canvas-z, 10) + 3);
+  width: auto;
+  height: 28px;
+  clip-path: none;
+}
+
+/* Sliders, switches and buttons under a figure: one quiet strip, and the figure keeps the rest.
+   `#stage` makes these win over the rules for pages with cards further down. */
+#stage .fv-controls { padding: 16px 18px 24px; overflow: hidden; }
+#stage .fv-controls > .oui3-stack { height: 100%; flex: 1 1 0; gap: 10px; }
+#stage .fv-controls .oui3-figure { flex: 1 1 0; border-radius: 18px; background: var(--fv-surface); }
+#stage .fv-controls .oui3-figure-viewport { flex: 1 1 0 !important; height: auto !important; min-height: 0 !important; }
+#stage .fv-controls .oui3-stack .oui3-stack { flex: none; height: auto; flex-flow: row wrap; gap: 8px; }
+#stage .fv-controls .oui3-field {
+  flex: 1 1 200px;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--fv-line);
+  border-radius: 14px;
+  background: var(--fv-surface);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+  font: 500 13px/1.3 -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+#stage .fv-controls > .oui3-stack > .oui3-field { flex: none; }
+#stage .fv-controls .oui3-field-label { flex: none; color: var(--oui3-ink); font-size: 13px; }
+#stage .fv-controls .oui3-slider-row { flex: 1; }
+#stage .fv-controls .oui3-slider { accent-color: var(--fv-blue); height: 24px; min-width: 60px; }
+#stage .fv-controls .oui3-slider-value { color: var(--oui3-ink-soft); }
+#stage .fv-controls .oui3-button-group { flex: none; align-self: center; }
+#stage .fv-controls .oui3-button {
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fv-blue);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  color: #fff;
+  font: 600 13px/1 -apple-system, "SF Pro Text", system-ui, sans-serif;
+}
+#stage .fv-controls .oui3-button--secondary { background: var(--fv-surface); color: var(--oui3-ink); }
+#stage .fv-controls .oui3-button:active:not(:disabled) { transform: scale(0.97); }
+
 /* A small, quiet title instead of a ruled grid-paper bar. */
 body .oui3-figure-title {
   flex: none;
