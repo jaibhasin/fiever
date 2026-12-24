@@ -127,7 +127,7 @@ check "the first run opens" within 30 says "Ask your Mac out loud"
 picture 3-welcome
 check "the helper runs with the Node it carries" within 20 pgrep -f "$installed/Contents/Helpers/node $installed/Contents/Resources/helper/main.mjs"
 press return  # Get Started is the button that Return presses
-check "Return opens the page for the keys" within 10 says "Get a key from Sarvam"
+check "Return opens the page for the keys" within 10 says "You pay only for what you use"
 picture 4-keys
 printf 'sk_made_up_by_the_test_0123456789' | pbcopy
 press v
