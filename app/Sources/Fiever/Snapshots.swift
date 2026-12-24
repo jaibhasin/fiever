@@ -46,7 +46,7 @@ enum Snapshots {
       Desktop {
         ZStack(alignment: .top) {
           GlowView(controller: controller, layout: layout)
-          StopPillView(label: "Step 2", stop: {}).frame(width: StopPill.size.width, height: StopPill.size.height)
+          StopPillView(label: "Step 2", stop: {})
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-walk-pill", in: folder)
@@ -55,7 +55,7 @@ enum Snapshots {
       Desktop {
         ZStack(alignment: .top) {
           GlowView(controller: controller, layout: layout)
-          StopPillView(label: "Watching", stop: {}).frame(width: StopPill.size.width, height: StopPill.size.height)
+          StopPillView(label: "Watching", stop: {})
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-watching-pill", in: folder)

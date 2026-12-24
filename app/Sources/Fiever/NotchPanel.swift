@@ -138,7 +138,7 @@ final class NotchPanel: NSPanel {
     guard controller.isWatching else { return watchPill.hide() }
     guard controller.stage == .hidden else { return watchPill.show("Watching", beside: notchRect) }
     let hasPillAbove = controller.walk != nil || (quiet && controller.canClear)
-    watchPill.show("Watching", below: notchRect, gap: gapUnderNotch(quiet) + (hasPillAbove ? StopPill.size.height + 6 : 0))
+    watchPill.show("Watching", below: notchRect, gap: gapUnderNotch(quiet) + (hasPillAbove ? StopPill.height + 6 : 0))
   }
 }
 
