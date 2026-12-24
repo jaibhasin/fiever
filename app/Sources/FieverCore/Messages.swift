@@ -145,7 +145,7 @@ private enum Field: String, CodingKey {
   case jobId, textBox, summary
   case options, entries
   case item, windows, widgets
-  case service, key, result
+  case service, key, result, tool, problem
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
 
@@ -463,6 +463,8 @@ public enum HelperMessage: Equatable, Sendable {
   /// One short sentence for the notch, such as "Can't reach Sarvam. Using your Mac's voice." It
   /// belongs to no turn, and an answer that is going on just carries on.
   case notice(message: String)
+  /// Which of its tools the AI used, or how a service failed: fixed names only (Usage.swift).
+  case usage(tool: String?, service: String?, problem: String?)
   case turnDone(turnId: String)
   /// Nothing was said.
   case turnEmpty(turnId: String)
@@ -498,6 +500,7 @@ extension HelperMessage: Codable {
     case walkLook = "walk.look"
     case walkEnd = "walk.end"
     case notice
+    case usage
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
     case turnFailed = "turn.failed"
@@ -523,6 +526,11 @@ extension HelperMessage: Codable {
       return
     case .notice:
       self = .notice(message: try box.decode(String.self, forKey: .message))
+      return
+    case .usage:
+      self = .usage(
+        tool: try box.decodeIfPresent(String.self, forKey: .tool), service: try box.decodeIfPresent(String.self, forKey: .service),
+        problem: try box.decodeIfPresent(String.self, forKey: .problem))
       return
     case .placesFind:
       self = .placesFind(
@@ -560,7 +568,7 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .usage, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -640,6 +648,11 @@ extension HelperMessage: Codable {
     case .notice(let message):
       try start(.notice, nil)
       try box.encode(message, forKey: .message)
+    case .usage(let tool, let service, let problem):
+      try start(.usage, nil)
+      try box.encodeIfPresent(tool, forKey: .tool)
+      try box.encodeIfPresent(service, forKey: .service)
+      try box.encodeIfPresent(problem, forKey: .problem)
     case .turnTranscribed(let turnId): try start(.turnTranscribed, turnId)
     case .turnSpeech(let turnId, let line, let pcm):
       try start(.turnSpeech, turnId)

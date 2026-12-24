@@ -1222,6 +1222,21 @@ describe("looking things up in the middle of an answer", () => {
     expect(t.modelCalls.map((c) => c.effort)).toEqual(["low", "medium"]);
   });
 
+  it("notes which tool ran and which service failed, by name only", async () => {
+    const used: object[] = [];
+    const t = setup({ used: (what) => void used.push(what) });
+    const { ability, runs } = finder();
+    t.abilities.push(ability);
+    const { over, call } = await t.ask("a");
+    call.reply.push("Let me check.", calls(["1", { query: "my secret" }], ["2", {}, "a made-up tool"])).end();
+    await t.until(() => runs.length === 1);
+    runs[0]!.finish(["Found"]);
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.reply.fail(new ServiceError("OpenAI", "limit"));
+    await over;
+    expect(used).toEqual([{ tool: "find" }, { service: "OpenAI", problem: "limit" }]);
+  });
+
   it("runs several lookups together, and one failure doesn't stop the others", async () => {
     const t = setup();
     const { ability, runs } = finder();

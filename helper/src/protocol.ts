@@ -490,6 +490,16 @@ export const HelperMessage = z.discriminatedUnion("type", [
    * Mac's voice." It is ready to show as it is, and an answer that is going on just carries on.
    */
   z.object({ type: z.literal("notice"), message: z.string().min(1).max(200) }),
+  /**
+   * Which of its tools the AI used, or how a service failed. The app may count it, if the user said yes
+   * (app/Sources/FieverCore/Usage.swift). Only our own fixed names, never what the tool was given or found.
+   */
+  z.object({
+    type: z.literal("usage"),
+    tool: z.string().max(40).optional(),
+    service: z.string().max(20).optional(),
+    problem: z.string().max(20).optional(),
+  }),
   z.object({ type: z.literal("turn.done"), turnId }),
   z.object({ type: z.literal("turn.empty"), turnId }),
   /** message is ready to show to the user as it is. */

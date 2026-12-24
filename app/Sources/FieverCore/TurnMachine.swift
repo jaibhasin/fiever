@@ -465,7 +465,7 @@ public struct TurnMachine: Sendable {
     case .widgetPlace(let id, let anchor, let besideVideo, let size):
       guard id == turnId, !panelClosed else { return [] }
       return [.placeWidgets(anchor, besideVideo: besideVideo, size)]
-    case .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
+    case .notice, .usage, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
       return []  // AppController handles these itself. They don't change the turn.
     case .keyChecked, .voiceSample, .voiceSampleEnd:
       return []  // for the Settings window

@@ -315,6 +315,7 @@ const runner = new TurnRunner({
   sightPhoto: createSightPhotos(),
   noteAboutNow: () => noteAboutNow(new Date(), region, city),
   send,
+  used: (what) => send({ type: "usage", ...what }),
   log: (event, ms) => log(`${event} ${Math.round(ms)} ms`),
 });
 

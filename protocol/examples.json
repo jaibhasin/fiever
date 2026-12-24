@@ -107,6 +107,8 @@
       "entries": [{ "id": "t1", "at": "2026-12-20T10:00:00.000Z", "question": "Find a monitor", "reply": "Nova is on it." }]
     },
     { "type": "ready" },
+    { "type": "usage", "tool": "search_web" },
+    { "type": "usage", "service": "OpenAI", "problem": "limit" },
     { "type": "notice", "message": "Sarvam limit reached. Using your Mac's voice." },
     { "type": "turn.transcribed", "turnId": "t1" },
     { "type": "turn.speech", "turnId": "t1", "line": 0, "pcm": "AAEC/w==" },

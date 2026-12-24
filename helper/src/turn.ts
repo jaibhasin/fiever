@@ -45,7 +45,7 @@ import { ResultMemory } from "./abilities/results.ts";
 import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
 import { messageFor, ServiceError } from "./errors.ts";
-import type { Service } from "./errors.ts";
+import type { Problem, Service } from "./errors.ts";
 import type { ChatMessage, ChatModel, ToolCalls } from "./models/types.ts";
 import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
@@ -143,6 +143,8 @@ export interface TurnDeps {
   /** Guided walkthroughs. Left out, a walk.next only ends the walkthrough on the Mac. */
   walk?: WalkGuide;
   send(message: HelperMessage): void;
+  /** One of our tools ran, or a service failed. Only fixed names, for the app's counts. */
+  used?(what: { tool: string } | { service: Service; problem: Problem }): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
   /** Timings only, in milliseconds since turn.end. Never pass text or sound here. */
@@ -340,7 +342,7 @@ export class TurnRunner {
       const final = await this.answerStep(turn, report);
       this.finish(turn, final, turn.lines.length);
     } catch (error) {
-      this.finish(turn, { type: "turn.failed", turnId, message: messageFor(error) }, turn.linesSent);
+      this.fail(turn, error);
     }
   }
 
@@ -412,7 +414,7 @@ export class TurnRunner {
       this.finish(turn, final, turn.lines.length);
     } catch (error) {
       // Every problem, from any service, ends up here. After a cancel, finish() does nothing.
-      this.finish(turn, { type: "turn.failed", turnId, message: messageFor(error) }, turn.linesSent);
+      this.fail(turn, error);
     }
   }
 
@@ -436,6 +438,13 @@ export class TurnRunner {
   }
 
   // ── Ending a turn ────────────────────────────────────────────────────────────────────────────
+
+  /** End a turn that went wrong, and note which service it was. After a cancel, neither does anything. */
+  private fail(turn: Turn, error: unknown): void {
+    const isLive = this.live === turn;
+    this.finish(turn, { type: "turn.failed", turnId: turn.id, message: messageFor(error) }, turn.linesSent);
+    if (isLive && error instanceof ServiceError) this.deps.used?.({ service: error.service, problem: error.problem });
+  }
 
   /**
    * Send the one final message, and remember the first `heard` lines. At this point we assume every
@@ -827,6 +836,7 @@ export class TurnRunner {
         // The model makes up the name, so it is only logged if it is one of ours.
         const known = this.deps.abilities.some((ability) => ability.name === name);
         this.deps.log(`ability ${known ? name : "unknown"} took`, performance.now() - startedAt);
+        if (known) this.deps.used?.({ tool: name });
         return { id, text };
       }),
     );
