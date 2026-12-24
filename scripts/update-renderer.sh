@@ -21,8 +21,9 @@ cp "$source_repo/LICENSE" panel/vendor/LICENSE
 
 # The renderer can describe itself to an AI. We take that description but not its demo instructions:
 # ours are in helper/src/drawing/guide.ts and cards.ts. We keep 3D parts, hand-drawn Paper sketches,
-# Tabs, and layout/display components so the AI can design custom visuals. Unwired controls and
-# external Photo stay out because nothing in the panel handles form submits or remote images yet.
+# Tabs, and layout/display components so the AI can design custom visuals. Form and external Photo
+# stay out because nothing in the panel handles form submits or remote images yet. Slider, Toggle and
+# Button do work: helper/src/drawing/play.ts teaches them, only to questions about playing.
 node --input-type=module - "$renderer" > helper/src/drawing/language.txt <<'JS'
 const { threeLibrary } = await import(process.argv[2]);
 const unused = [
