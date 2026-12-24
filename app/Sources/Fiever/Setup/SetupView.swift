@@ -18,7 +18,7 @@ struct SetupView: View {
   let model: SetupModel
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  static let size = CGSize(width: 560, height: 620)
+  static let size = CGSize(width: 560, height: 580)
 
   var body: some View {
     VStack(spacing: 0) {
@@ -147,7 +147,7 @@ private struct KeysPage: View {
 
   var body: some View {
     SetupPageLayout(
-      title: "Add two keys", text: "Fiever works through your own accounts, so you pay only for what you use."
+      title: "Add two keys", text: "Fiever works through your own accounts.\nYou pay only for what you use."
     ) {
       VStack(spacing: 14) {
         SetupCard {
@@ -198,18 +198,18 @@ private struct PermissionsPage: View {
 
   var body: some View {
     let name = AppCopy.current.name
-    SetupPageLayout(title: "Let Fiever hear and see", text: "macOS asks you about each one. You can change them later in System Settings.") {
+    SetupPageLayout(title: "Let Fiever hear and see", text: "macOS asks you about each one.\nYou can change them later in System Settings.") {
       SetupCard {
         PermissionRow(
           symbol: "mic", title: "Microphone", text: "Fiever listens only while you hold the keys.",
           isAllowed: permissions.microphone, button: "Allow…", action: permissions.allowMicrophone)
-        let askedAccess = permissions.askedAccessibility
+        let askedAccess = permissions.askedAccessibility && !permissions.accessibility
         PermissionRow(
           symbol: "keyboard", title: "Accessibility",
           text: askedAccess ? "Switch on \(name) in the list." : "So the keys work in every app, and it can type for you.",
           isAllowed: permissions.accessibility, button: askedAccess ? "Open List" : "Allow…", action: permissions.allowAccessibility)
         // macOS tells a running app nothing new about this one, so it has to be reopened.
-        let askedScreen = permissions.askedScreenRecording
+        let askedScreen = permissions.askedScreenRecording && !permissions.screenRecording
         PermissionRow(
           symbol: "macbook", title: "Screen Recording",
           text: askedScreen ? "Switch on \(name) in the list, then reopen it." : "To see what you ask about. Pictures are never saved.",
