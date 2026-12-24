@@ -42,11 +42,13 @@ interface Part extends Statement {
   timer?: unknown;
 }
 
-/** `root = Stack(...)` and `fig = Figure(...)` are scaffolding: they take no time in the pacing. */
-const FREE = /^\$?\w+\s*=\s*(?:Stack|Figure)\(/;
+/** `root = Stack(...)`, `fig = Figure(...)`, values and sums can't be seen: they take no time in the pacing. */
+const FREE = /^\$|^\w+\s*=\s*(?:(?:Stack|Figure)\(|[@$(])/;
 const NAME = /^(\$?\w+)\s*=/;
 /** Neither a value nor an event says whether an answer makes a new drawing: `root` may still follow. */
-const UNDECIDED = /^\$|^\w+\s*=\s*(?:Move|Find)\(/;
+const UNDECIDED = /^\$|^\w+\s*=\s*(?:[@$(]|(?:Move|Quiz)\()/;
+/** The questions about a drawing can be read, so they come also when the voice was cut off before them. */
+const WRITTEN = /^\w+\s*=\s*Quiz\(/;
 
 /** Put `changes` into `base`: the same name replaces the old statement, a new name goes at the end. */
 function merge(base: Statement[], changes: Statement[]): Statement[] {
@@ -83,6 +85,11 @@ export class Pacer {
     this.clock = clock;
     this.clear = clear;
     this.reveal = reveal;
+  }
+
+  /** Is a part written but not shown yet? */
+  get isWaiting(): boolean {
+    return this.parts.some((p) => !p.shown);
   }
 
   /** A new answer begins. The old drawing stays until we know whether this answer replaces it. */
@@ -159,7 +166,7 @@ export class Pacer {
     this.active = false;
     this.clearTimers();
     // Parts of sentences that never started are dropped: the voice never said anything about them.
-    this.parts = this.parts.filter((p) => p.line <= this.startedUpTo || p.shown);
+    this.parts = this.parts.filter((p) => p.line <= this.startedUpTo || p.shown || WRITTEN.test(p.code));
     for (const p of this.parts) p.shown = true;
     if (this.parts.length > 0) this.emit(false);
   }

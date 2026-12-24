@@ -294,13 +294,13 @@ describe("Pacer with the saved real replies", () => {
 });
 
 describe("events and values", () => {
-  /** A pacer that takes Move and Find for events, as src/play/play.ts does. */
+  /** A pacer that takes Move and Quiz for events, as src/play/play.ts does. */
   function playing() {
     const shows: string[] = [];
     const told: [string, boolean][] = [];
     const pacer = new Pacer((program) => shows.push(program), undefined, () => {}, (code, isNew) => {
       told.push([code, isNew]);
-      return /=\s*(Move|Find)\(/.test(code);
+      return /=\s*(Move|Quiz)\(/.test(code);
     });
     pacer.start();
     pacer.draw(0, "root = Stack([fig])");
@@ -337,10 +337,23 @@ describe("events and values", () => {
     expect(shows.at(-1)).toBe(shows.at(-2));
   });
 
+  it("shows the questions of a quiz even if the voice was cut off before them, but no part it never named", () => {
+    const { pacer, shows, told } = playing();
+    pacer.draw(0, "root = Stack([engine])");
+    pacer.draw(1, "engine = Cyl(1)");
+    pacer.draw(1, 'quiz = Quiz([[engine, "Engine", "Where?"]])');
+    pacer.lineStarted(0, 0);
+    expect(pacer.isWaiting).toBe(true);
+    pacer.finish();
+    expect(pacer.isWaiting).toBe(false);
+    expect(shows.at(-1)).toBe("root = Stack([engine])");
+    expect(told.some(([code]) => code.startsWith("quiz"))).toBe(true);
+  });
+
   it("still sees a new drawing when a value or an event comes before root", () => {
     const { pacer, shows } = playing();
     pacer.draw(0, "$throttle = 1");
-    pacer.draw(0, 'f = Find(valve, "Where is it?")');
+    pacer.draw(0, 'f = Quiz([[valve, "Valve", "Where is it?"]])');
     pacer.draw(0, "root = Stack([engine])");
     pacer.lineStarted(0, 0);
     expect(shows.at(-1)).toBe("$throttle = 1\nroot = Stack([engine])");
