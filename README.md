@@ -114,7 +114,8 @@ Then open <http://127.0.0.1:5211/?reply=rocket>. Also try `heart`, `lock`, `card
 ```
 
 Anything risky, like quitting an app, merging code, moving files or running a script, waits for your click.
-It only looks at your screen when you ask something, and memory is plain files on your Mac
+It only looks at your screen when you ask something, or while you [watch something
+together](docs/watching.md), and memory is plain files on your Mac
 ([privacy](docs/privacy.md)).
 
 More: [things to try](docs/things-to-try.md) · [design notes](docs/design.md) · [speed](docs/speed.md) ·

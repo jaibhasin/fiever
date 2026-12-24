@@ -9,7 +9,7 @@
  *                          ──▶ search_mail("from:priya") ──▶ the answer
  *
  * Opening costs one extra call to the model. Three things avoid it (see alreadyOpen):
- *   - a group with something going on, such as a watched build or a widget on the screen
+ *   - a group with something going on, such as a watched build, a widget on the screen or watching along
  *   - a group the last answer used, because the next question is often about the same thing
  *   - a question that can only mean one group (the group's `asks`)
  *
@@ -46,6 +46,10 @@ export const GROUPS = {
   github: { about: "watch builds and deploys, and read pull requests and issues" },
   video: { about: "find and play YouTube videos, also when the user asks for a song without naming Spotify" },
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
+  watch: {
+    about: "watch the screen along with the user, such as a lecture or a film, or stop watching, and look back at what was on",
+    asks: /\b(?:watch(?:ing)?\b.{0,40}\b(?:with me|along|together)|start watching|watch (?:my|the) screen)\b/i,
+  },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
 } satisfies Record<string, Group>;
 
@@ -80,12 +84,12 @@ export function openTool(abilities: Ability<any>[]): Tool | undefined {
 }
 
 /** The groups that come with this question, so using them needs no extra call. */
-export function alreadyOpen(abilities: Ability<any>[], question: string, usedLast: Iterable<GroupName> = [], widgets?: AbilityContext["widgets"]): Set<GroupName> {
+export function alreadyOpen(abilities: Ability<any>[], question: string, usedLast: Iterable<GroupName> = [], widgets?: AbilityContext["widgets"], watching = false): Set<GroupName> {
   const last = new Set(usedLast);
   return new Set(
     groupsIn(abilities).filter((name) => {
       const { asks }: Group = GROUPS[name];
-      return last.has(name) || asks?.test(question) || abilities.some(({ group, inUse }) => group === name && inUse?.(widgets));
+      return last.has(name) || asks?.test(question) || abilities.some(({ group, inUse }) => group === name && inUse?.(widgets, watching));
     }),
   );
 }

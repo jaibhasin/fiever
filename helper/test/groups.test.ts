@@ -28,7 +28,7 @@ const open = (...groups: string[]) => call([OPEN_TOOLS, { groups }]);
 
 /** Every tool Fiever has, on a pretend Mac. `state` is what is going on in the background. */
 function setup() {
-  const state = { robots: [] as { state: string; unread: boolean }[], builds: 0, walking: false, widgets: undefined as ScreenInfo["widgets"] };
+  const state = { robots: [] as { state: string; unread: boolean }[], builds: 0, walking: false, widgets: undefined as ScreenInfo["widgets"], watch: undefined as ScreenInfo["watch"] };
   const sent: HelperMessage[] = [];
   const send = (message: HelperMessage) => {
     sent.push(message);
@@ -51,6 +51,7 @@ function setup() {
         stop: () => true,
       } as never,
       actions,
+      watched: { look: async () => ({ jpeg: "AAAA", times: [{ from: 60, to: 90 }] }) },
       memory: new MemoryBook(mkdtempSync(join(tmpdir(), "fiever-groups-"))),
     }),
     ...walkthroughAbilities({ get isOn() { return state.walking; }, step: () => "Circled.", end: () => "Ended." } as never, () => ({ spoken: true })),
@@ -89,7 +90,7 @@ function setup() {
     calls.length = 0;
     const id = `t${++turns}`;
     runner.start(id);
-    runner.screen(id, { status: "shown", images: [], ...(state.widgets ? { widgets: state.widgets } : {}) });
+    runner.screen(id, { status: "shown", images: [], ...(state.widgets ? { widgets: state.widgets } : {}), ...(state.watch ? { watch: state.watch } : {}) });
     await runner.end(id);
     expect(sent.at(-1)?.type).toBe("turn.done");
     return [...calls];
@@ -175,6 +176,7 @@ describe("opening tools when a request needs them", () => {
     ["Any open pull requests on fiever?", "github", "github_list", { kind: "pulls" }],
     ["Play Levels by Avicii", "video", "find_videos", { query: "Avicii Levels" }],
     ["Stop watching my build", "widgets", "control_widgets", { do: "close", target: "build" }], // it has no card yet
+    ["Look at this video as I play it", "watch", "watch_along", { on: true }],
     ["Remember that I like aisle seats", "memory", "remember", { text: "Likes aisle seats", about: "user" }],
   ];
   it.each(requests)("%s", async (question, group, tool, input) => {
@@ -253,6 +255,32 @@ describe("tools that are there without opening them", () => {
       expect((await setup().ask(question))[0]!.added).toEqual([]);
     },
   );
+
+  it.each(["Watch this with me", "Can you watch along?", "Let's watch this lecture together", "Start watching", "Watch my screen"])(
+    "watching along, when the user asks for it: %s",
+    async (question) => {
+      const t = setup();
+      const [first] = await t.ask(question, [call(["watch_along", { on: true }])]);
+      expect(first!.added).toEqual(["watch_along", "look_back"]);
+      expect(t.sent).toContainEqual(expect.objectContaining({ type: "app.do", action: { kind: "watch", on: true } }));
+    },
+  );
+
+  it("watching along, for as long as it is on", async () => {
+    const t = setup();
+    t.state.watch = { seconds: 300, kept: 9, recent: [] };
+    const [, second] = await t.ask("What was that formula before?", [call(["look_back", { from: "1:00", to: "1:30" }])]);
+    // The picture goes to the model with the tool's words.
+    const results = second!.messages.flatMap((message) => (message.role === "tools" ? message.results : []));
+    expect(results[0]).toMatchObject({ text: expect.stringContaining("from 1:00 to 1:30"), images: [{ jpeg: "AAAA" }] });
+    t.state.watch = undefined;
+    await t.ask("Thanks");
+    expect((await t.ask("Why is the sky blue?"))[0]!.added).toEqual([]);
+  });
+
+  it.each(["Watch out for typos", "What should I watch tonight?", "Stop watching my build"])("but not for: %s", async (question) => {
+    expect((await setup().ask(question))[0]!.added).not.toContain("watch_along");
+  });
 
   it("a build that is being watched", async () => {
     const t = setup();

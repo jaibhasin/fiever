@@ -27,6 +27,8 @@ final class AppController {
   private(set) var canClear = false
   /// The walkthrough step circled now, for "Step 2 · Stop" under the notch. Nil when none is on.
   private(set) var walk: WalkStep?
+  /// Fiever watches the screen along with the user, for "Watching · Stop" under the notch.
+  private(set) var isWatching = false
 
   /// What hangs from the notch as a card: the home, a question, a robot (Robots/DockPanel.swift).
   private(set) var stage: NotchStage = .hidden
@@ -45,6 +47,8 @@ final class AppController {
   @ObservationIgnored private let mic = MicRecorder()
   @ObservationIgnored private let voice = VoicePlayer()
   @ObservationIgnored private let screen: ScreenWatcher
+  /// "Watch with me": keeps the pictures that matter while a video plays.
+  @ObservationIgnored private let watcher: WatchTogether
   @ObservationIgnored private let panel = DrawingPanel()
   /// Fiever's pen over the whole display: circles, lines, notes and the spotlight.
   @ObservationIgnored private let canvas = CanvasPanel()
@@ -98,6 +102,7 @@ final class AppController {
     self.settings = settings
     settingsModel = SettingsModel(store: settings)
     screen = ScreenWatcher(settings: settings)
+    watcher = WatchTogether(settings: settings)
     desk = WidgetDesk(drawing: panel, video: video, live: live)
   }
 
@@ -218,6 +223,9 @@ final class AppController {
       guard let self else { return ActionResult(.failed) }
       return self.desk.change(change, display: self.screen.lastCapturedScreen)
     }
+    actions.watch = { [weak self] in self?.watch(on: $0) ?? ActionResult(.failed) }
+    watcher.ownVideo = { [weak self] in self?.desk.videoWindow.map { CGWindowID($0) } }
+    watcher.onChanged = { [weak self] in self?.watchingChanged($0) }
     actions.onCardsChanged = { [weak self] in self?.refreshStage() }
     actions.onOutcome = { [weak self] summary, status, text in
       _ = self?.helper.send(.appOutcome(summary: summary, status: status, text: text))
@@ -342,6 +350,42 @@ final class AppController {
     refreshClear()
   }
 
+  // ---- watching along ----
+
+  /// "Watch with me" and "stop watching", asked by voice.
+  private func watch(on: Bool) -> ActionResult {
+    guard on else {
+      guard watcher.isOn else { return ActionResult(.notFound, "Fiever wasn't watching.") }
+      watcher.stop(.asked)
+      return ActionResult(.done)
+    }
+    guard settings.sharesScreen else {
+      return ActionResult(.refused, "The user has switched off Let Fiever see my screen, in Settings > Screen.")
+    }
+    guard ScreenCapturer.isAllowed else {
+      Task.detached { ScreenCapturer.askOnce() }
+      return ActionResult(.notAllowed, "It needs Screen Recording.")
+    }
+    // The display the user was on when they asked.
+    watcher.start(on: screen.lastCapturedDisplay ?? CGMainDisplayID())
+    return ActionResult(.done)
+  }
+
+  /// The Stop pill under the notch.
+  func stopWatching() { watcher.stop(.asked) }
+
+  /// Nil: watching began. Otherwise it ended, and when the user didn't ask for that, the notch says why.
+  private func watchingChanged(_ ended: WatchTogether.StopReason?) {
+    isWatching = ended == nil
+    switch ended {
+    case nil, .asked, .quitting: break
+    case .stillness: show("Stopped watching. Nothing moved for 10 minutes.")
+    case .switchedOff: show("Stopped watching. Snapshots are off.")
+    case .notAllowed: show("Stopped watching. Allow Screen Recording in System Settings.")
+    case .lostScreen: show("Stopped watching. The screen can't be captured.")
+    }
+  }
+
   /// The island is open, so the little robot faces beside the notch step aside for it.
   func islandOpened(_ open: Bool) {
     dock.islandOpened(open)
@@ -380,6 +424,11 @@ final class AppController {
         self?.helper.send(.placesFound(id: id, answer: answer))
       }
     case .placesCancel(let id): places.cancel(id: id)
+    case .watchLook(let id, let from, let to):
+      Task { [weak self] in
+        guard let self else { return }
+        self.helper.send(.watchLooked(id: id, picture: await self.watcher.lookBack(from: from, to: to)))
+      }
     case .notice(let text): show(text)
     case .appDo(let id, _, let action):
       Task { [weak self] in
@@ -420,6 +469,7 @@ final class AppController {
 
   func shutDown() {
     mic.stop()
+    watcher.stop(.quitting)
     screen.discard()
     canvas.clear()
     voice.stop()
@@ -448,6 +498,7 @@ final class AppController {
       // slow app can stretch out, and the user's first word must not wait for that.
       handle(.hotkey(.start, answering: answering))
       if answering == nil {
+        watcher.questionBegins()
         actions.typer.remember(readSelection: settings.sharesScreen, hidden: frontAppIsHidden)
       }
       return
@@ -536,7 +587,9 @@ final class AppController {
       // Takes a fraction of a second. If the user has moved on by then, TurnMachine ignores it.
       let pictures = screen.finish()
       Task { [weak self] in
+        async let watched = self?.watcher.shown()
         var screen = await pictures.value
+        screen.watch = await watched ?? nil
         // Where the cursor was when the keys went down, so the agent knows whether it can type.
         screen.textBox = self?.actions.typer.box
         // Also when the screen isn't shared: these are Fiever's own windows, not the user's.

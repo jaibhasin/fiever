@@ -29,6 +29,8 @@ public enum AppAction: Equatable, Sendable {
   case windows([WindowMove])
   /// Close, move or resize Fiever's own widgets, or pause and resume its video (WidgetControl.swift).
   case widgets(WidgetChange)
+  /// Watch the screen along with the user, or stop (WatchTogether in the app).
+  case watch(on: Bool)
   /// Times are local, such as "2026-12-20T18:00". A date alone means all day (PlannerText.swift).
   case reminder(title: String, at: String?)
   case event(title: String, from: String, to: String?, place: String?)
@@ -58,11 +60,11 @@ public struct WindowMove: Codable, Equatable, Sendable {
 extension AppAction: Codable {
   private enum Key: String, CodingKey {
     case kind, text, name, url, named, trackId, title, command, percent
-    case moves, at, from, to, place, query, about, script, program, arguments, folder
+    case on, moves, at, from, to, place, query, about, script, program, arguments, folder
   }
   private enum Kind: String, Codable {
     case type, openApp, quitApp, openSite, playTrack, music, volume
-    case windows, widgets, reminder, event, note, readCalendar, readReminders, tabs, goToTab, closeTab, script, command
+    case windows, widgets, watch, reminder, event, note, readCalendar, readReminders, tabs, goToTab, closeTab, script, command
   }
 
   public init(from decoder: any Decoder) throws {
@@ -79,6 +81,7 @@ extension AppAction: Codable {
     case .volume: self = .volume(percent: try box.decode(Int.self, forKey: .percent))
     case .windows: self = .windows(try box.decode([WindowMove].self, forKey: .moves))
     case .widgets: self = .widgets(try WidgetChange(from: decoder))
+    case .watch: self = .watch(on: try box.decode(Bool.self, forKey: .on))
     case .reminder:
       self = .reminder(title: try box.decode(String.self, forKey: .title), at: try box.decodeIfPresent(String.self, forKey: .at))
     case .event:
@@ -132,6 +135,9 @@ extension AppAction: Codable {
     case .widgets(let change):
       try box.encode(Kind.widgets, forKey: .kind)
       try change.encode(to: encoder)  // its fields stand beside `kind`
+    case .watch(let on):
+      try box.encode(Kind.watch, forKey: .kind)
+      try box.encode(on, forKey: .on)
     case .reminder(let title, let at):
       try box.encode(Kind.reminder, forKey: .kind)
       try box.encode(title, forKey: .title)

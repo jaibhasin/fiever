@@ -81,6 +81,25 @@
     { "type": "voice.try", "id": "v1", "voiceId": "ishita_en_social" },
     { "type": "job.do", "id": "j1", "button": "merge" },
     { "type": "job.answer", "id": "j1", "text": "The login crash first" },
+    {
+      "type": "turn.screen",
+      "turnId": "t1",
+      "status": "shown",
+      "app": "Safari",
+      "images": [{ "jpeg": "/9j/4A==" }],
+      "watch": {
+        "seconds": 754.5,
+        "kept": 21,
+        "black": true,
+        "recent": [
+          { "jpeg": "/9j/4Q==", "times": [{ "from": 190, "to": 245.5 }, { "from": 600, "to": 640 }] },
+          { "jpeg": "/9j/4A==", "times": [{ "from": 700, "to": 700 }] }
+        ]
+      }
+    },
+    { "type": "turn.screen", "turnId": "t1", "status": "off", "images": [], "watch": { "seconds": 3, "kept": 0, "recent": [] } },
+    { "type": "watch.looked", "id": "w1", "picture": { "jpeg": "/9j/4A==", "times": [{ "from": 60, "to": 95.5 }] } },
+    { "type": "watch.looked", "id": "w2" },
     { "type": "app.did", "id": "a1", "status": "done", "text": "Playing now: Kesariya by Arijit Singh." },
     { "type": "app.did", "id": "a2", "status": "waiting" },
     { "type": "app.did", "id": "a3", "status": "not_allowed", "text": "Fiever isn't allowed to control that app." },
@@ -118,6 +137,7 @@
     { "type": "places.find", "id": "p1", "queries": ["café"], "near": "Connaught Place" },
     { "type": "places.find", "id": "p2", "queries": ["Example Gate", "Example Park"] },
     { "type": "places.cancel", "id": "p2" },
+    { "type": "watch.look", "id": "w1", "from": 60, "to": 95.5 },
     { "type": "video.play", "turnId": "t1", "videoId": "abc_DEF-123", "title": "An example video" },
     { "type": "key.checked", "id": "k1", "result": "works" },
     { "type": "voice.sample", "id": "v1", "pcm": "AAEC/w==" },
@@ -214,6 +234,7 @@
     { "type": "app.do", "id": "a8c", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "video", "spot": "topRight" } },
     { "type": "app.do", "id": "a8d", "turnId": "t1", "action": { "kind": "widgets", "do": "move", "target": "drawing:2", "at": { "x": 250, "y": 400 } } },
     { "type": "app.do", "id": "a8e", "turnId": "t1", "action": { "kind": "widgets", "do": "resize", "target": "drawing", "size": "bigger" } },
+    { "type": "app.do", "id": "a8f", "turnId": "t1", "action": { "kind": "watch", "on": true } },
     { "type": "app.do", "id": "a9", "turnId": "t1", "action": { "kind": "reminder", "title": "Call mum", "at": "2026-12-20T18:00" } },
     { "type": "app.do", "id": "a10", "turnId": "t1", "action": { "kind": "reminder", "title": "Buy milk" } },
     {

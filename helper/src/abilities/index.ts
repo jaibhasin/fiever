@@ -32,6 +32,8 @@ import { searchAbility } from "./search.ts";
 import type { Ability, AbilityContext } from "./types.ts";
 import { videoAbilities, type VideoDeps } from "./videos.ts";
 import { weatherAbility } from "./weather.ts";
+import { watchAbilities } from "./watch.ts";
+import type { WatchedPictures } from "../watch/appWatch.ts";
 import { widgetsAbility } from "./widgets.ts";
 
 export type AbilityDeps = {
@@ -49,6 +51,8 @@ export type AbilityDeps = {
   codingReady?: () => Promise<string | undefined>;
   /** Typing and controlling apps on the Mac. Left out, the agent can't. */
   actions?: AppActions;
+  /** The pictures kept while watching along. Left out, the agent can't watch along. */
+  watched?: WatchedPictures;
   /** The memory files. Left out, the agent can't remember or forget on request. */
   memory?: MemoryBook;
 } & Parameters<typeof weatherAbility>[0] & VideoDeps;
@@ -67,6 +71,7 @@ export function createAbilities(deps: AbilityDeps): Ability<any>[] {
     ...(deps.actions
       ? [
           widgetsAbility({ actions: deps.actions, watcher: deps.builds?.watcher }),
+          ...(deps.watched ? watchAbilities({ actions: deps.actions, pictures: deps.watched }) : []),
           ...controlAbilities({ actions: deps.actions, search: deps.search }),
           ...plannerAbilities(deps.actions),
           tabsAbility(deps.actions),

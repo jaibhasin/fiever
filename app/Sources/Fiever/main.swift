@@ -20,6 +20,13 @@ if let folder = ProcessInfo.processInfo.environment["FIEVER_CLIP"] {
   NSApplication.shared.run()
 }
 
+// FIEVER_WATCH=folder watches a made-up lecture on this screen and shows what it kept, then quits.
+if let folder = ProcessInfo.processInfo.environment["FIEVER_WATCH"] {
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in exit(await WatchSample.run(to: URL(filePath: folder)) ? 0 : 1) }
+  NSApplication.shared.run()
+}
+
 // Before anything reads a setting: bring over what the app saved when it was called Fievur.
 OldName.moveOver()
 

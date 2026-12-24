@@ -181,6 +181,7 @@ the notch's home, and by itself on the first run.
 - At most five snapshots are sent per message. If there are more marks, the latest are kept.
 - It also notes the app in front and the active text box when you start speaking.
 - Apps on a block list, such as a password manager, are left out of captures.
+- "Watch this with me" makes it look once a second until you stop it. Which looks it keeps, and why: [watching.md](watching.md).
 
 ---
 
@@ -376,7 +377,7 @@ With every question it sees the tools that are used most:
 | Subagents: `start_job`, `check_jobs`, `stop_job`, `answer_subagent` | Start, check, stop and answer background subagents |
 | `open_tools` | Opens the groups below |
 
-`open_tools` lists seven **groups** with one line each, and the agent opens the ones a request needs, with their tools
+`open_tools` lists eight **groups** with one line each, and the agent opens the ones a request needs, with their tools
 and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 
 | Group | What is in it |
@@ -388,6 +389,7 @@ and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 | `video` | Find and play YouTube videos |
 | `widgets` | Close, move and resize Fiever's own drawings, video and build cards, and pause the video |
 | `memory` | Remember something when you ask |
+| `watch` | Watch the screen along with you, and look back at what was on ([watching.md](watching.md)) |
 
 ```
 "did Priya reply?" ──▶ open_tools(["mail"]) ──▶ search_mail("from:priya") ──▶ the answer

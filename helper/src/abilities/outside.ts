@@ -18,6 +18,7 @@ export const READS_OUTSIDE = new Set([
   "search_mail", "read_mail", "github_list", "github_read", "search_web", "check_jobs",
   // Invites, page titles, video and place names, and gh output are written by other people too.
   "read_calendar", "read_reminders", "browser_tabs", "find_videos", "find_places", "run_command", "watch_builds",
+  "look_back",
 ]);
 
 /** What the user's own words must ask for before each step may go ahead after such a read. */

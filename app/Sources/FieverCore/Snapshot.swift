@@ -13,7 +13,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// The longer side of a snapshot never exceeds this many pixels (and a small image is never enlarged).
-private let maxSide = 2048.0
+public let snapshotMaxSide = 2048.0
 /// The mark: #FF3B30, 5 display points wide.
 private let markWidthInPoints = 5.0
 private let markColorComponents: [CGFloat] = [1.0, 59.0 / 255.0, 48.0 / 255.0, 1.0]
@@ -25,12 +25,15 @@ private let markColorComponents: [CGFloat] = [1.0, 59.0 / 255.0, 48.0 / 255.0, 1
 /// the output size before drawing. Returns nil only if the picture cannot be made.
 /// `grid`: faint numbered lines every 100 of the 0..1000 scale the AI reads coordinates in. A
 /// walkthrough's pictures carry it, because the AI places its circles more exactly with it.
-public func makeSnapshot(_ image: CGImage, mark points: [CGPoint]?, displaySize: CGSize, grid: Bool = false) -> Data? {
+/// `longSide`: a smaller limit, for a picture that needn't be readable to the last letter.
+public func makeSnapshot(
+  _ image: CGImage, mark points: [CGPoint]?, displaySize: CGSize, grid: Bool = false, longSide: Double = snapshotMaxSide
+) -> Data? {
   guard image.width > 0, image.height > 0 else { return nil }
 
   // 1. Output size: shrink so the longer side fits, keep the aspect ratio, never enlarge.
   let longest = Double(max(image.width, image.height))
-  let shrink = min(1.0, maxSide / longest)
+  let shrink = min(1.0, min(longSide, snapshotMaxSide) / longest)
   let outWidth = max(1, Int((Double(image.width) * shrink).rounded()))
   let outHeight = max(1, Int((Double(image.height) * shrink).rounded()))
 

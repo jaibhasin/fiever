@@ -118,6 +118,10 @@ jobs:
           FIEVER_CLIP="$RUNNER_TEMP/clips" FIEVER_PANEL=../panel/dist \
             FIEVER_REPLIES=../protocol/replies/rocket.txt:../protocol/replies/heart.txt:../protocol/replies/lock.txt swift run Fiever
         timeout-minutes: 10
+      # Real screenshots of a pretend lecture and film: what is kept, and what a look costs.
+      - name: Watch along on a real Mac screen
+        run: FIEVER_WATCH="$RUNNER_TEMP/watch" swift run Fiever
+        timeout-minutes: 4
       # Scroll bars that hide themselves, as on a Mac with a trackpad.
       - name: Draw the notch, the dock, a build card and Settings
         run: FIEVER_CLIP_PICTURES="$RUNNER_TEMP/clips" FIEVER_SNAPSHOTS="$RUNNER_TEMP/snapshots" swift run Fiever -AppleShowScrollBars WhenScrolling
