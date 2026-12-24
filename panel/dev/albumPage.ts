@@ -37,6 +37,7 @@ async function show({ kind, codes }: Scene): Promise<void> {
     if (all("canvas").length === 0) wrong.push("nothing was drawn");
     if (kind === "quiz") wrong.push(...hiddenParts(codes));
     if (kind === "values") wrong.push(...(await trySliders()));
+    if (kind === "values" && sliders().length === 0 && !codes.some((code) => code.includes("@Set("))) wrong.push("there is nothing to change");
     const report = document.createElement("script");
     report.id = "seen";
     report.type = "application/json";

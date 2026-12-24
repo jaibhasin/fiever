@@ -110,10 +110,10 @@ jobs:
           grep "Seed is hidden" bad/seen.json
           grep "NaN" bad/seen.json
           grep "skipped" bad/seen.json
-      - name: Print two pictures
+      - name: Print some pictures
         if: always()
         run: |
-          for file in helper/dev/play/album/jet.png helper/dev/play/album/jet-far.png; do
+          for file in helper/dev/play/album/jet.png helper/dev/play/album/jet-far.png bad/endless.png; do
             echo "SCREEN-BEGIN $(basename $file)"
             base64 -w 8000 $file | sed 's/^/SCREEN /'
             echo "SCREEN-END"
