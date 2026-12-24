@@ -20,10 +20,11 @@ export type ReplyPart = { say: string } | { draw: string; line: number };
 /** The protocol allows 1 to 4,000 characters in one statement. A longer line is not a statement. */
 const MAX_DRAWING_CHARS = 4000;
 
-// A drawing line starts like this: an optional $, a name, "=", then a Component( with a capital.
-const DRAWING_START = /^\$?\w+\s*=\s*[A-Z]\w*\(/;
-// A pen line needs no name of its own, because nothing else points at it: Circle(btn).
-const PEN_WITHOUT_NAME = /^(Connect|Callout|Spotlight|Circle|Keep|Order)\(/;
+// A drawing line starts like this: an optional $, a name, "=", then a Component( with a capital. A value
+// of the drawing is one too, whatever it is set to: $speed = 0.3.
+const DRAWING_START = /^(?:\$?\w+\s*=\s*[A-Z]\w*\(|\$[A-Za-z_]\w*\s*=\s*[^\s=])/;
+// A pen line or a move needs no name of its own, because nothing else points at it: Circle(btn).
+const WITHOUT_NAME = /^(Connect|Callout|Spotlight|Circle|Keep|Order|Move|Find)\(/;
 // Not a drawing and not speech either, so it is dropped:
 const NO_NAME = /^[A-Z]\w*\(/; //                   Flow([[0, 0, 0]])  (a statement without a name)
 const BARE_ASSIGNMENT = /^\$?\w+\s*=\s*[^\s=]*$/; // x = 5             (nothing to draw)
@@ -40,7 +41,7 @@ const COULD_BE_DRAWING = /^(\$?\w*|\$?\w+\s*(=\s*([A-Z]\w*)?)?)$/;
  * `finished` means no more of the line will come, so "wait" is not possible any more.
  */
 function classify(start: string, finished: boolean): "drawing" | "drop" | "speech" | "wait" {
-  if (DRAWING_START.test(start) || PEN_WITHOUT_NAME.test(start)) return "drawing";
+  if (DRAWING_START.test(start) || WITHOUT_NAME.test(start)) return "drawing";
   if (NO_NAME.test(start) || LEFTOVER.test(start)) return "drop";
   if (BARE_ASSIGNMENT.test(start) || BACKTICKS.test(start)) return finished ? "drop" : "wait";
   if (!finished && COULD_BE_DRAWING.test(start)) return "wait";
