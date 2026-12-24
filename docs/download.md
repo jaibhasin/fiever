@@ -29,8 +29,12 @@ The result is `build/Fiever.dmg`, which Git ignores. The script always works on 
 a key or unsaved work can't get in, and it stops if it finds one anyway. It needs Xcode, Node and Python 3.11.
 
 GitHub builds the same file for every change on `main` (**Actions > Download**), then opens it on a second, clean Mac
-without Node or the code, and clicks through the first pages. The file is kept with that run for 7 days. In a public
-repository, anyone signed in to GitHub can download it from there.
+without Node or the code, and clicks through the first pages. In a public repository, anyone signed in to GitHub can
+download a run's files, and people should get Fiever from its website. So a run on `main` removes its disk image once it has
+been tried.
+
+For a trial copy, open **Actions > Download > Run workflow**. That run keeps the disk image for 7 days, and so does a pull
+request that changes the packaging or the first run.
 
 Everything about packaging is in `packaging/` and `.github/workflows/download.yml`, so it can move to another repository.
 

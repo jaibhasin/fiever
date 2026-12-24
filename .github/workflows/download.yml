@@ -1,9 +1,11 @@
 # Builds the download (packaging/make-dmg.sh) and tries it on a second, clean Mac that has no copy of
-# the code. Runs for every change on main, so a disk image of the newest main is always there, and for
-# pull requests that touch the packaging or the app's first minutes.
+# the code. Runs for every change on main, and for pull requests that touch the packaging or the app's
+# first minutes.
 #
-# The disk image is kept with the run for 7 days, and only as a trial copy: this workflow has no
-# certificate. Nothing is published.
+# In a public repository, anyone signed in to GitHub can download a run's files. People should get
+# Fiever from its website, so a run on main takes its disk image away once it has been tried. A pull
+# request, or a run started by hand, keeps a trial copy for 7 days. Nothing is published, and this
+# workflow has no certificate.
 name: Download
 
 on:
@@ -42,7 +44,7 @@ jobs:
         with:
           name: Fiever
           path: build/Fiever.dmg
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
           compression-level: 0
       - uses: actions/upload-artifact@v4
         with:
@@ -69,3 +71,27 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 7
+
+  tidy:
+    name: Take the disk image away
+    needs: [build, try]
+    # Also when a check failed or the run was cancelled. A fork's pull request may not delete anything.
+    if: always() && !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts
+      REMOVE: ${{ github.event_name == 'push' && 'try-dmg Fiever' || 'try-dmg' }}
+    steps:
+      - run: |
+          for name in $REMOVE; do
+            for url in $(gh api "$RUN?name=$name" --jq '.artifacts[].url'); do gh api -X DELETE "$url"; done
+          done
+          left=$(gh api "$RUN" --jq '.artifacts[].name')
+          echo "Left with this run:" $left
+          for name in $REMOVE; do
+            if grep -qx "$name" <<< "$left"; then echo "$name is still there"; exit 1; fi
+          done
