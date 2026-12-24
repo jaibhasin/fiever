@@ -64,7 +64,10 @@ for (const [name, scene] of Object.entries(scenes)) {
     },
     said: () => page.evaluate(() => window.__said),
     did: () => page.evaluate(() => window.__said.flatMap((s) => (s.did ? [s.did] : []))),
-    status: () => page.evaluate(() => document.querySelector(".fv-turn-text")?.textContent ?? null),
+    /** Waits until the strip says this. A slow machine needs a while. */
+    async turnIs(text) {
+      await page.waitForFunction((want) => document.querySelector(".fv-turn-text")?.textContent === want, text, { timeout: 8000 });
+    },
     assert,
   };
   const began = Date.now();

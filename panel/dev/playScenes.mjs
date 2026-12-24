@@ -55,20 +55,20 @@ const CIRCUIT = [
 
 export const scenes = {
   noughts: {
-    async play({ answer, tap, shot, wait, did, said, status, page, assert }) {
+    async play({ answer, tap, shot, wait, did, said, turnIs, page, assert }) {
       await answer(...NOUGHTS);
       await shot("your turn");
-      assert.equal(await status(), "Your turn");
+      await turnIs("Your turn");
       await tap(0.5, 0.5);
       await wait(120);
       await shot("tapped");
       await wait(900);
       await shot("fiever thinks");
       assert.deepEqual(await did(), ["played b2"]);
-      assert.equal(await status(), "Fiever's turn");
+      await turnIs("Fiever's turn");
       await answer('play_1 = Move("a1")');
       await shot("fiever played");
-      assert.equal(await status(), "Your turn");
+      await turnIs("Your turn");
       // The rest by the hidden buttons, as VoiceOver would press them.
       const square = (id) => page.locator(".fv-squares button", { hasText: `Square ${id}` }).evaluate((b) => b.click());
       await square("C1");
@@ -77,22 +77,22 @@ export const scenes = {
       await square("A3");
       await wait(1600);
       await shot("you win");
-      assert.equal(await status(), "You win");
+      await turnIs("You win");
       assert.equal((await did()).at(-1), "played a3, and won the game");
       await page.locator(".fv-turn-again").click();
       await wait(900);
-      assert.equal(await status(), "Your turn");
+      await turnIs("Your turn");
       await tap(0.5, 0.5);
       await page.evaluate(() => window.fiever.settled()); // the AI could not be reached
       await wait(1600);
-      assert.equal(await status(), "Your turn");
+      await turnIs("Your turn");
       assert.match((await said()).at(-1).note, /Last move: you/);
       await shot("played without the AI");
     },
   },
   "connect-four": {
     dark: true,
-    async play({ answer, tap, shot, wait, did, status, assert }) {
+    async play({ answer, tap, shot, wait, did, turnIs, assert }) {
       await answer("root = Stack([fig])", 'fig = Figure("Connect four", [board])', "board = Board({cols: 7, rows: 6, line: 4, drop: true})");
       await shot("empty");
       await tap(0.5, 0.35);
@@ -106,15 +106,15 @@ export const scenes = {
         await answer(`play_${reply} = Move("${reply}")`);
       }
       await shot("later");
-      assert.equal(await status(), "Your turn");
+      await turnIs("Your turn");
     },
   },
   "find-the-part": {
-    async play({ answer, tap, shot, wait, did, status, page, assert }) {
+    async play({ answer, tap, shot, wait, did, turnIs, page, assert }) {
       await answer(...HEART, 'play_1 = Find(aorta, "Tap where the blood leaves for the body")');
       await shot("question");
       const part = async (id) => page.evaluate((name) => window.__pointOf(name), id);
-      assert.equal(await status(), "Tap where the blood leaves for the body");
+      await turnIs("Tap where the blood leaves for the body");
       const wrong = await part("lungArtery");
       await tap(wrong.x, wrong.y);
       await wait(180);
