@@ -9,7 +9,7 @@ files = [app]
 symlinks = {"Applications": "/Applications"}
 hide_extensions = [name]
 background = os.path.join(defines["here"], "window.png")  # noqa: F821
-icon_locations = {name: (165, 190), "Applications": (475, 190)}
+icon_locations = {name: (165, 165), "Applications": (475, 165)}
 window_rect = ((200, 200), (640, 400))
 default_view = "icon-view"
 show_status_bar = show_tab_view = show_toolbar = show_pathbar = show_sidebar = False

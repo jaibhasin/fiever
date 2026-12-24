@@ -72,8 +72,11 @@ picture 1-disk-image-dark
 script -e 'tell application "System Events" to tell appearance preferences to set dark mode to false'; sleep 2
 
 # ---- opened right in that window: it should offer to move ----
-xattr -d com.apple.quarantine "$dmg" 2>/dev/null
-open "$app"
+# Without the mark, because nobody here can press Open Anyway. What macOS says with it is the last step.
+hdiutil detach "$volume" -force >/dev/null
+xattr -d com.apple.quarantine "$dmg"
+hdiutil attach -quiet "$dmg"
+open "$app" &
 check "opened from the disk image, it offers to move" within 40 says "to Applications?"
 sleep 1; picture 2-offers-to-move
 click "Move to Applications"
@@ -99,7 +102,7 @@ echo "The window says: $(words | tr ',' '\n' | grep -v 'missing value' | sort -u
 # ---- closed halfway, it carries on next time ----
 script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 3
 check "Command Q quits it, with its helper" bash -c "! pgrep -f 'Helpers/node'"
-open "$installed"
+open "$installed" &
 check "the first run comes back at the next launch" within 30 says "Welcome to Fiever"
 
 # ---- what is inside ----
@@ -114,6 +117,8 @@ echo "Installed: $(du -sh "$installed" | cut -f1)"
 script -e 'tell application "System Events" to tell process "Fiever" to keystroke "q" using command down'; sleep 2
 xattr -w com.apple.quarantine "$mark" "$installed"
 echo "Gatekeeper on this copy: $(spctl --assess --type execute --verbose=2 "$installed" 2>&1 | tr '\n' ' ')"
-open "$installed" 2>&1; sleep 6
+open "$installed" &
+sleep 8
 picture 6-what-macos-says
+kill %% 2>/dev/null
 exit $failed
