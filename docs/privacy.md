@@ -11,6 +11,8 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - Fiever's own windows are left out too, except its widgets: drawings, the video and build cards. So you can ask
   about them. A short list of the open ones (a video's title, a repository's name, where they are) goes with each
   spoken question, also when snapshots are off, because Fiever opened them itself.
+- When you play in a drawing, what you did ("played b2") and how the drawing stands go to OpenAI or Anthropic as
+  words, with no snapshot. They are never saved. Moving a slider or a switch by itself sends nothing.
 - Apps under **Never show these apps** in Settings are left out of every snapshot. Password managers
   are on that list from the start.
 - The menu bar is never in a snapshot, because it names the app in front. While an app on that list
