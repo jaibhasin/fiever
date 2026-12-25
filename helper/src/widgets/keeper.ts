@@ -153,6 +153,8 @@ interface Draft {
   code: Code;
   /** The block is complete, so it can be checked. */
   whole: boolean;
+  /** It has been on the screen. If it isn't any more, the user closed it, and it doesn't come up again. */
+  shown: boolean;
 }
 
 export class WidgetAnswer {
@@ -222,14 +224,16 @@ export class WidgetAnswer {
     if (!draft) {
       const known = this.store.find(name);
       const old = known && this.told.has(known.id) ? known : undefined;
-      draft = { id: old?.id ?? this.store.newId(), name: old?.name ?? this.store.freeName(name), old, code: { program: "", checks: [] }, whole: false };
+      draft = { id: old?.id ?? this.store.newId(), name: old?.name ?? this.store.freeName(name), old, code: { program: "", checks: [] }, whole: false, shown: false };
       this.drafts.set(key, draft);
     }
     const code = base ? await change(base, text) : await tidy(text);
     if (this.over) return;
     if (done) Object.assign(draft, { code, whole: true });
     // The page can draw half a program, but not one without its root.
-    if (/^\s*root\s*=/m.test(code.program)) this.keeper.show({ ...draft, program: code.program, state: draft.old?.state ?? {} }, true);
+    if (!/^\s*root\s*=/m.test(code.program) || this.wasClosed(draft)) return;
+    draft.shown = true;
+    this.keeper.show({ ...draft, program: code.program, state: draft.old?.state ?? {} }, true);
   }
 
   /**
@@ -263,12 +267,19 @@ export class WidgetAnswer {
     this.drafts.clear();
   }
 
-  private keep({ id, name, code }: Draft, problems: string[]): void {
+  private wasClosed({ id, shown }: Draft): boolean {
+    return shown && !this.keeper.isOpen(id);
+  }
+
+  private keep(draft: Draft, problems: string[]): void {
+    const { id, name, code } = draft;
     if (!code.program) return this.keeper.hide(id);
     // The state as it is now: the user may have used the old one while the new one was being written.
     const state = this.store.get(id)?.state ?? {};
     this.wrote.add(name);
-    this.keeper.show(this.store.save({ id, name, ...code, state, ...(problems.length > 0 ? { problems } : {}) }));
+    const saved = this.store.save({ id, name, ...code, state, ...(problems.length > 0 ? { problems } : {}) });
+    if (this.wasClosed(draft)) this.keeper.sendList();
+    else this.keeper.show(saved);
   }
 }
 

@@ -80,6 +80,20 @@ describe("writing a widget", () => {
     expect((await t.say("Fix my shopping list")).user).toContain("Still wrong with it: Check adds");
   });
 
+  it("keeps one that the user closed while it was written, without opening it again", async () => {
+    const t = setup();
+    const send = t.sent.push.bind(t.sent);
+    t.sent.push = (...messages) => {
+      const count = send(...messages);
+      for (const m of messages) if (m.type === "widget.show") t.keeper.closed(`kept:${m.id}`);
+      return count;
+    };
+    await t.say("Make me a shopping list", MADE);
+    expect(shows(t.sent)).toHaveLength(1);
+    expect(store().list()).toHaveLength(1);
+    expect(t.sent.some(({ type }) => type === "widgets")).toBe(true); // its name is in the notch
+  });
+
   it("can be opened by the AI, when the question didn't give it away", async () => {
     const t = setup();
     const asked = { calls: [{ id: "c", name: OPEN_TOOLS, input: { groups: ["make_widget"] } }], replay: "kept" };
