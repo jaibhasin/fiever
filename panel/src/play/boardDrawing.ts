@@ -33,13 +33,14 @@ export function drawBoard(board: Board): string[] {
   };
   const at = (cell: number) => ({ x: (cell % cols) - (cols - 1) / 2, y: (rows - 1) / 2 - Math.floor(cell / cols) });
 
+  // Seen by nobody: `room` keeps space free, so the camera doesn't move with the first piece.
   if (drop) {
-    // Upright, like the real thing: a frame, and a dark hole behind every ring.
+    // Upright, like the real thing: a frame, and a dark hole behind every ring. A piece falls in from above.
+    add(`${board.name}_room`, `Box([${n(cols + 1)}, ${n(rows + 2.1)}, 1.5], [0, 0.4, 0], "plastic", {opacity: 0, outline: false})`);
     add(`${board.name}_frame`, `Box([${n(cols + 0.3)}, ${n(rows + 0.3)}, 0.22], [0, 0, -0.16], "paint:#2C62C9", {bevel: 0.1})`);
     add(`${board.name}_foot`, `Box([${n(cols + 0.9)}, 0.22, 1.5], [0, ${n(-rows / 2 - 0.24)}, 0], "paint:#234FA3", {bevel: 0.08})`);
   } else {
-    // Seen by nobody: it keeps room for the pieces, so the camera doesn't move with the first one. It is
-    // longer in front, which leaves a free strip under the board for whose turn it is.
+    // Longer in front, which leaves a free strip under the board for whose turn it is.
     add(`${board.name}_room`, `Box([${n(cols + 0.2)}, 0.4, ${n(rows + 0.7)}], [0, 0.2, 0.35], "plastic", {opacity: 0, outline: false})`);
     add(`${board.name}_base`, `Box([${n(cols + 0.24)}, 0.16, ${n(rows + 0.24)}], [0, -0.16, 0], "paint:#4A3F35", {bevel: 0.07})`);
   }
