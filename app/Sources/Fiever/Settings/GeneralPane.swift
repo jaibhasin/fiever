@@ -62,7 +62,6 @@ struct GeneralPane: View {
           Text("Help make Fiever better")
           Text("Shares your chats and how you use Fiever with its developer, and asks “How was that?” once in a while. Never pictures of your screen.")
         }
-        UsageDetailsButton()
       }
     }
   }

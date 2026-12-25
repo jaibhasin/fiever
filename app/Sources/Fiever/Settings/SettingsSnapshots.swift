@@ -28,12 +28,6 @@ enum SettingsSnapshots {
       photograph(pill, "rating-window-\(look)", appearance: name, in: folder) {
         pill.show(.asks, below: CGRect(x: 400, y: 600, width: 180, height: 32), gap: 8)
       }
-      // It opens as a sheet, which can't be photographed without its window, so it gets one of its own.
-      for (shot, open) in [("usage-list", nil), ("usage-list-open", "Answers")] {
-        let list = NSWindow(contentViewController: NSHostingController(rootView: UsageDetails(open: open)))
-        list.title = "What's shared"
-        photograph(list, "first-run-9-\(shot)-\(look)", appearance: name, in: folder) { list.makeKeyAndOrderFront(nil) }
-      }
     }
   }
 

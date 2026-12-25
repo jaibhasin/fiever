@@ -77,12 +77,10 @@ private func sent(_ count: UsageCount, at time: Date = .now, id: UUID = UUID()) 
 }
 
 @Test func everythingIsInTheListThatPeopleRead() throws {
-  #expect(UsageGroup.all.flatMap(\.events).count == UsageEvent.allCases.count)
-  #expect(Set(UsageGroup.all.flatMap(\.events)) == Set(UsageEvent.allCases))
   #expect(Set(UsageEvent.allCases.flatMap(\.details)) == Set(UsageDetail.allCases))
   let page = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../../docs/privacy.md")
-  let inDocs = try String(contentsOf: page, encoding: .utf8).contains(UsageGroup.table)
-  if !inDocs { print("The table for docs/privacy.md:\n\(UsageGroup.table)\n") }
+  let inDocs = try String(contentsOf: page, encoding: .utf8).contains(UsageEvent.table)
+  if !inDocs { print("The table for docs/privacy.md:\n\(UsageEvent.table)\n") }
   #expect(inDocs, "docs/privacy.md has another list than UsageList.swift. The right table is printed above.")
 }
 

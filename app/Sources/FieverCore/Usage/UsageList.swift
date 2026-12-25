@@ -8,8 +8,7 @@
 // A detail can hold only a word written here, yes or no, or a number rounded down to a step written
 // here. UsageCount drops anything else. So words, names, files and keys can't get into a count by mistake.
 //
-// The same list is what the user reads under "See exactly what's shared", and the table in
-// docs/privacy.md. UsageTests checks that they agree.
+// The same list is the table in docs/privacy.md. UsageTests checks that they agree.
 //
 // To count something new: add it here, and the test prints the new table for docs/privacy.md. Then send
 // it from UsageCounter, or with count() in AppController. Watching along and playing in 3D go here too:
@@ -24,8 +23,8 @@ public enum UsageEvent: String, CaseIterable, Sendable {
   case opened = "opened"
   case day = "new day"
   case question = "asked something"
-  case feature = "used a feature"
   case reaction = "used an answer"
+  case feature = "used a feature"
   case task = "long task ended"
   case rating = "rated an answer"
   case failed = "a service failed"
@@ -205,59 +204,12 @@ public enum UsageDetail: String, CaseIterable, Sendable {
   }
 }
 
-/// What the user reads under "See exactly what's shared", one group for each part of using Fiever.
-public struct UsageGroup: Identifiable, Sendable {
-  public let title: String
-  /// The whole group in one or two plain sentences.
-  public let text: String
-  /// An SF Symbol.
-  public let symbol: String
-  public let events: [UsageEvent]
-  public var id: String { title }
-
-  /// Every detail once, in order.
-  public var details: [UsageDetail] {
-    events.flatMap(\.details).reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
-  }
-
-  public static let all = [
-    UsageGroup(
-      title: "Getting started", text: "How long setup took, and whether a key was refused.",
-      symbol: "flag", events: [.setUp]),
-    UsageGroup(
-      title: "Days and settings", text: "The days Fiever is used, the main settings, and the kind of Mac.",
-      symbol: "calendar", events: [.opened, .day]),
-    UsageGroup(
-      title: "Answers", text: "The kind of answer, how quickly it came, how it ended and how much work it was for the AI.",
-      symbol: "bubble.left", events: [.question, .reaction]),
-    UsageGroup(
-      title: "Features", text: "Which kinds of features get used, and whether they worked.",
-      symbol: "square.grid.2x2", events: [.feature, .task]),
-    UsageGroup(
-      title: "Ratings", text: "Now and then Fiever asks “How was that?”. Only the button and the kind of answer are shared.",
-      symbol: "hand.thumbsup", events: [.rating]),
-    UsageGroup(
-      title: "Problems", text: "When a service or a part of Fiever stops working.",
-      symbol: "wrench.adjustable", events: [.failed, .broke]),
-  ]
-
-  public static let chats =
-    "What you ask and what Fiever answers. An answer can describe what was on your screen. Once Fiever opens your mail, calendar, reminders, GitHub or browser tabs, or runs a command, the rest of that conversation is left out. So is a sentence that looks like a password or a card number, though a filter can miss one."
-  public static let email =
-    "Only if you typed it in. It is kept with what you share, so the developer can see whose it is and write to you."
-  public static let never = "Pictures of your screen, the sound of your voice, your files and your keys."
-  public static let roughly =
-    "Besides chats, Fiever shares only counts. Their numbers are rounded down to a few wide steps, and anything rare is called “other”."
-  public static let always =
-    "To PostHog, a service in the EU, where Fiever's developer reads it. Each part has Fiever's version, your macOS version, the time, and a random number made on this Mac so that the days add up. Switching this off stops it at once. What was already shared stays there until the developer deletes it."
-
-  /// The same list for docs/privacy.md.
+extension UsageEvent {
+  /// The whole list, as it stands in docs/privacy.md.
   public static var table: String {
-    let rows = all.flatMap { group in
-      group.events.flatMap { event in
-        ["| **\(event.rawValue)** | \(event.details.isEmpty ? "nothing more" : "") |"]
-          + event.details.map { "| `\($0.rawValue)` | \($0.exact) |" }
-      }
+    let rows = allCases.flatMap { event in
+      ["| **\(event.rawValue)** | \(event.details.isEmpty ? "nothing more" : "") |"]
+        + event.details.map { "| `\($0.rawValue)` | \($0.exact) |" }
     }
     return (["| Count and its details | What it holds |", "|---|---|"] + rows).joined(separator: "\n")
   }
