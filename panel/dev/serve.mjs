@@ -4,6 +4,7 @@
 //   ...?reply=cards-news   (cards-news, cards-table, cards-weather, cards-places, cards-videos:
 //   examples of the cards, kept in dev/replies/)
 // frame.html shows the page in a box of exactly 720 x 560, the panel's size. ?speed=3 plays faster.
+// buildup.html shows how an answer builds up in its windows: see dev/buildup.mjs. PORT picks another port.
 // It bundles the REAL page code (src/main.ts) plus dev/replay.ts on every request, so edits show
 // after a reload. It listens on 127.0.0.1 only and makes no network calls of its own.
 
@@ -35,6 +36,11 @@ const routes = {
   "/clip.js": async () => ["text/javascript", await bundle(`${panel}src/clip/page.ts`)],
   "/desktop.html": async () => ["text/html", await readFile(`${panel}dev/desktop.html`)],
   "/desktop.js": async () => ["text/javascript", await bundle(`${panel}dev/desktop.ts`, "esm")],
+  // One widget window's page as it ships, and the pretend screen that opens such windows. The page's own
+  // policy allows scripts from files only, so it is left out here.
+  "/widget.html": async () => ["text/html", (await readFile(`${panel}index.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
+  "/buildup.html": async () => ["text/html", await readFile(`${panel}dev/buildup.html`)],
+  "/buildup.js": async () => ["text/javascript", await bundle(`${panel}dev/buildup.ts`, "esm")],
   "/screenhelp.jpg": async () => ["image/jpeg", await readFile(`${panel}../helper/dev/screenhelp.jpg`)],
 };
 
@@ -54,4 +60,4 @@ createServer(async (req, res) => {
   } catch (err) {
     res.writeHead(err.code === "ENOENT" ? 404 : 500).end(String(err.message));
   }
-}).listen(5211, "127.0.0.1", () => console.log("replay page on http://127.0.0.1:5211/?reply=rocket"));
+}).listen(Number(process.env.PORT ?? 5211), "127.0.0.1", () => console.log(`replay page on http://127.0.0.1:${process.env.PORT ?? 5211}/?reply=rocket`));
