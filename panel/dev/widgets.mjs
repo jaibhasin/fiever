@@ -19,6 +19,7 @@ await mkdir(out, { recursive: true });
 async function print(file) {
   if (!process.env.PRINT_SCREENS) return;
   const data = (await readFile(`${out}/${file}`)).toString("base64");
+  // In one go, because several widgets are used at the same time.
   console.log(`SCREEN-BEGIN ${file}`);
   for (let i = 0; i < data.length; i += 8000) console.log(`SCREEN ${data.slice(i, i + 8000)}`);
   console.log("SCREEN-END");
@@ -107,8 +108,11 @@ async function open({ width, height, dark = false }) {
           await page.evaluate((n) => desk.listening(n, true), name);
           await user.say(words);
           await page.evaluate((n) => desk.listening(n, false), name);
-          const state = await act(programs[name], await this.state(), action);
-          await page.evaluate((w) => desk.show(w), { name, program: programs[name], state: JSON.stringify(state) });
+          const state = JSON.stringify(await act(programs[name], await this.state(), action));
+          await page.evaluate((w) => { // the helper keeps it, and the page shows it
+            desk.saved[w.name] = w.state;
+            return desk.show(w);
+          }, { name, program: programs[name], state });
           await page.waitForTimeout(film ? 900 : 200);
           await page.evaluate(() => desk.quiet());
         },
@@ -235,7 +239,7 @@ if (film) {
     await user.say("Hide it for now.");
     await list.hide();
     const game = await uses.noughts(user, { x: 430, y: 30 });
-    await game.tap(0.27, 0.3);
+    await game.tap(0.3, 0.72);
     await user.wait(700);
     await user.say("Show me my to-do list.");
     await list.show();
@@ -246,8 +250,11 @@ if (film) {
     await user.end("widgets");
   });
 } else {
-  for (const name of names) {
-    for (const dark of [false, true]) {
+  // Three at a time: more would only wait for the software that stands in for a graphics card.
+  const queue = names.flatMap((name) => [[name, false], [name, true]]);
+  const worker = async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, dark] = next;
       await attempt(`${name}${dark ? " dark" : ""}`, async () => {
         const user = await open({ width: 456, height: 640, dark });
         const widget = await uses[name](user, { x: 20, y: 10 }).catch(async (error) => {
@@ -255,16 +262,17 @@ if (film) {
           throw error;
         });
         await user.shot(`${name}-${dark ? "dark" : "light"}`);
-        const before = await widget.state();
+        const before = await widget.text();
         await widget.hide();
         await widget.show();
-        const text = await widget.text();
-        if (!["balls", "timer"].includes(name)) assert.deepEqual(await widget.state(), before, "it comes back with the same things in it");
-        assert.ok(text.length > 0);
+        const after = await widget.text();
+        if (name === "timer") assert.match(after, /24:5\d/, "the clock goes on from where it was");
+        else assert.equal(after, before, "it comes back with the same things in it");
         await user.end(name);
       });
     }
-  }
+  };
+  await Promise.all([worker(), worker(), worker()]);
   if (wanted.length === 0) {
     await attempt("all at once", async () => {
       const user = await open({ width: 1720, height: 1180 });

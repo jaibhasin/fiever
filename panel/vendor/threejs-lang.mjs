@@ -9382,6 +9382,11 @@ function createContactShadow() {
 var figureOptionsSchema = z3.object({
   /** Degrees the camera looks down from (about x). */
   tilt: z3.number().optional(),
+  /**
+  * Degrees the camera stands to the right of the front. 0 looks straight at it, as at a game board.
+  * Default: a little to the right when `tilt` is given, which shows more of an object.
+  */
+  turn: z3.number().optional(),
   /** Turntable speed in revolutions per 10 s. */
   spin: z3.number().optional(),
   /** Viewport height in CSS px (default 360). */
@@ -9400,6 +9405,7 @@ var figureProps = z3.object({
 });
 var DEFAULT_HEIGHT = 360;
 var DEFAULT_TILT = 18;
+var DEFAULT_TURN = 0.5;
 var FRAME_MS = 400;
 function inkColour(el) {
   return getComputedStyle(el).getPropertyValue("--oui3-ink").trim() || "#2b2a28";
@@ -9613,11 +9619,12 @@ var figure = {
       ctx.loop.invalidate();
     }
     inst.controls.enabled = !ctx.view.isStreaming;
-    if (options.tilt !== prevOptions.tilt && !inst.userMoved) {
+    if ((options.tilt !== prevOptions.tilt || options.turn !== prevOptions.turn) && !inst.userMoved) {
       const tilt = THREE.MathUtils.degToRad(clamp(options.tilt ?? DEFAULT_TILT, -89, 89));
+      const turn = Number.isFinite(options.turn) ? THREE.MathUtils.degToRad(options.turn) : DEFAULT_TURN;
       const target = inst.controls.target;
       const distance = Math.max(inst.handle.camera.position.distanceTo(target), 1e-3);
-      inst.handle.camera.position.set(target.x + Math.sin(0.5) * Math.cos(tilt) * distance, target.y + Math.sin(tilt) * distance, target.z + Math.cos(0.5) * Math.cos(tilt) * distance);
+      inst.handle.camera.position.set(target.x + Math.sin(turn) * Math.cos(tilt) * distance, target.y + Math.sin(tilt) * distance, target.z + Math.cos(turn) * Math.cos(tilt) * distance);
       inst.handle.boundsChanged();
     }
     const spin = Number.isFinite(options.spin) ? clamp(options.spin, -20, 20) : 0;

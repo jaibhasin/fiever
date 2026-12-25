@@ -4,7 +4,8 @@
 widget there and then. You use it by touch, by typing and by voice, hide it, and ask for it again with
 everything still in it.
 
-**There is no widget in this repo.** No board, no quiz, no list. What the repo has is a language that is good
+**There is no widget in the app.** No board, no quiz, no list. (Eight written by hand are in `helper/dev`, only to
+test with.) What it has is a language that is good
 enough to write them in, a place to keep them, and a way to find out whether one works before you rely on it.
 
 ```

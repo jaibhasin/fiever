@@ -12,7 +12,7 @@ threats = @Filter(rows, "marks", "==", "XX")
 corners = @Filter([0, 2, 6, 8], "", "!=", -1)
 openCorners = @Filter(@Each(corners, "c", $cells[c] == "" ? c : -1), "", ">=", 0)
 reply = @Count(wins) > 0 ? wins[0].gap : @Count(threats) > 0 ? threats[0].gap : $cells[4] == "" ? 4 : @Count(openCorners) > 0 ? openCorners[0] : free[0]
-fig = Figure("", [board, squares, pieces], {tilt: 62})
+fig = Figure("", [board, squares, pieces], {tilt: 62, turn: 0})
 board = Box([3.4, 0.14, 3.4], [0, -0.1, 0], "paint:#3E4450", {bevel: 0.05})
 squares = Group(@Each(@Range(9), "i", Box([1, 0.1, 1], [(i % 3 - 1) * 1.08, 0, (@Floor(i / 3) - 1) * 1.08], "paint:#F3EEE3", {bevel: 0.04, name: "square " + (i + 1)}, over || $cells[i] != "" ? Action([]) : Action([@Set($cells, @Replace($cells, i, "X")), @Set($cells, over ? $cells : @Replace($cells, reply, "O"))]))))
 pieces = Group(@Each(@Range(9), "i", $cells[i] == "O" ? Torus(0.27, 0.075, [(i % 3 - 1) * 1.08, 0.12, (@Floor(i / 3) - 1) * 1.08], "paint:#3D7DC8") : $cells[i] == "X" ? Group([Box([0.78, 0.13, 0.16], [0, 0, 0], "paint:#E0604C", {rotate: [0, 45, 0], bevel: 0.03}), Box([0.78, 0.13, 0.16], [0, 0, 0], "paint:#E0604C", {rotate: [0, -45, 0], bevel: 0.03})], [(i % 3 - 1) * 1.08, 0.12, (@Floor(i / 3) - 1) * 1.08]) : null))

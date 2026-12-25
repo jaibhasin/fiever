@@ -45,7 +45,7 @@ In a widget there is no voice to wait for and no sentence between the lines. Pla
 - The window is about 400 points wide. At most 5 things in a row. Three or more buttons in a row become big keys.
 - Buttons: "primary" for the main thing, "secondary" for the rest. Say in words what happened: "You win!", "3 left". An empty list says so.
 - In a Form, Enter presses its main button. An Input is bound to a $name: Input("draft", "Add a task", $draft).
-- A board lies flat and faces the user: a Figure with {tilt: 60}, squares side by side in x and z, pieces with clear shapes and colours.
+- A board lies flat and faces the user: a Figure with {tilt: 60, turn: 0}, squares side by side in x and z, pieces with clear shapes and colours.
 - Keep it short: 8 to 30 lines, each on one line.
 
 ## Checks
