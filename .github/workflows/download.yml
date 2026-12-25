@@ -1,0 +1,97 @@
+# Builds the download (packaging/make-dmg.sh) and tries it on a second, clean Mac that has no copy of
+# the code. Runs for every change on main, and for pull requests that touch the packaging or the app's
+# first minutes.
+#
+# In a public repository, anyone signed in to GitHub can download a run's files. People should get
+# Fiever from its website, so a run on main takes its disk image away once it has been tried. A pull
+# request, or a run started by hand, keeps a trial copy for 7 days. Nothing is published, and this
+# workflow has no certificate.
+name: Download
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "helper/**", "panel/**", "packaging/**", ".github/workflows/download.yml"]
+  pull_request:
+    paths: ["packaging/**", "app/Info.plist", "app/Sources/Fiever/Setup/**", ".github/workflows/download.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: download-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the disk image
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the build number is the number of commits
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/cache@v4
+        with:
+          path: build/download/swift
+          key: download-${{ runner.os }}-${{ hashFiles('app/Package.swift') }}
+      - run: packaging/make-dmg.sh --here
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fiever
+          path: build/Fiever.dmg
+          retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: for-reading-crash-reports
+          path: build/download/Fiever.dSYM
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: try-dmg
+          path: packaging/try-dmg.sh
+          retention-days: 1
+
+  try:
+    name: Try it on a clean Mac
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+      - run: bash try-dmg/try-dmg.sh Fiever/Fiever.dmg "$RUNNER_TEMP/pictures"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
+
+  tidy:
+    name: Take the disk image away
+    needs: [build, try]
+    # Also when a check failed or the run was cancelled. A fork's pull request may not delete anything.
+    if: always() && !github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts
+      REMOVE: ${{ github.event_name == 'push' && 'try-dmg Fiever' || 'try-dmg' }}
+    steps:
+      - run: |
+          for name in $REMOVE; do
+            for url in $(gh api "$RUN?name=$name" --jq '.artifacts[].url'); do gh api -X DELETE "$url"; done
+          done
+          left=$(gh api "$RUN" --jq '.artifacts[].name')
+          echo "Left with this run:" $left
+          for name in $REMOVE; do
+            if grep -qx "$name" <<< "$left"; then echo "$name is still there"; exit 1; fi
+          done

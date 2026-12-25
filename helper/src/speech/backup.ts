@@ -30,16 +30,18 @@ const BREATH = new Uint8Array(24_000 * 2 * 0.3);
 export class VoiceBackup {
   private readonly mac: MacVoice;
   private readonly tell: (message: string) => void;
+  private readonly failed: ((problem: unknown) => void) | undefined;
   private readonly now: () => number;
   /** Until when the Mac voice speaks at once. 0 while the chosen voice works. */
   private until = 0;
   /** The user has been told, so they aren't told again until the chosen voice has worked. */
   private told = false;
 
-  /** `tell` gets one short sentence for the notch when the backup takes over. */
-  constructor(options: { mac: MacVoice; tell(message: string): void; now?: () => number }) {
+  /** `tell` gets one short sentence for the notch when the backup takes over, and `failed` what was wrong. */
+  constructor(options: { mac: MacVoice; tell(message: string): void; failed?(problem: unknown): void; now?: () => number }) {
     this.mac = options.mac;
     this.tell = options.tell;
+    this.failed = options.failed;
     this.now = options.now ?? Date.now;
   }
 
@@ -87,7 +89,10 @@ export class VoiceBackup {
           // Only now is it certain that the backup works.
           spoke = true;
           this.until = this.now() + STAY_MS;
-          if (!this.told) this.tell(noticeFor(chosen.service, problem));
+          if (!this.told) {
+            this.tell(noticeFor(chosen.service, problem));
+            this.failed?.(problem);
+          }
           this.told = true;
           if (started) yield BREATH;
         }

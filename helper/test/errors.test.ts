@@ -5,7 +5,7 @@ import { messageFor, problemForStatus, ServiceError } from "../src/errors.ts";
 test("each problem has a clear sentence that names the service", () => {
   expect(messageFor(new ServiceError("Sarvam", "missing_key"))).toBe("Add your Sarvam key in Settings.");
   expect(messageFor(new ServiceError("Sarvam", "bad_key"))).toBe("Sarvam didn't accept your key. Check it in Settings.");
-  expect(messageFor(new ServiceError("Sarvam", "limit"))).toBe("You've reached your Sarvam limit.");
+  expect(messageFor(new ServiceError("Sarvam", "limit"))).toBe("Your Sarvam account is out of credit, or at its limit.");
   expect(messageFor(new ServiceError("Sarvam", "unavailable"))).toBe("Can't reach Sarvam. Check your internet.");
   expect(messageFor(new ServiceError("OpenAI", "refused"))).toBe("OpenAI refused the request. Try another model or voice in Settings.");
   expect(messageFor(new ServiceError("OpenAI", "flagged"))).toBe("OpenAI wouldn't answer that. Try asking in other words.");
@@ -20,6 +20,6 @@ test("HTTP statuses become problems", () => {
 
 test("Brave and Open-Meteo name themselves in the sentence", () => {
   expect(messageFor(new ServiceError("Brave", "missing_key"))).toBe("Add your Brave key in Settings.");
-  expect(messageFor(new ServiceError("Brave", "limit"))).toBe("You've reached your Brave limit.");
+  expect(messageFor(new ServiceError("Brave", "limit"))).toBe("Your Brave account is out of credit, or at its limit.");
   expect(messageFor(new ServiceError("Open-Meteo", "unavailable"))).toBe("Can't reach Open-Meteo. Check your internet.");
 });

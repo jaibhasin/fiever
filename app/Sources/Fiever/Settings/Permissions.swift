@@ -34,7 +34,25 @@ final class Permissions {
     }
   }
 
-  func openAccessibility() { open("Privacy_Accessibility") }
+  /// macOS's own request has been shown since the app was opened.
+  private(set) var askedAccessibility = false
+  private(set) var askedScreenRecording = false
+
+  /// The first press shows macOS's own request, which also puts Fiever in the list in System Settings.
+  /// It shows only once, so later presses open the list itself.
+  func allowAccessibility() {
+    guard !askedAccessibility else { return open("Privacy_Accessibility") }
+    askedAccessibility = true
+    // The text is the value of Apple's kAXTrustedCheckOptionPrompt constant.
+    _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+  }
+
+  func allowScreenRecording() {
+    guard !askedScreenRecording else { return openScreenRecording() }
+    askedScreenRecording = true
+    ScreenCapturer.askOnce()
+  }
+
   func openScreenRecording() { open("Privacy_ScreenCapture") }
 
   private func open(_ pane: String) {
@@ -44,8 +62,9 @@ final class Permissions {
   }
 
   /// Only for the snapshot pictures.
-  func showForSnapshot(microphone: Bool = true, accessibility: Bool = true, screenRecording: Bool = true) {
+  func showForSnapshot(microphone: Bool = true, accessibility: Bool = true, screenRecording: Bool = true, asked: Bool = false) {
     isSample = true
+    (askedAccessibility, askedScreenRecording) = (asked, asked)
     (self.microphone, self.accessibility, self.screenRecording) = (microphone, accessibility, screenRecording)
   }
 }

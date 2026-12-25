@@ -45,7 +45,7 @@ import { ResultMemory } from "./abilities/results.ts";
 import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
 import { messageFor, ServiceError } from "./errors.ts";
-import type { Service } from "./errors.ts";
+import type { Problem, Service } from "./errors.ts";
 import type { ChatMessage, ChatModel, ToolCalls } from "./models/types.ts";
 import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
@@ -55,7 +55,10 @@ import { isCanvas, readCanvas } from "./drawing/canvas.ts";
 import type { Box } from "./drawing/canvas.ts";
 import { CardTiming } from "./drawing/timing.ts";
 import type { Placed } from "./drawing/timing.ts";
+import { looksSecret } from "./memory/secrets.ts";
 import { plain } from "./note.ts";
+import { languageOf, outcomeOf } from "./measure.ts";
+import type { Outcome, TurnStats } from "./measure.ts";
 import { SYSTEM_PROMPT } from "./prompt.ts";
 import type { ApiKeys, HelperMessage } from "./protocol.ts";
 import { describeScreen } from "./screen.ts";
@@ -63,7 +66,7 @@ import type { ScreenInfo } from "./screen.ts";
 import { mayNeedOpening, NOTE_FOR_THE_ANSWER, Opening } from "./opening.ts";
 import type { OpeningAsk } from "./opening.ts";
 import { ReplySplitter } from "./reply.ts";
-import { guardAfterReading, heldKey, READS_OUTSIDE } from "./abilities/outside.ts";
+import { guardAfterReading, heldKey, READS_OUTSIDE, READS_PRIVATE } from "./abilities/outside.ts";
 import type { ReplyPart } from "./reply.ts";
 import { readAhead, unlessAborted, withTimeLimit } from "./streams.ts";
 import type { DownloadPhoto, FindSightPhoto } from "./photos.ts";
@@ -143,6 +146,12 @@ export interface TurnDeps {
   /** Guided walkthroughs. Left out, a walk.next only ends the walkthrough on the Mac. */
   walk?: WalkGuide;
   send(message: HelperMessage): void;
+  /** One of our tools ran, or a service failed. Only fixed names and a time, for the app's counts. */
+  used?(what: { tool: string; went: Outcome; ms: number } | { service: Service; problem: Problem }): void;
+  /** What a question's answer took to make, just before its last message. For the same counts. */
+  measured?(turnId: string, stats: TurnStats): void;
+  /** A question and its answer that may be shared: nothing private in it. The app asks the user first. */
+  shared?(chat: { turnId: string; question: string; reply: string }): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
   /** Timings only, in milliseconds since turn.end. Never pass text or sound here. */
@@ -207,6 +216,9 @@ interface Turn {
   spots: Map<string, Box>;
   /** The spoken line of every pen stroke sent this turn. */
   penLines: number[];
+  stats: TurnStats;
+  /** It opened private things itself. A fresh start in the middle of it doesn't change that. */
+  isPrivate?: boolean;
   /** Set for a walkthrough step: what the user did. Such a turn has no words and no sound to hear. */
   walk?: WalkReport;
 }
@@ -224,6 +236,8 @@ export class TurnRunner {
   private photos = new AbortController();
   /** The last turn read outside words, and what it held for the user's yes. See abilities/outside.ts. */
   private lastReadOutside = false;
+  /** Private things were opened in this conversation, so none of it is shared until a fresh start. */
+  private isPrivate = false;
   private lastHeld: string[] = [];
   /** The tool groups the last answer used, because the next question is often about the same thing. */
   private lastUsed = new Set<GroupName>();
@@ -263,6 +277,7 @@ export class TurnRunner {
       used: new Set(),
       spots: new Map(),
       penLines: [],
+      stats: noStats(),
     };
     this.live = turn;
     if (typed !== undefined) {
@@ -333,6 +348,7 @@ export class TurnRunner {
       spots: new Map(),
       choices: [],
       penLines: [],
+      stats: noStats(),
       walk: report,
     };
     this.live = turn;
@@ -340,7 +356,7 @@ export class TurnRunner {
       const final = await this.answerStep(turn, report);
       this.finish(turn, final, turn.lines.length);
     } catch (error) {
-      this.finish(turn, { type: "turn.failed", turnId, message: messageFor(error) }, turn.linesSent);
+      this.fail(turn, error);
     }
   }
 
@@ -360,6 +376,7 @@ export class TurnRunner {
     this.drawing.clear();
     this.results.forget();
     this.lastReadOutside = false;
+    this.isPrivate = false;
     this.lastHeld = [];
     this.lastUsed.clear();
   }
@@ -412,7 +429,7 @@ export class TurnRunner {
       this.finish(turn, final, turn.lines.length);
     } catch (error) {
       // Every problem, from any service, ends up here. After a cancel, finish() does nothing.
-      this.finish(turn, { type: "turn.failed", turnId, message: messageFor(error) }, turn.linesSent);
+      this.fail(turn, error);
     }
   }
 
@@ -437,6 +454,13 @@ export class TurnRunner {
 
   // ── Ending a turn ────────────────────────────────────────────────────────────────────────────
 
+  /** End a turn that went wrong, and note which service it was. After a cancel, neither does anything. */
+  private fail(turn: Turn, error: unknown): void {
+    const isLive = this.live === turn;
+    this.finish(turn, { type: "turn.failed", turnId: turn.id, message: messageFor(error) }, turn.linesSent);
+    if (isLive && error instanceof ServiceError) this.deps.used?.({ service: error.service, problem: error.problem });
+  }
+
   /**
    * Send the one final message, and remember the first `heard` lines. At this point we assume every
    * line will be heard; cancel() corrects that later. Does nothing if the turn is already over.
@@ -453,6 +477,7 @@ export class TurnRunner {
       if (final.type === "turn.done" && !turn.walk) walk.endIfUntouched(turn.id);
     }
     this.stopQuietly(turn, heard);
+    if (turn.question && !turn.walk && !turn.card) this.deps.measured?.(turn.id, turn.stats);
     if (final.type === "turn.done" && !turn.jobId) this.deps.notesHeard?.();
     this.deps.send(final);
   }
@@ -476,6 +501,7 @@ export class TurnRunner {
     turn.stop.abort();
     // A walkthrough step is not a conversation: its goal and steps live in walk/guide.ts instead.
     if (turn.walk) return;
+    this.share(turn, heard);
     this.remember({
       turnId: turn.id,
       question: turn.question,
@@ -485,6 +511,20 @@ export class TurnRunner {
       readOutside: turn.readOutside === true,
       ...(turn.card ? { card: true } : {}),
       ...(turn.opening?.text ? { opened: true } : {}),
+    });
+  }
+
+  /**
+   * Hand the app this question and answer. It sends them on only if the user said yes to that. Private
+   * conversations stop here, and so do answers to a card, which can hold what a command printed.
+   */
+  private share(turn: Turn, heard: number): void {
+    if (this.isPrivate || turn.isPrivate || turn.card || turn.jobId || !turn.question) return;
+    const safe = (text: string) => (looksSecret(text) ? "[left out: looks private]" : text);
+    this.deps.shared?.({
+      turnId: turn.id,
+      question: safe(turn.question).slice(0, 2000),
+      reply: turn.lines.slice(0, heard).map(safe).join(" ").slice(0, 4000),
     });
   }
 
@@ -527,6 +567,9 @@ export class TurnRunner {
     if (!question) return { type: "turn.empty", turnId: turn.id };
     if (turn.jobId) return this.answerRobot(turn, turn.jobId, question);
     turn.question = question;
+    if (!turn.typed) turn.stats.heardMs = performance.now() - turn.endedAt;
+    const language = languageOf(question);
+    if (language) turn.stats.language = language;
     // "The words were heard" closes an open question in the notch. After a card nobody said anything.
     if (!turn.card) this.send(turn, { type: "turn.transcribed", turnId: turn.id });
 
@@ -661,6 +704,12 @@ export class TurnRunner {
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
     const effort = (round: number) =>
       turn.walk || turn.card ? "low" : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 });
+    turn.stats.pictures = images.length;
+    const onTokens = (now: { read: number; saved: number; written: number }) => {
+      turn.stats.read += now.read;
+      turn.stats.saved += now.saved;
+      turn.stats.written += now.written;
+    };
     // After the last round the tools stay listed but are off, so the model has to answer.
     const ask = (round: number) =>
       withTimeLimit({
@@ -673,6 +722,7 @@ export class TurnRunner {
             effort: effort(round),
             signal,
             onActivity: alive,
+            onTokens,
           }),
         signal: turn.stop.signal,
         firstMs: FIRST_TEXT_MS,
@@ -821,12 +871,19 @@ export class TurnRunner {
           this.deps.log(`held ${name} after reading outside text`, 0);
           return { id, text: held };
         }
+        // Before it runs, so an answer that is cut off meanwhile isn't shared either.
+        if (READS_PRIVATE.has(name)) this.isPrivate = turn.isPrivate = true;
         const startedAt = performance.now();
-        const text = await runAbility(this.deps.abilities, { name, input }, context);
+        const text = await runAbility(this.deps.abilities, { name, input }, context, ({ service, problem }) =>
+          this.deps.used?.({ service, problem }),
+        );
         if (READS_OUTSIDE.has(name)) turn.readOutside = true;
         // The model makes up the name, so it is only logged if it is one of ours.
         const known = this.deps.abilities.some((ability) => ability.name === name);
-        this.deps.log(`ability ${known ? name : "unknown"} took`, performance.now() - startedAt);
+        const ms = performance.now() - startedAt;
+        this.deps.log(`ability ${known ? name : "unknown"} took`, ms);
+        turn.stats.lookups++;
+        if (known) this.deps.used?.({ tool: name, went: outcomeOf(text), ms });
         return { id, text };
       }),
     );
@@ -960,6 +1017,10 @@ function drewNote(drew: boolean, heard: number, penLines: number[] = []): string
   if (drew && pointed) return "\n\n[You also drew this on the panel, and with the pen on the screen.]";
   if (drew) return "\n\n[You also drew this on the panel.]";
   return pointed ? "\n\n[You also drew with the pen on the screen.]" : "";
+}
+
+function noStats(): TurnStats {
+  return { read: 0, saved: 0, written: 0, pictures: 0, lookups: 0 };
 }
 
 // ── Small tools for streams ────────────────────────────────────────────────────────────────────

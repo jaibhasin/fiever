@@ -5,10 +5,7 @@ import Foundation
 
 public enum MemoryFiles {
   /// ~/Library/Application Support/Fiever/memory, the same folder the helper uses.
-  public static var folder: URL {
-    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    return support.appending(path: "Fiever/memory", directoryHint: .isDirectory)
-  }
+  public static var folder: URL { AppCopy.current.support.appending(path: "memory", directoryHint: .isDirectory) }
 
   /// The two files Fiever reads before every answer.
   public static let names = ["USER.md", "MEMORY.md"]

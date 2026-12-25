@@ -27,6 +27,8 @@ final class SettingsModel {
   let keys: KeyChecker
   let preview = VoicePreview()
   let permissions = Permissions()
+  /// Counting how Fiever is used. Nil in a build that has nowhere to send it, and then nobody is asked.
+  let usage: UsageReporter?
   @ObservationIgnored var disconnectGmail: () -> Void = {}
 
   var pane = SettingsPane.general
@@ -39,8 +41,9 @@ final class SettingsModel {
   private(set) var factCount = 0
   private(set) var gmailConnected = false
 
-  init(store: SettingsStore) {
+  init(store: SettingsStore, usage: UsageReporter? = nil) {
     self.store = store
+    self.usage = usage
     keys = KeyChecker(settings: store)
   }
 
@@ -62,6 +65,9 @@ final class SettingsModel {
     neededKeys.contains { keys.results[$0] == .missing || keys.results[$0] == .refused }
   }
 
+  /// Both are saved, and neither was refused.
+  var keysAreIn: Bool { neededKeys.allSatisfy { store.keys[$0] != nil && keys.results[$0] != .refused } }
+
   func isMissing(_ service: KeyService) -> Bool { keys.results[service] == .missing }
 
   /// The window is about to show. Every key is checked again, which is free.
@@ -69,6 +75,21 @@ final class SettingsModel {
     refresh()
     keys.checkAll()
     if store.needsSetup { startSetup() }
+  }
+
+  /// The first run's window is about to show (Setup/SetupWindow.swift).
+  func startFirstRun() {
+    store.setupIsOpen = true
+    refresh()
+    keys.checkAll()
+    startSetup()
+  }
+
+  /// The first run lets the user pick whose AI answers: this company's first model.
+  func answer(with service: KeyService) {
+    guard let choice = ModelChoice.all.first(where: { $0.service == service }) else { return }
+    store.model = choice.id
+    editing = neededKeys.first(where: isMissing)
   }
 
   func closed() {

@@ -270,6 +270,35 @@ describe("anthropic refusal", () => {
   });
 });
 
+describe("what an answer costs", () => {
+  const ask = async (model: ChatModel) => {
+    const tokens: unknown[] = [];
+    for await (const _ of model.stream({
+      system: "s", messages: [{ role: "user", content: "hi" }], signal: new AbortController().signal,
+      onTokens: (now) => tokens.push(now),
+    }));
+    return tokens;
+  };
+
+  it("passes on OpenAI's own count, once", async () => {
+    const usage = { input_tokens: 900, input_tokens_details: { cached_tokens: 700 }, output_tokens: 40, total_tokens: 940 };
+    const [name, done] = openaiDone() as [string, { response: object }];
+    const events: Array<[string, unknown]> = [openaiDelta("x"), [name, { ...done, response: { ...done.response, usage } }]];
+    expect(await ask(createModel("gpt-6-luna", { openai: "k" }, { fetch: async () => sse(events) }))).toEqual([
+      { read: 900, saved: 700, written: 40 },
+    ]);
+  });
+
+  it("adds up Anthropic's parts, once", async () => {
+    const events = anthropicEvents(["x"]);
+    const start = events[0]![1] as { message: { usage: object } };
+    start.message.usage = { input_tokens: 10, cache_read_input_tokens: 700, cache_creation_input_tokens: 90, output_tokens: 1 };
+    expect(await ask(createModel("claude-sonnet-5-5", { anthropic: "k" }, { fetch: async () => sse(events) }))).toEqual([
+      { read: 800, saved: 700, written: 2 },
+    ]);
+  });
+});
+
 describe("openai request", () => {
   const bodyOf = (fetch: ReturnType<typeof vi.fn>) =>
     JSON.parse(String((fetch.mock.calls[0] as unknown as [unknown, RequestInit])[1].body));

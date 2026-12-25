@@ -9,8 +9,22 @@ import WebKit
 final class PanelWebView: WKWebView {
   /// Forward macOS trackpad pinch gestures as wheel events so 3D figures zoom smoothly.
   var forwardPinchZoom = false
+  /// The user dragged inside the page, which turns a 3D figure. Said once for each drag.
+  var onDragged: () -> Void = {}
+  private var isDragging = false
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+  override func mouseDown(with event: NSEvent) {
+    isDragging = false
+    super.mouseDown(with: event)
+  }
+
+  override func mouseDragged(with event: NSEvent) {
+    if !isDragging { onDragged() }
+    isDragging = true
+    super.mouseDragged(with: event)
+  }
 
   override func magnify(with event: NSEvent) {
     guard forwardPinchZoom else {

@@ -73,6 +73,13 @@ final class AppController {
   /// Listens to each answer, and keeps the ones in 3D so they can be saved as clips from the home.
   @ObservationIgnored private var recorder = TakeRecorder()
   @ObservationIgnored private let clips = ClipLibrary()
+  /// Watches what happens for the counts, only while the user shares them (Usage/UsageList.swift).
+  @ObservationIgnored private var counter = UsageCounter()
+  /// "How was that?" under the notch. Nil nearly always.
+  private(set) var rating: RatingAsk?
+  @ObservationIgnored private var ratedKind = ""
+  @ObservationIgnored private var ratingClock: Task<Void, Never>?
+  @ObservationIgnored var ratingIsPointedAt: () -> Bool = { false }
 
   /// Watches what the user does while a walkthrough step is circled.
   @ObservationIgnored private let walker = WalkWatcher()
@@ -96,12 +103,13 @@ final class AppController {
 
   init(settings: SettingsStore) {
     self.settings = settings
-    settingsModel = SettingsModel(store: settings)
+    settingsModel = SettingsModel(store: settings, usage: UsageReporter(settings: settings))
     screen = ScreenWatcher(settings: settings)
     desk = WidgetDesk(drawing: panel, video: video, live: live)
   }
 
-  func start() {
+  /// `asksPermissions`: false during the first run, which asks for them one at a time, with the reason.
+  func start(asksPermissions: Bool) {
     hotkey.onAction = { [weak self] in self?.hotkeyAction($0) }
     hotkey.onEscape = { [weak self] in
       guard let self else { return }
@@ -131,7 +139,11 @@ final class AppController {
     screen.ownWidgets = { [weak self] in
       Set(self?.desk.windowNumbers.map { CGWindowID($0) } ?? [])
     }
+    settingsModel.usage?.dayFacts = { [weak self] in self?.dayFacts ?? [:] }
+    settingsModel.keys.onRefused = { [weak self] service in self?.settingsModel.usage?.changeSetup { $0.keyRefused(service) } }
+    panel.onDragged = { [weak self] in self?.count { $0.turned() } }
     panel.onClosed = { [weak self] in
+      self?.count { $0.closed() }
       self?.handle(.drawingClosed)
       // Every way of closing it (✕, Esc, Clear, voice) ends here, so the helper always hears of it.
       _ = self?.helper.send(.widgetClosed(id: "drawing"))
@@ -199,6 +211,7 @@ final class AppController {
       self?.clips.clear()
     }
     dock.actions.newSession = { [weak self] in
+      self?.settingsModel.usage?.countOnceToday("a fresh start")
       _ = self?.helper.send(.sessionReset)
     }
     dock.actions.openSettings = { [weak self] in
@@ -207,11 +220,15 @@ final class AppController {
     }
     dock.model.clips = clips
     clips.isBusy = { [weak self] in self?.machine.state != .idle }
+    clips.onExported = { [weak self] in
+      self?.settingsModel.usage?.count(UsageCount(.reaction, [.reaction: "saved a clip", .kind: "3D"]))
+    }
     clips.start()
     dock.onHomeChanged = { [weak self] in
       guard let self else { return }
       self.refreshStage()
       if self.dock.homeIsOpen { self.clips.homeOpened() } else { self.clips.homeClosed() }
+      if self.dock.homeIsOpen { self.settingsModel.usage?.countOnceToday("the list in the notch") }
     }
     dock.ignoresHover = { [weak self] in self?.machine.state == .listening }
     actions.changeWidgets = { [weak self] change in
@@ -233,13 +250,16 @@ final class AppController {
     helper.onMessage = { [weak self] in self?.received($0) }
     helper.onStopped = { [weak self] givingUp in
       self?.actions.reset()
+      self?.count { $0.walkEnded("stopped") }
       self?.dropWalk()  // the new helper won't know about it
+      self?.settingsModel.usage?.count(UsageCount(.broke, [.broken: "its helper"]))
       self?.handle(.helperStopped)
       if givingUp { self?.show("Fiever's helper keeps stopping. It will try again in a moment, or when you press the keys.") }
     }
     helper.start()
-    mic.askPermission()
-    hotkey.start()
+    if asksPermissions { mic.askPermission() }
+    hotkey.start(asks: asksPermissions)
+    settingsModel.usage?.started()
   }
 
   /// Only for the snapshot pictures (Snapshots.swift): show one look without a real turn.
@@ -336,6 +356,7 @@ final class AppController {
   /// still going for it stops too, and its circles go.
   func stopWalk(_ why: WalkStopReason) {
     guard let step = walk else { return }
+    count { $0.walkEnded("stopped") }
     dropWalk()
     helper.send(.walkStop(walkId: step.walkId, why: why))
     if machine.state == .thinking || machine.state == .speaking { handle(.escape) }
@@ -397,10 +418,107 @@ final class AppController {
       // A build that just ended says so in the notch, once.
       if live.update(widget) { show("\(widget.title) \(widget.state.rawValue)") }
     default:
+      switch message {
+      case .usage, .turnStats: return count { $0.hear(message) }
+      case .turnSaid(_, let question, let reply):
+        // Does nothing until the user said yes.
+        settingsModel.usage?.share(UsageChat(question: question, reply: reply, model: settings.model))
+        return
+      default: break
+      }
       // Before the machine hears it, because the last message of an answer can end it.
       if machine.state != .idle { recorder.hear(message, during: machine.liveTurnId) }
       handle(.helper(message))
     }
+  }
+
+  // ---- the counts ----
+
+  /// Lets the counter look at something. Until the user says yes it isn't even asked.
+  private func count(_ look: (inout UsageCounter) -> UsageCount?) {
+    guard let usage = settingsModel.usage, usage.isOn else { return }
+    if let count = look(&counter) { usage.count(count) }
+  }
+
+  /// The same events TurnMachine just handled.
+  private func count(_ event: TurnEvent, from: AgentState) {
+    guard let usage = settingsModel.usage, usage.isOn else { return }
+    let counts = counter.see(event, from: from, to: machine.state, model: settings.model, fast: settings.fast)
+    counts.forEach(usage.count)
+    usage.slipped(counter.takeSlips())
+    if let kind = counts.lazy.compactMap(\.answeredKind).first { askForRating(kind) }
+  }
+
+  /// The settings and the Mac, for the first count of a day.
+  private var dayFacts: [UsageDetail: UsageValue] {
+    var size = 0
+    sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
+    var chip = [CChar](repeating: 0, count: max(size, 1))
+    sysctlbyname("machdep.cpu.brand_string", &chip, &size, nil, 0)
+    let voice = VoiceChoice.with(id: settings.voiceId)
+    let voiceKind =
+      switch voice.group {
+      case .ishita: "Ishita"
+      case .hinglish: "Ishita in English and Hindi"
+      case .others: voice.service == .fish ? "Fish Audio" : "another Sarvam voice"
+      }
+    return [
+      .model: .word(settings.model), .fast: .yes(settings.fast), .voice: .word(voiceKind),
+      .seesScreen: .yes(settings.sharesScreen && ScreenCapturer.isAllowed), .learns: .yes(settings.learnsAboutMe),
+      .webSearch: .yes(settings.keys[.brave] != nil), .chip: .word(usageChip(String(decoding: chip.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self))),
+      .memory: .number(Double(ProcessInfo.processInfo.physicalMemory) / 1_073_741_824),
+      .displays: .number(Double(NSScreen.screens.count)),
+    ]
+  }
+
+  /// Nothing is going on that "How was that?" could disturb. Watching along and playing belong here too.
+  private var isQuiet: Bool {
+    machine.state == .idle && stage == .hidden && message == nil && walk == nil && waitingRobot == nil && !actions.hasCard
+      && !video.isVisible
+  }
+
+  /// Once in a while, a moment after an answer: "How was that?" It goes by itself, or as soon as anything
+  /// else begins, and then stays away for days (UsageBook).
+  private func askForRating(_ kind: String) {
+    guard let usage = settingsModel.usage, usage.mayAskRating(kind) else { return }
+    ratingClock?.cancel()
+    ratingClock = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(1.5))
+      guard let self, !Task.isCancelled, self.isQuiet else { return }
+      usage.askedRating(kind)
+      self.ratedKind = kind
+      self.rating = .asks
+      // VoiceOver doesn't notice a new window by itself, and needs longer to get there.
+      let hasVoiceOver = NSWorkspace.shared.isVoiceOverEnabled
+      if hasVoiceOver {
+        NSAccessibility.post(
+          element: NSApp as Any, notification: .announcementRequested,
+          userInfo: [.announcement: "How was that? Bad, Fine and Good are in a small window of Fiever's."])
+      }
+      var left = hasVoiceOver ? 40.0 : 9.0
+      while left > 0, !Task.isCancelled {
+        try? await Task.sleep(for: .milliseconds(200))
+        if !self.ratingIsPointedAt() { left -= 0.2 }
+      }
+      if !Task.isCancelled { self.rating = nil }
+    }
+  }
+
+  /// Bad, Fine or Good was pressed.
+  func rated(_ word: String) {
+    guard rating == .asks else { return }
+    settingsModel.usage?.count(UsageCount(.rating, [.rating: .word(word), .kind: .word(ratedKind)]))
+    rating = .thanks
+    ratingClock?.cancel()
+    ratingClock = Task { [weak self] in
+      try? await Task.sleep(for: .seconds(1.2))
+      if !Task.isCancelled { self?.rating = nil }
+    }
+  }
+
+  private func dropRating() {
+    ratingClock?.cancel()
+    if rating != nil { rating = nil }
   }
 
   /// The answer that was being listened to is over, or a new one began: keep it if it was in 3D.
@@ -414,11 +532,13 @@ final class AppController {
   /// Unknown numbers and links that aren't plain http(s) do nothing.
   private func openCard(_ number: Int) {
     guard let url = links.link(for: number) else { return }
+    count { $0.did("opened a card") }
     if let id = VideoID(link: url) { return video.play(id, title: "") }
     NSWorkspace.shared.open(url)
   }
 
   func shutDown() {
+    settingsModel.usage?.quitting()
     mic.stop()
     screen.discard()
     canvas.clear()
@@ -470,7 +590,11 @@ final class AppController {
     guard !working else { return }
     working = true
     while !events.isEmpty {
-      let effects = machine.handle(events.removeFirst())
+      let event = events.removeFirst()
+      let before = machine.state
+      let effects = machine.handle(event)
+      if machine.state != .idle { dropRating() }
+      count(event, from: before)
       // The new state goes first, so a video that starts with this event already knows Fiever is quiet.
       if state != machine.state {
         state = machine.state
@@ -615,6 +739,7 @@ final class AppController {
 
   /// The helper's newest list of robots. A robot that needs the user taps the trackpad once.
   private func robotsChanged(_ jobs: [JobView]) {
+    if let usage = settingsModel.usage, usage.isOn { counter.see(jobs).forEach(usage.count) }
     let pulses = robots.update(jobs)
     dock.update(robots.ordered)
     // Only on a real change: each set wakes the island, and the list comes up to four times a second.

@@ -210,7 +210,7 @@ describe("the abilities", () => {
   it("says how to give access when GitHub can't be read", async () => {
     const github: GitHub = { get: async () => Promise.reject(new GitHubProblem("no_access")) };
     const [watch] = buildAbilities({ github: () => github, watcher: new BuildWatcher({ github: () => github, send: () => {} }) });
-    expect(await watch!.run({}, context())).toContain("GITHUB_TOKEN");
+    expect(await watch!.run({}, context())).toContain("gh auth login");
   });
 });
 

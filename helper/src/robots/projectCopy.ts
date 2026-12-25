@@ -26,6 +26,22 @@ export function git(folder: string, args: string[], signal?: AbortSignal): Promi
   });
 }
 
+/** Whether Apple's developer tools, which git is a part of, are on this Mac. */
+const hasTools = () =>
+  new Promise<boolean>((resolve) => {
+    if (process.platform !== "darwin") return resolve(true);
+    execFile("/usr/bin/xcode-select", ["-p"], { timeout: 5000 }, (error) => resolve(!error));
+  });
+
+/**
+ * Stops with a clear sentence on a Mac without git. There, /usr/bin/git is only a stand-in: running it
+ * opens an "install the developer tools?" window that nobody asked for, and then fails.
+ */
+export async function needGit(installed: () => Promise<boolean> = hasTools): Promise<void> {
+  if (await installed()) return;
+  throw new CopyProblem("Coding needs Apple's free Command Line Tools. Open Terminal, type xcode-select --install, then press Retry.");
+}
+
 /** A branch name from the job's name: "Fix the login bug" ─▶ fiever/fix-the-login-bug. */
 export function branchFor(name: string): string {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "job";
@@ -39,6 +55,7 @@ export async function makeCopy(
   signal?: AbortSignal,
 ): Promise<{ path: string; branch: string; base: string; leftOut: number }> {
   if (!existsSync(join(project, ".git"))) throw new CopyProblem("That folder isn't a Git project.");
+  await needGit();
   if (existsSync(join(project, ".git", "MERGE_HEAD"))) throw new CopyProblem("The project is in the middle of a merge.");
   if (existsSync(join(project, ".gitmodules"))) throw new CopyProblem("Projects with submodules aren't supported yet.");
   const base = (await git(project, ["rev-parse", "HEAD"], signal).catch(() => {
@@ -63,6 +80,7 @@ export async function makeCopy(
  * counted and gone back over. A Mac without a Git name gets one for this project only.
  */
 export async function startProject(folder: string, signal?: AbortSignal): Promise<{ path: string; branch: string; base: string }> {
+  await needGit();
   await git(folder, ["init", "--quiet", "-b", "main"], signal);
   const me = userInfo().username;
   for (const [key, value] of [["user.name", me], ["user.email", `${me}@localhost`]] as const) {

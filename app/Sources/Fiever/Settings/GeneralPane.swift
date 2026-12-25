@@ -50,6 +50,19 @@ struct GeneralPane: View {
       } footer: {
         Text("Fiever uses it when you ask about the weather. Its name goes to the AI and to Open-Meteo, a weather service.")
       }
+      usage
+    }
+  }
+
+  /// The switch for sharing, only in a build that can send them.
+  @ViewBuilder private var usage: some View {
+    if let usage = model.usage {
+      Section("Privacy") {
+        Toggle(isOn: Binding(get: { model.store.sharesUsage == true }, set: { usage.allow($0) })) {
+          Text("Help make Fiever better")
+          Text("Shares your chats and how you use Fiever with its developer, and asks “How was that?” once in a while. Never pictures of your screen.")
+        }
+      }
     }
   }
 

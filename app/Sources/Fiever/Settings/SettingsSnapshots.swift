@@ -15,35 +15,88 @@ enum SettingsSnapshots {
     // `swift run` has no app bundle to find the icon in.
     if let icon = NSImage(contentsOfFile: "Resources/AppIcon.icns") { app.applicationIconImage = icon }
     for (look, name) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
-      for (shot, model) in shots { photograph(model, "settings-\(shot)-\(look)", appearance: name, in: folder) }
+      for (shot, model) in shots {
+        let window = SettingsWindow.make(model)
+        photograph(window, "settings-\(shot)-\(look)", appearance: name, in: folder) { SettingsWindow.bringUp(window, model) }
+      }
+      for (shot, model) in firstRun {
+        let window = SetupWindow.make(model)
+        photograph(window, "first-run-\(shot)-\(look)", appearance: name, in: folder) { window.makeKeyAndOrderFront(nil) }
+      }
+      // The real window of "How was that?", as NotchPanel shows it.
+      let pill = RatingPill(rate: { _ in })
+      photograph(pill, "rating-window-\(look)", appearance: name, in: folder) {
+        pill.show(.asks, below: CGRect(x: 400, y: 600, width: 180, height: 32), gap: 8)
+      }
     }
   }
 
-  private static var shots: [(String, SettingsModel)] {
-    let keys = ApiKeys(sarvam: "made-up-sarvam-key-3f9a", openai: "made-up-openai-key-k2Qd", brave: "made-up-brave-key-T81c")
-    let fine: [KeyService: KeyResult] = [.sarvam: .works, .openai: .works, .brave: .works, .anthropic: .missing, .fish: .missing]
+  private static let keys = ApiKeys(
+    sarvam: "made-up-sarvam-key-3f9a", openai: "made-up-openai-key-k2Qd", brave: "made-up-brave-key-T81c")
+  private static let fine: [KeyService: KeyResult] = [
+    .sarvam: .works, .openai: .works, .brave: .works, .anthropic: .missing, .fish: .missing,
+  ]
+  private static let nothing = Dictionary(uniqueKeysWithValues: KeyService.allCases.map { ($0, KeyResult.missing) })
+  private static let second = nothing.merging([.sarvam: .works]) { $1 }
 
-    func model(
-      _ keys: ApiKeys, _ results: [KeyService: KeyResult], _ change: (SettingsModel) -> Void
-    ) -> SettingsModel {
-      // Preferences of its own, so a picture never reads or changes the real ones.
-      let name = "app.fiever.snapshots"
-      let defaults = UserDefaults(suiteName: name)!
-      defaults.removePersistentDomain(forName: name)
-      let model = SettingsModel(store: SettingsStore(defaults: defaults, sampleKeys: keys))
-      model.keys.showForSnapshot(results)
-      model.permissions.showForSnapshot()
-      change(model)
-      return model
+  private static func model(
+    _ keys: ApiKeys, _ results: [KeyService: KeyResult], _ change: (SettingsModel) -> Void
+  ) -> SettingsModel {
+    // Preferences of its own, so a picture never reads or changes the real ones.
+    let name = "app.fiever.snapshots"
+    let defaults = UserDefaults(suiteName: name)!
+    defaults.removePersistentDomain(forName: name)
+    let model = SettingsModel(store: SettingsStore(defaults: defaults, sampleKeys: keys))
+    model.keys.showForSnapshot(results)
+    model.permissions.showForSnapshot()
+    change(model)
+    return model
+  }
+
+  /// Every page of the first run (Setup/SetupView.swift), and the moments between them.
+  private static var firstRun: [(String, SetupModel)] {
+    func page(
+      _ page: SetupPage, _ added: ApiKeys = keys, _ results: [KeyService: KeyResult] = fine, editing: KeyService? = nil,
+      _ change: (SettingsModel) -> Void = { _ in }
+    ) -> SetupModel {
+      SetupModel(
+        settings: model(added, results) {
+          $0.showForSnapshot(pane: .accounts, gmail: false, settingUp: true, editing: editing)
+          change($0)
+        }, page: page)
     }
-    let nothing = Dictionary(uniqueKeysWithValues: KeyService.allCases.map { ($0, KeyResult.missing) })
-    var second = nothing
-    second[.sarvam] = .works
+    return [
+      ("1-welcome", page(.welcome, ApiKeys(), nothing)),
+      ("2-first-key", page(.keys, ApiKeys(), nothing, editing: .sarvam)),
+      ("3-second-key", page(.keys, ApiKeys(sarvam: keys.sarvam), second, editing: .openai)),
+      ("4-both-keys", page(.keys)),
+      ("5-permissions", page(.permissions) {
+        $0.permissions.showForSnapshot(microphone: false, accessibility: false, screenRecording: false)
+      }),
+      ("6-screen-last", page(.permissions) { $0.permissions.showForSnapshot(screenRecording: false, asked: true) }),
+      ("7-ready", page(.ready)),
+      ("8-usage-question", SetupModel(settings: withUsage, page: .ready, asksAboutUsage: true)),
+    ]
+  }
+
+  /// As in a download that can count, with a made-up key. Pictures never send anything.
+  private static var withUsage: SettingsModel {
+    let name = "app.fiever.snapshots"
+    let store = SettingsStore(defaults: UserDefaults(suiteName: name)!, sampleKeys: keys)
+    let model = SettingsModel(store: store, usage: UsageReporter(settings: store, info: ["FieverUsageKey": "phc_made_up"]))
+    model.keys.showForSnapshot(fine)
+    model.permissions.showForSnapshot()
+    model.showForSnapshot(pane: .general)
+    return model
+  }
+
+  private static var shots: [(String, SettingsModel)] {
     var refused = fine
     refused[.openai] = .refused
     refused[.brave] = .unsure
     return [
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
+      ("general-usage-scrolled", withUsage),
       ("voice", model(keys, fine) {
         $0.showForSnapshot(pane: .voice)
         $0.preview.showForSnapshot(playing: "ishita_en_social")
@@ -74,14 +127,15 @@ enum SettingsSnapshots {
     ]
   }
 
-  private static func photograph(_ model: SettingsModel, _ name: String, appearance: NSAppearance.Name, in folder: URL) {
-    let window = SettingsWindow.make(model)
+  private static func photograph(
+    _ window: NSWindow, _ name: String, appearance: NSAppearance.Name, in folder: URL, show: () -> Void
+  ) {
     window.appearance = NSAppearance(named: appearance)
     if let sharpest = NSScreen.screens.max(by: { $0.backingScaleFactor < $1.backingScaleFactor }) {
       window.setFrameOrigin(NSPoint(x: sharpest.frame.midX - window.frame.width / 2, y: sharpest.frame.midY - window.frame.height / 2))
     }
     NSApp.activate(ignoringOtherApps: true)
-    SettingsWindow.bringUp(window, model)
+    show()
     settle(0.9)
     if name.contains("scrolled"), let pane = window.contentView.flatMap(longestPane) {
       pane.contentView.scroll(to: NSPoint(x: 0, y: pane.contentView.bounds.minY + 90))

@@ -146,6 +146,7 @@ private enum Field: String, CodingKey {
   case options, entries
   case item, windows, widgets
   case service, key, result
+  case question, reply
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
 
@@ -463,6 +464,13 @@ public enum HelperMessage: Equatable, Sendable {
   /// One short sentence for the notch, such as "Can't reach Sarvam. Using your Mac's voice." It
   /// belongs to no turn, and an answer that is going on just carries on.
   case notice(message: String)
+  /// For the counts (Usage/UsageList.swift), and only fixed names, times and amounts: which of its tools the
+  /// AI used, or how a service failed. It belongs to no turn.
+  case usage(UsageNote)
+  /// What one answer took to make. It comes just before the turn's last message.
+  case turnStats(turnId: String, TurnStats)
+  /// A question and its answer, to share only if the user said yes. Private ones never come (turn.ts).
+  case turnSaid(turnId: String, question: String, reply: String)
   case turnDone(turnId: String)
   /// Nothing was said.
   case turnEmpty(turnId: String)
@@ -498,6 +506,9 @@ extension HelperMessage: Codable {
     case walkLook = "walk.look"
     case walkEnd = "walk.end"
     case notice
+    case usage
+    case turnStats = "turn.stats"
+    case turnSaid = "turn.said"
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
     case turnFailed = "turn.failed"
@@ -523,6 +534,9 @@ extension HelperMessage: Codable {
       return
     case .notice:
       self = .notice(message: try box.decode(String.self, forKey: .message))
+      return
+    case .usage:
+      self = .usage(try UsageNote(from: decoder))
       return
     case .placesFind:
       self = .placesFind(
@@ -560,8 +574,12 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .usage, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
+    case .turnStats: self = .turnStats(turnId: turnId, try TurnStats(from: decoder))
+    case .turnSaid:
+      self = .turnSaid(
+        turnId: turnId, question: try box.decode(String.self, forKey: .question), reply: try box.decode(String.self, forKey: .reply))
     case .turnQuestion:
       self = .turnQuestion(
         turnId: turnId, text: try box.decode(String.self, forKey: .text),
@@ -640,6 +658,16 @@ extension HelperMessage: Codable {
     case .notice(let message):
       try start(.notice, nil)
       try box.encode(message, forKey: .message)
+    case .usage(let note):
+      try start(.usage, nil)
+      try note.encode(to: encoder)
+    case .turnSaid(let turnId, let question, let reply):
+      try start(.turnSaid, turnId)
+      try box.encode(question, forKey: .question)
+      try box.encode(reply, forKey: .reply)
+    case .turnStats(let turnId, let stats):
+      try start(.turnStats, turnId)
+      try stats.encode(to: encoder)
     case .turnTranscribed(let turnId): try start(.turnTranscribed, turnId)
     case .turnSpeech(let turnId, let line, let pcm):
       try start(.turnSpeech, turnId)
