@@ -20,6 +20,17 @@ if let folder = ProcessInfo.processInfo.environment["FIEVER_CLIP"] {
   NSApplication.shared.run()
 }
 
+// FIEVER_BUILDUP=reply:reply plays saved answers in the real widget windows, to be filmed. GitHub's Mac only.
+if let replies = ProcessInfo.processInfo.environment["FIEVER_BUILDUP"] {
+  setvbuf(stdout, nil, _IOLBF, 0)
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in
+    await BuildUpSample.run(replies.split(separator: ":").map(String.init))
+    exit(0)
+  }
+  NSApplication.shared.run()
+}
+
 // Before anything reads a setting: bring over what the app saved when it was called Fievur.
 OldName.moveOver()
 
