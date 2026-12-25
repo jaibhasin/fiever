@@ -198,7 +198,8 @@ const uses = {
   async puzzle(user, place) {
     await user.say("Give me a sliding puzzle.");
     const puzzle = await user.make("puzzle", place);
-    await user.wait(2500); // it mixes itself
+    // It mixes itself, 60 moves in about 2 seconds, or more on a busy machine.
+    for (let i = 0; i < 40 && !(await puzzle.text()).includes("0 moves"); i++) await user.wait(250);
     await has(puzzle, "0 moves");
     return puzzle;
   },
