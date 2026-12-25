@@ -7,18 +7,22 @@
 
 import { createRenderer, type Renderer } from "../vendor/threejs-lang.mjs";
 import { tagAnchors, watchAnchors, type Box } from "./anchors.ts";
-import { forgetOldPhotos, setPhoto, startAnswer, watchNewestCard } from "./cards.ts";
+import { forgetOldPhotos, onLatePhoto, setPhoto, startAnswer, watchNewestCard } from "./cards.ts";
 import { createGuide } from "./guide.ts";
 import { keepLabelsInside } from "./labelFit.ts";
 import { library } from "./library.ts";
+import { createMotion } from "./motion.ts";
 import { Pacer } from "./pacer.ts";
 import { cleanStatement } from "./sanitize.ts";
+import { withPlaces } from "./soon.ts";
 import { watchZoom } from "./zoom.ts";
 
 /** The functions the app calls (see Tasks 3 and 5 of the plans). */
 export interface FieverApi {
   /** A new answer. It may replace the drawing or change parts of it; the pacer finds out which. */
   start(): void;
+  /** The old drawing's window was closed, so there is nothing left of it for this answer to replace. */
+  forget(): void;
   /** One statement of the drawing, such as `fan = Cyl(0.2, 0.5)`, belonging to spoken sentence `line`. */
   draw(line: number, code: string): void;
   /** The voice began sentence `line`; it lasts about `seconds`. */
@@ -41,7 +45,7 @@ declare global {
       messageHandlers?: {
         fiever?: {
           postMessage(
-            message: string | { open: number } | { resize: { height: number; loneFigure: boolean } } | { anchors: Record<string, Box> },
+            message: string | { open: number } | { resize: { height: number; loneFigure: boolean; fresh: boolean } } | { anchors: Record<string, Box> },
           ): void;
         };
       };
@@ -65,42 +69,31 @@ watchAnchors(stage, (anchors) => {
 
 let renderer: Renderer | null = null;
 let streaming = true; // only used to decide when problems are worth a log line
+
+/** The root's only part, when that is a 3D figure. It has no height of its own: it fills the window. */
+function isLoneFigure(): boolean {
+  const stack = stage.querySelector(".openui-three-root > .oui3-stack");
+  return !!stack && stack.children.length === 1 && stack.children[0]!.classList.contains("oui3-figure");
+}
+
+/** Everything that changes the page goes through this, so that it changes smoothly. */
+const motion = createMotion(stage, {
+  isLoneFigure,
+  /** Tell the Mac app how tall this widget wants to be, so there is no empty backdrop. */
+  size(height, fresh) {
+    const loneFigure = isLoneFigure();
+    const key = `${loneFigure ? 1 : 0}:${height}`;
+    if (key === lastResize && !fresh) return;
+    lastResize = key;
+    try {
+      window.webkit?.messageHandlers?.fiever?.postMessage({ resize: { height, loneFigure, fresh } });
+    } catch {
+      // The app is not listening: nothing to do.
+    }
+  },
+});
 let lastResize = "";
-let resizeFrame = 0;
-
-/** Tell the Mac app how tall this widget wants to be so there is no excess empty backdrop. */
-function reportSize(): void {
-  const root = stage.querySelector<HTMLElement>(".openui-three-root");
-  if (!root) return;
-  const stack = root.querySelector<HTMLElement>(":scope > .oui3-stack");
-  const loneFigure = !!stack && stack.children.length === 1 && stack.children[0]!.classList.contains("oui3-figure");
-  const height = Math.ceil(root.scrollHeight);
-  if (!loneFigure && height <= 0) return;
-  const key = `${loneFigure ? 1 : 0}:${height}`;
-  if (key === lastResize) return;
-  lastResize = key;
-  try {
-    window.webkit?.messageHandlers?.fiever?.postMessage({ resize: { height, loneFigure } });
-  } catch {
-    // The app is not listening: nothing to do.
-  }
-}
-
-function scheduleResize(): void {
-  if (resizeFrame) return;
-  if (typeof requestAnimationFrame !== "function") {
-    reportSize();
-    return;
-  }
-  resizeFrame = requestAnimationFrame(() => {
-    resizeFrame = 0;
-    reportSize();
-  });
-}
-
-if (typeof ResizeObserver !== "undefined") {
-  new ResizeObserver(() => scheduleResize()).observe(stage);
-}
+onLatePhoto(motion.latePhoto);
 
 /** The newest program shown, so the scene can be drawn again after the GPU resets. */
 let lastProgram: string | null = null;
@@ -121,8 +114,8 @@ function show(program: string, isStreaming: boolean): void {
         if (!streaming && errors.length > 0) console.warn(`[fiever] ${errors.length} statement(s) skipped`);
       },
     });
-    renderer.update(program, isStreaming);
-    scheduleResize();
+    const drawing = renderer;
+    motion.change(() => drawing.update(withPlaces(program, pacer.waiting), isStreaming));
   } catch {
     console.error("[fiever] could not draw the scene");
   }
@@ -130,6 +123,7 @@ function show(program: string, isStreaming: boolean): void {
 
 /** Remove the old scene completely, just before a new drawing takes its place. */
 function clear(): void {
+  motion.replace();
   forgetOldPhotos(); // photos of the old cards must not show up on the new ones
   lastResize = "";
   try {
@@ -186,6 +180,10 @@ window.fiever = {
     startAnswer(); // photos that arrive from now on belong to this answer
     pacer.start();
     guide.reset();
+    lastResize = ""; // a window that opens again wants to hear how tall the page is
+  },
+  forget() {
+    pacer.forget();
   },
   draw(line, code) {
     if (!Number.isInteger(line) || typeof code !== "string") return;
