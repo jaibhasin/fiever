@@ -221,6 +221,7 @@ A widget comes in part by part, and nothing people are looking at may jump, get 
    (`panel/src/soon.ts`), and a window knows how many others will share the screen before it opens.
 4. **The old answer stays until the new one has something to show.** Then it fades out where it stood, as a picture
    (`OldDrawing.swift`), and the new one comes in where it belongs. It never travels across the screen.
+   When the old answer had several widgets, the others fade away as soon as a new drawing is on its way.
 5. **A window opens unseen** and shows itself once its page has drawn something, so there is never an empty one.
 6. With Reduce Motion on, parts only fade.
 
