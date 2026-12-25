@@ -1,0 +1,12 @@
+I put the two plans in tabs so you can switch between them.
+root = Stack([plans])
+plans = Tabs([{value: "a", label: "By train", children: [a1, a2]}, {value: "b", label: "By car", children: [b1, b2, b3]}])
+a1 = Text("Take the 8:15 from platform 4 and change once.")
+The train is the calm option.
+a2 = Table([Col("Leg", ["Pune to Mumbai", "Mumbai to Surat"]), Col("Time", ["3 h 10", "3 h 40"])])
+The car gives you more freedom on the way.
+b1 = Text("Leave before seven to miss the traffic.")
+b2 = Table([Col("Leg", ["Pune to Lonavala", "Lonavala to Mumbai", "Mumbai to Vapi", "Vapi to Surat", "Surat centre"]), Col("Time", ["1 h", "1 h 30", "3 h", "2 h", "30 min"])])
+b3 = Metric("Fuel in rupees", 3200)
+@click .oui3-tab:nth-child(2)
+@click .oui3-tab:nth-child(1)

@@ -364,6 +364,7 @@ private final class WidgetWindow: NSPanel {
   private var holdsOldDrawing = false
   /// Its place or size was changed meanwhile, for the new drawing.
   private var placeIsNew = false
+  private let oldDrawing = OldDrawing()
   private(set) var widgetSize: WidgetSize = .medium
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
@@ -515,7 +516,10 @@ private final class WidgetWindow: NSPanel {
 
   /// `opens`: the window opens for this part, as soon as its sentence is spoken.
   func draw(line: Int, code: String, opens: Bool = true) {
-    if code.hasPrefix("root") { crashed = false }
+    if code.hasPrefix("root") {
+      crashed = false
+      if holdsOldDrawing, !opened { oldDrawing.remember(web, size: home.size) }
+    }
     if opens { firstLine = min(firstLine ?? line, line) }
     openIfNeeded()
     call("window.fiever.draw(line, code)", ["line": line, "code": code])
@@ -524,11 +528,12 @@ private final class WidgetWindow: NSPanel {
   func revealLine(_ line: Int, seconds: Double) {
     spokenLine = max(spokenLine, line)
     openIfNeeded()
-    call("window.fiever.lineStarted(line, seconds, stays)", ["line": line, "seconds": seconds, "stays": staysInPlace])
+    call("window.fiever.lineStarted(line, seconds)", ["line": line, "seconds": seconds])
   }
 
   func finishDrawing() {
     call("window.fiever.finish()")
+    oldDrawing.fadeOut()
     guard opened else { return }  // nothing came of it: the old drawing stays where it is
     holdsOldDrawing = false
     if placeIsNew { settle() }
@@ -545,14 +550,16 @@ private final class WidgetWindow: NSPanel {
   private func openIfNeeded() {
     guard !opened, !crashed, let firstLine, firstLine <= spokenLine else { return }
     opened = true
-    if !isVisible {
+    if isVisible {
+      oldDrawing.cover(home)
+    } else {
       placeInitial()
       // The page fades its cards in. The window itself must not pop up around them, and its button waits
       // until there is something to close.
       animationBehavior = .none
       closeButton?.alphaValue = 0
       Task { [weak self] in
-        try? await Task.sleep(for: .seconds(1))
+        try? await Task.sleep(for: .seconds(3))
         self?.showCloseButton()  // also when the page never says anything
       }
     }
@@ -681,18 +688,26 @@ private final class WidgetWindow: NSPanel {
     let target = place(for: newSize, anew: anew, on: screen)
     if !target.isClose(to: home) {
       // A new drawing somewhere else starts there. It doesn't travel across the screen.
-      move(to: target, smoothly: !isFirst && !(fresh && !target.sharesSide(with: home)))
+      let startsThere = isFirst || (fresh && !target.sharesSide(with: home))
+      if startsThere, !isFirst { hideUntilDrawn() }
+      move(to: target, smoothly: !startsThere)
       onResized()
     }
+    if fresh { oldDrawing.fadeOut() }
     showCloseButton()
   }
 
-  /// Would the new drawing stand where the old one is? Then the page lets the old one fade out there.
-  private var staysInPlace: Bool {
-    guard holdsOldDrawing, let screen = activeScreen() else { return false }
-    guard placeIsNew else { return true }
-    let width = min(cardWidth(on: screen), screen.visibleFrame.width - Self.margin * 2)
-    return place(for: CGSize(width: width, height: home.height), anew: true, on: screen).isClose(to: home)
+  /// The page needs a moment to draw itself for a new size. Until then its window would show what was there
+  /// before. A page in a window that is quite invisible isn't drawn at all, so this one nearly is.
+  private func hideUntilDrawn() {
+    alphaValue = 0.01
+    let drawn = "await Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise((done) => setTimeout(done, 250))])"
+    web.callAsyncJavaScript(drawn, arguments: [:], in: nil, in: .page) { [weak self] _ in
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.15
+        self?.animator().alphaValue = 1
+      }
+    }
   }
 
   private func move(to target: CGRect, smoothly: Bool) {
@@ -737,6 +752,8 @@ private final class WidgetWindow: NSPanel {
   override func orderOut(_ sender: Any?) {
     if let glide { setFrameOrigin(glide.target.origin) }
     stopGliding()
+    oldDrawing.forget()
+    alphaValue = 1
     (holdsOldDrawing, placeIsNew) = (false, false)
     animationBehavior = .utilityWindow  // it fades away
     super.orderOut(sender)

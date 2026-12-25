@@ -9,7 +9,8 @@
 //
 // `Stack([n1, n2, n3])` names its parts before they are written, so we know how many will come. Each missing
 // one gets a stand-in, `n3 = Soon("news")`: it can't be seen, it is no higher than nothing, and the real
-// part takes its place. The AI never writes Soon itself.
+// part takes its place. If that never comes, because the user interrupted, the place stays free, and the
+// cards around it still don't change shape. The AI never writes Soon itself.
 
 import { z } from "zod/v4";
 import { defineComponent, type Component } from "../vendor/threejs-lang.mjs";

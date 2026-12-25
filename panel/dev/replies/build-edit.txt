@@ -1,0 +1,5 @@
+Pluto belongs in there too, so I added it.
+t = Table([Col("", ["Mercury", "Venus", "Mars", "Pluto"]), Col("Width (km)", [4879, 12104, 6779, 2377]), Col("Average temperature", ["167 °C", "464 °C", "−65 °C", "−225 °C"]), Col("Moons", [0, 0, 2, 5])])
+And a year there is very long.
+m3 = Metric("Days in a Pluto year", 90560)
+w = Text("A day on Venus is longer than its year. And a year on Pluto is so long that nobody has ever seen a whole one since it was found in 1930.")

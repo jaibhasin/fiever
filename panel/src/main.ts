@@ -23,11 +23,8 @@ export interface FieverApi {
   start(): void;
   /** One statement of the drawing, such as `fan = Cyl(0.2, 0.5)`, belonging to spoken sentence `line`. */
   draw(line: number, code: string): void;
-  /**
-   * The voice began sentence `line`; it lasts about `seconds`. `stays`: a new drawing would stand where the
-   * old one is now, so the old one can fade out there.
-   */
-  lineStarted(line: number, seconds: number, stays?: boolean): void;
+  /** The voice began sentence `line`; it lasts about `seconds`. */
+  lineStarted(line: number, seconds: number): void;
   /** The answer ended or was interrupted: show what is left and let the user turn the model. */
   finish(): void;
   /**
@@ -70,7 +67,6 @@ watchAnchors(stage, (anchors) => {
 
 let renderer: Renderer | null = null;
 let streaming = true; // only used to decide when problems are worth a log line
-let staysInPlace = false; // see lineStarted()
 
 /** The root's only part, when that is a 3D figure. It has no height of its own: it fills the window. */
 function isLoneFigure(): boolean {
@@ -117,8 +113,7 @@ function show(program: string, isStreaming: boolean): void {
       },
     });
     const drawing = renderer;
-    // While parts are still to come, their places are kept free (src/soon.ts).
-    motion.change(() => drawing.update(isStreaming ? withPlaces(program, pacer.waiting) : program, isStreaming));
+    motion.change(() => drawing.update(withPlaces(program, pacer.waiting), isStreaming));
   } catch {
     console.error("[fiever] could not draw the scene");
   }
@@ -126,7 +121,7 @@ function show(program: string, isStreaming: boolean): void {
 
 /** Remove the old scene completely, just before a new drawing takes its place. */
 function clear(): void {
-  motion.leave(!staysInPlace);
+  motion.replace();
   forgetOldPhotos(); // photos of the old cards must not show up on the new ones
   lastResize = "";
   try {
@@ -188,9 +183,8 @@ window.fiever = {
     if (!Number.isInteger(line) || typeof code !== "string") return;
     pacer.draw(line, cleanStatement(code));
   },
-  lineStarted(line, seconds, stays) {
+  lineStarted(line, seconds) {
     if (!Number.isInteger(line)) return;
-    staysInPlace = stays === true;
     pacer.lineStarted(line, Number(seconds));
   },
   finish() {

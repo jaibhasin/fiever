@@ -1,0 +1,16 @@
+Here are the eight places people like most.
+root = Stack([m, p1, p2, p3, p4, p5, p6, p7, p8])
+m = Map(1)
+p1 = Place(2, "Blue Tokai", "12 Main Road", "350 m", 5, 2, 1)
+Two more are just around the corner.
+p2 = Place(3, "Cafe Goodluck", "Fergusson College Road", "1.2 km", 16, 5, 2)
+p3 = Place(4, "Vaishali", "Fergusson College Road", "1.3 km", 17, 5, 3)
+These three are a short drive away.
+p4 = Place(5, "Third Wave", "Baner Road", "4 km", null, 12, 4)
+p5 = Place(6, "Kona", "Aundh", "5 km", null, 15, 5)
+p6 = Place(7, "Le Plaisir", "Prabhat Road", "2 km", 25, 8, 6)
+And two are worth a longer trip.
+p7 = Place(8, "Pagdandi", "Baner", "6 km", null, 18, 7)
+p8 = Place(9, "Roastery", "Kalyani Nagar", "7 km", null, 21, 8)
+@photo 1 map
+@photo 3 brown

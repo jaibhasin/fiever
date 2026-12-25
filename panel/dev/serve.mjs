@@ -35,6 +35,11 @@ const routes = {
   "/clip.js": async () => ["text/javascript", await bundle(`${panel}src/clip/page.ts`)],
   "/desktop.html": async () => ["text/html", await readFile(`${panel}dev/desktop.html`)],
   "/desktop.js": async () => ["text/javascript", await bundle(`${panel}dev/desktop.ts`, "esm")],
+  // One widget window's page as it ships, and the pretend screen that opens such windows. The page's own
+  // policy allows scripts from files only, so it is left out here.
+  "/widget.html": async () => ["text/html", (await readFile(`${panel}index.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
+  "/buildup.html": async () => ["text/html", await readFile(`${panel}dev/buildup.html`)],
+  "/buildup.js": async () => ["text/javascript", await bundle(`${panel}dev/buildup.ts`, "esm")],
   "/screenhelp.jpg": async () => ["image/jpeg", await readFile(`${panel}../helper/dev/screenhelp.jpg`)],
 };
 
@@ -54,4 +59,4 @@ createServer(async (req, res) => {
   } catch (err) {
     res.writeHead(err.code === "ENOENT" ? 404 : 500).end(String(err.message));
   }
-}).listen(5211, "127.0.0.1", () => console.log("replay page on http://127.0.0.1:5211/?reply=rocket"));
+}).listen(Number(process.env.PORT ?? 5211), "127.0.0.1", () => console.log(`replay page on http://127.0.0.1:${process.env.PORT ?? 5211}/?reply=rocket`));
