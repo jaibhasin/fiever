@@ -1,3 +1,4 @@
 # PostHog's project key, for every build of Fiever, also one made from a clone. Put it on a line of its own.
 # It starts with phc_ and can only add data, never read it, so it may be public. A phx_ key must never be here.
 # Without a key, Fiever asks for no email and shares nothing. If you fork Fiever, use your own key or none.
+phc_vb8oy7yMQ9nTyheDAUMSJVXZdVRXdJt95CCuT5BCVxyS
