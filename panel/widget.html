@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- widget.html: the page of one widget that Fiever keeps (docs/widgets.md). build.mjs copies it to dist/ next to
+     widget.css and widget.js. Like index.html, it may use only its own script and styles, and has no network. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src file:; style-src file: 'unsafe-inline'; img-src data: blob:"
+    />
+    <meta name="color-scheme" content="light dark" />
+    <title>Fiever widget</title>
+    <link rel="stylesheet" href="widget.css" />
+  </head>
+  <body>
+    <div id="stage"></div>
+    <script src="widget.js"></script>
+  </body>
+</html>

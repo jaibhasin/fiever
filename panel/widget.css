@@ -1,0 +1,250 @@
+/* widget.css: how a widget that Fiever keeps looks (docs/widgets.md).
+   Fits in: copied to dist/ by build.mjs and loaded by widget.html. The AI writes what is in a widget, so nothing
+   here is about any one of them. It says how text, buttons, fields and rows look, and how they share the room.
+   The renderer adds its own "hand-drawn paper" theme AFTER this file, so every rule starts with `body` to win. */
+
+html,
+body {
+  margin: 0;
+  background: transparent; /* the desktop shows through around the card */
+}
+
+body {
+  font: 400 14px/1.4 -apple-system, "SF Pro Text", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+/* Room for the card's shadow. The window is this much bigger than the card on every side. */
+#stage {
+  box-sizing: border-box;
+  padding: 14px 18px 26px;
+}
+
+/* ---------- colours, light first ---------- */
+body .openui-three-root {
+  --oui3-bg: #fbfaf7;
+  --oui3-paper: #ffffff;
+  --oui3-ink: #1d1d1f;
+  --oui3-ink-soft: #6e6e73;
+  --oui3-font-hand: -apple-system, "SF Pro Text", system-ui, sans-serif;
+  --oui3-font-ui: var(--oui3-font-hand);
+  --oui3-sky: #8ec5f2;
+  --oui3-mint: #8fdcb6;
+  --oui3-peach: #f7b894;
+  --oui3-lilac: #c6b4ee;
+  --oui3-lemon: #f5dc7f;
+  --oui3-red: #e5484d;
+  --oui3-radius: 11px;
+  --oui3-gap: 10px;
+  --oui3-shadow: none;
+  --fv-accent: #0a7aff;
+  --fv-green: #1f9d58;
+  --fv-line: color-mix(in srgb, var(--oui3-ink) 11%, transparent);
+  --fv-fill: color-mix(in srgb, var(--oui3-ink) 6%, transparent);
+  --fv-fill-hover: color-mix(in srgb, var(--oui3-ink) 10%, transparent);
+  --fv-fill-press: color-mix(in srgb, var(--oui3-ink) 15%, transparent);
+
+  padding: 32px 16px 16px; /* the close button and the microphone sit on top */
+  border: 0.5px solid var(--fv-line);
+  border-radius: 20px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
+  font-size: 14px;
+  line-height: 1.4;
+}
+@media (prefers-color-scheme: dark) {
+  body .openui-three-root {
+    --oui3-bg: #232529;
+    --oui3-paper: #2e3136;
+    --oui3-ink: #f2f2f4;
+    --oui3-ink-soft: #a1a1a8;
+    --oui3-sky: #3f78a8;
+    --oui3-mint: #3f8a68;
+    --oui3-peach: #a8694a;
+    --oui3-lilac: #7560a8;
+    --oui3-lemon: #a89030;
+    --oui3-red: #ff6b6e;
+    --fv-accent: #3b95ff;
+    --fv-green: #5fd795;
+    --fv-line: color-mix(in srgb, var(--oui3-ink) 14%, transparent);
+    --fv-fill: color-mix(in srgb, var(--oui3-ink) 9%, transparent);
+    --fv-fill-hover: color-mix(in srgb, var(--oui3-ink) 14%, transparent);
+    --fv-fill-press: color-mix(in srgb, var(--oui3-ink) 20%, transparent);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+}
+
+/* Nothing works until all of it is there, and it shows. */
+body .oui3-streaming { transition: opacity 0.2s; opacity: 0.85; }
+
+/* ---------- how things share the room ---------- */
+body .oui3-stack--row { flex-wrap: wrap; align-items: center; gap: 8px; }
+body .oui3-stack--row > * { flex: 1 1 0; }
+/* A button beside something else is as wide as its words. Several buttons alone share the row evenly. */
+body .oui3-stack--row > .oui3-button-group { flex: none; align-self: center; }
+body .oui3-stack--row:not(:has(> :not(.oui3-button-group, .oui3-timer))) > .oui3-button-group { flex: 1 1 0; min-width: 0; }
+body .oui3-stack--column > .oui3-button-group { align-self: stretch; }
+body .oui3-stack--row > .oui3-tag { flex: none; align-self: center; }
+
+/* ---------- the card, and cards in it ---------- */
+/* The widget is a card already, so its outermost Card is only a title. */
+body .openui-three-root > .oui3-card,
+body .openui-three-root > .oui3-stack > .oui3-card:only-child {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+body .oui3-card {
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--fv-fill);
+}
+body .oui3-card-title { font: 600 13px/1.3 var(--oui3-font-ui); color: var(--oui3-ink-soft); }
+body .openui-three-root > .oui3-card > .oui3-card-title,
+body .openui-three-root > .oui3-stack > .oui3-card:only-child > .oui3-card-title {
+  color: var(--oui3-ink);
+  font: 700 17px/1.25 -apple-system, "SF Pro Display", system-ui, sans-serif;
+}
+
+/* ---------- words and numbers ---------- */
+body .oui3-text { overflow-wrap: anywhere; }
+body .oui3-text--heading { font: 700 22px/1.2 -apple-system, "SF Pro Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body .oui3-tag {
+  padding: 3px 9px;
+  border: 0;
+  background: var(--fv-fill);
+  color: var(--oui3-ink-soft);
+  font: 600 12px/1.35 var(--oui3-font-ui);
+}
+body .oui3-tag--green { background: color-mix(in srgb, var(--fv-green) 16%, transparent); color: var(--fv-green); }
+body .oui3-tag--red { background: color-mix(in srgb, var(--oui3-red) 16%, transparent); color: var(--oui3-red); }
+body .oui3-metric { padding: 8px 12px; border: 0; background: var(--fv-fill); }
+body .oui3-metric-label { font-size: 12px; }
+body .oui3-metric-value { font: 600 20px/1.2 -apple-system, "SF Pro Display", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+body .oui3-table-wrap { border: 0; background: var(--fv-fill); }
+body .oui3-table th { border: 0; background: none; color: var(--oui3-ink-soft); font-size: 12px; font-weight: 500; }
+body .oui3-table tbody tr + tr td { border-top: 0.5px solid var(--fv-line); }
+
+/* ---------- buttons ---------- */
+body .oui3-button {
+  flex: 1;
+  min-width: 34px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: var(--oui3-radius);
+  background: var(--fv-accent);
+  box-shadow: none;
+  color: #fff;
+  font: 600 14px/1.3 var(--oui3-font-ui);
+  font-variant-numeric: tabular-nums;
+  transition: background 0.12s, transform 0.12s, opacity 0.12s;
+}
+body .oui3-button:hover:not(:disabled) { background: color-mix(in srgb, var(--fv-accent) 90%, #000); }
+body .oui3-button:active:not(:disabled) { background: color-mix(in srgb, var(--fv-accent) 80%, #000); box-shadow: none; transform: scale(0.97); }
+body .oui3-button--secondary { background: var(--fv-fill); color: var(--oui3-ink); font-weight: 500; }
+body .oui3-button--secondary:hover:not(:disabled) { background: var(--fv-fill-hover); }
+body .oui3-button--secondary:active:not(:disabled) { background: var(--fv-fill-press); }
+body .oui3-button:disabled { opacity: 0.45; }
+/* Three or more buttons in a row are keys: a keypad, a board, a row of answers. */
+body .oui3-stack--row:not(:has(> :not(.oui3-button-group, .oui3-timer))) > .oui3-button-group:first-child:nth-last-child(n + 3) .oui3-button,
+body .oui3-stack--row:not(:has(> :not(.oui3-button-group, .oui3-timer))) > .oui3-button-group:first-child:nth-last-child(n + 3) ~ .oui3-button-group .oui3-button {
+  min-height: 46px;
+  padding: 4px;
+  font-size: 17px;
+}
+/* A small sign beside an item, such as ✕, stays in the background until it is wanted. */
+body .oui3-stack--row > .oui3-toggle ~ .oui3-button-group .oui3-button--secondary { min-height: 28px; padding: 3px 8px; background: none; color: var(--oui3-ink-soft); }
+body .oui3-stack--row > .oui3-toggle ~ .oui3-button-group .oui3-button--secondary:hover { background: var(--fv-fill); color: var(--oui3-ink); }
+
+/* ---------- fields ---------- */
+body .oui3-input,
+body .oui3-select {
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--oui3-radius);
+  background: var(--fv-fill);
+  color: var(--oui3-ink);
+  font: 400 14px/1.4 var(--oui3-font-ui);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+body .oui3-input { cursor: text; }
+body .oui3-input:focus { background: var(--oui3-paper); box-shadow: 0 0 0 2px var(--fv-accent); }
+body .oui3-invalid { box-shadow: 0 0 0 1.5px var(--oui3-red); }
+body .oui3-field-error { font-size: 12px; }
+body .oui3-field-label { font-size: 13px; }
+
+/* A slider: its name on the left, the value on the right, the line under them. */
+body .oui3-field:has(> .oui3-slider-row) { position: relative; gap: 2px; }
+body .oui3-field:has(> .oui3-slider-row) > .oui3-field-label { padding-right: 9ch; color: var(--oui3-ink); }
+body .oui3-slider { width: 100%; height: 22px; margin: 0; accent-color: var(--fv-accent); }
+body .oui3-slider-value { position: absolute; top: 0; right: 0; color: var(--oui3-ink-soft); font: 500 13px/1.4 var(--oui3-font-ui); font-variant-numeric: tabular-nums; }
+
+/* A switch, and an item of a list with its box to tick. */
+body .oui3-toggle { min-height: 32px; cursor: default; }
+body .oui3-toggle .oui3-field-label { flex: 1; font-size: 14px; overflow-wrap: anywhere; transition: color 0.15s; }
+body .oui3-toggle-track { width: 38px; height: 23px; border: 0; background: var(--fv-fill-press); }
+body .oui3-toggle-track::after { top: 2px; left: 2px; width: 19px; height: 19px; border: 0; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+body .oui3-toggle-input:checked ~ .oui3-toggle-track { background: #34c759; }
+body .oui3-toggle-input:checked ~ .oui3-toggle-track::after { transform: translateX(15px); }
+body .oui3-toggle--item .oui3-toggle-track { width: 20px; height: 20px; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1.5px var(--oui3-ink-soft); }
+body .oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track { background: var(--fv-accent); box-shadow: none; }
+body .oui3-toggle--item .oui3-toggle-track::after,
+body .oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {
+  top: 3.5px;
+  left: 7px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  background: none;
+  box-shadow: none;
+  transform: rotate(42deg);
+}
+body .oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-field-label { color: var(--oui3-ink-soft); text-decoration: line-through; }
+
+/* Tabs: one pill that moves. */
+body .oui3-tab-bar { flex-wrap: nowrap; gap: 2px; margin-bottom: 10px; padding: 2px; border-radius: var(--oui3-radius); background: var(--fv-fill); }
+body .oui3-tab { flex: 1; padding: 5px 10px; border: 0; border-radius: 9px; background: none; font: 500 13px/1.4 var(--oui3-font-ui); }
+body .oui3-tab--active { top: 0; background: var(--oui3-paper); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+body .oui3-tab-panel { padding: 0; border: 0; background: none; }
+
+body .oui3-button:focus-visible,
+body .oui3-select:focus-visible,
+body .oui3-slider:focus-visible,
+body .oui3-tab:focus-visible,
+body .oui3-toggle-input:focus-visible ~ .oui3-toggle-track {
+  outline: 2px solid var(--fv-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 3D ---------- */
+body .oui3-figure { position: relative; border: 0; border-radius: 14px; background: var(--fv-fill); }
+body .oui3-figure-title { padding: 9px 12px 0; border: 0; background: none; color: var(--oui3-ink-soft); font: 600 12px/1.3 var(--oui3-font-ui); letter-spacing: 0; }
+/* The program can't know how wide the window is, so the shape is ours. */
+body .oui3-figure-viewport { height: auto !important; aspect-ratio: 4 / 3; }
+body .oui3-label-tag,
+body .oui3-label-tag[data-tone] {
+  padding: 3px 9px;
+  border: 0.5px solid var(--fv-line);
+  border-radius: 8px;
+  background: var(--oui3-paper);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  font: 500 12px/1.3 var(--oui3-font-ui);
+}
+body .oui3-label-dot { border-width: 1.5px; }
+body .oui3-label-line line { stroke-width: 1; }
+
+/* + and - on a 3D figure (src/zoom.ts). A widget is small and its camera fits by itself. */
+.fv-zoom { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  body * { transition: none !important; }
+}
