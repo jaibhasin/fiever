@@ -101,10 +101,8 @@ extension KeptWindow {
   /// The page with the buttons over it, on a plain desktop. macOS doesn't let an app photograph its own web views.
   fileprivate func picture() async throws -> Data {
     let page = try await web.takeSnapshot(configuration: nil)
-    guard let content = contentView, let bar = content.subviews.last,
-      let buttons = bar.bitmapImageRepForCachingDisplay(in: bar.bounds)
+    guard let content = contentView, let bar = content.subviews.last, let buttons = NSImage(data: bar.dataWithPDF(inside: bar.bounds))
     else { throw CancellationError() }
-    bar.cacheDisplay(in: bar.bounds, to: buttons)
     let size = content.bounds.size
     let whole = NSImage(size: size, flipped: false) { area in
       NSGradient(starting: NSColor(white: 0.82, alpha: 1), ending: NSColor(red: 0.62, green: 0.7, blue: 0.84, alpha: 1))?.draw(in: area, angle: 60)

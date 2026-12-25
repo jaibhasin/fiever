@@ -4,6 +4,20 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WidgetApi } from "../src/widget/page.ts";
 
+// There is no graphics card in a test, so three gets a renderer that draws nothing. Everything else of it is real.
+vi.mock("three", async (importOriginal) => {
+  const real = await importOriginal<typeof import("three")>();
+  // Whatever is asked of it, it gives something that can be called and asked again.
+  const anything: object = new Proxy(() => {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : anything), apply: () => anything });
+  class FakeWebGLRenderer {
+    domElement = document.createElement("canvas");
+    constructor() {
+      return new Proxy(this, { get: (target, key) => (key in target ? Reflect.get(target, key) : anything), set: (target, key, value) => Reflect.set(target, key, value) });
+    }
+  }
+  return { ...real, WebGLRenderer: FakeWebGLRenderer };
+});
+
 const posted: unknown[] = [];
 let api: WidgetApi;
 const LIST = `root = Card("Shopping", [items, Input("draft", "Add something", $draft), add])
@@ -20,6 +34,7 @@ const drawn = () => vi.advanceTimersByTimeAsync(0);
 const states = () => posted.flatMap((m) => (typeof m === "object" && m && "state" in m ? [JSON.parse((m as { state: string }).state)] : []));
 
 beforeAll(async () => {
+  vi.useFakeTimers(); // once: the page goes on between the tests, and must not lose a frame it waits for
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   document.body.innerHTML = '<div id="stage"></div>';
   (window as unknown as { webkit: unknown }).webkit = { messageHandlers: { fiever: { postMessage: (m: unknown) => posted.push(m) } } };
@@ -28,7 +43,6 @@ beforeAll(async () => {
   expect(posted).toEqual(["ready"]);
 });
 beforeEach(() => {
-  vi.useFakeTimers();
   posted.length = 0;
 });
 
@@ -108,6 +122,32 @@ describe("the page of a widget", () => {
     field.focus();
     field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     expect(posted.filter((m) => typeof m === "object" && m && "typing" in m)).toEqual([{ typing: true }, { typing: false }]);
+  });
+
+  it("plays a 3D part that a list made, when it is tapped", async () => {
+    const board = `root = Stack([fig])
+$cells = ["", "", ""]
+fig = Figure("", [squares], {tilt: 60})
+squares = Group(@Each(@Range(3), "i", Box([1, 0.1, 1], [(i - 1) * 1.1, 0, 0], "steel", {name: "square " + (i + 1)}, $cells[i] != "" ? Action([]) : @Set($cells, @Replace($cells, i, "X")))))`;
+    const box = { left: 0, top: 0, right: 400, bottom: 300, width: 400, height: 300, x: 0, y: 0 };
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(box as DOMRect);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(300);
+    Element.prototype.setPointerCapture = Element.prototype.releasePointerCapture = () => {};
+    api.show(board, '{"$cells": ["", "", ""]}', false);
+    await vi.advanceTimersByTimeAsync(1500);
+    const figure = document.querySelector<HTMLElement>(".oui3-figure-viewport")!;
+    const tap = (x: number, y: number) => {
+      for (const type of ["pointerdown", "pointerup"]) figure.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0 }));
+    };
+    tap(200, 150);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(states().at(-1)).toMatchObject({ $cells: ["", "X", ""] });
+    tap(200, 150); // it is taken now
+    tap(2, 2); // beside the board
+    await vi.advanceTimersByTimeAsync(500);
+    expect(states()).toHaveLength(1);
+    vi.restoreAllMocks();
   });
 
   it("survives a program that makes no sense", () => {

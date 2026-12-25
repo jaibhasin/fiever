@@ -250,7 +250,10 @@ if (film) {
     for (const dark of [false, true]) {
       await attempt(`${name}${dark ? " dark" : ""}`, async () => {
         const user = await open({ width: 456, height: 640, dark });
-        const widget = await uses[name](user, { x: 20, y: 10 });
+        const widget = await uses[name](user, { x: 20, y: 10 }).catch(async (error) => {
+          await user.shot(`${name}-failed`);
+          throw error;
+        });
         await user.shot(`${name}-${dark ? "dark" : "light"}`);
         const before = await widget.state();
         await widget.hide();

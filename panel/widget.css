@@ -50,7 +50,7 @@ body .openui-three-root {
   padding: 32px 16px 16px; /* the close button and the microphone sit on top */
   border: 0.5px solid var(--fv-line);
   border-radius: 20px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 1px 4px rgba(0, 0, 0, 0.1); /* has to fit in the room around it */
   font-size: 14px;
   line-height: 1.4;
 }
@@ -72,7 +72,7 @@ body .openui-three-root {
     --fv-fill: color-mix(in srgb, var(--oui3-ink) 9%, transparent);
     --fv-fill-hover: color-mix(in srgb, var(--oui3-ink) 14%, transparent);
     --fv-fill-press: color-mix(in srgb, var(--oui3-ink) 20%, transparent);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 1px 4px rgba(0, 0, 0, 0.3);
   }
 }
 
@@ -150,6 +150,7 @@ body .oui3-button--secondary { background: var(--fv-fill); color: var(--oui3-ink
 body .oui3-button--secondary:hover:not(:disabled) { background: var(--fv-fill-hover); }
 body .oui3-button--secondary:active:not(:disabled) { background: var(--fv-fill-press); }
 body .oui3-button:disabled { opacity: 0.45; }
+body .oui3-button--secondary:disabled { opacity: 0.65; }
 /* Three or more buttons in a row are keys: a keypad, a board, a row of answers. */
 body .oui3-stack--row:not(:has(> :not(.oui3-button-group, .oui3-timer))) > .oui3-button-group:first-child:nth-last-child(n + 3) .oui3-button,
 body .oui3-stack--row:not(:has(> :not(.oui3-button-group, .oui3-timer))) > .oui3-button-group:first-child:nth-last-child(n + 3) ~ .oui3-button-group .oui3-button {
@@ -158,8 +159,8 @@ body .oui3-stack--row:not(:has(> :not(.oui3-button-group, .oui3-timer))) > .oui3
   font-size: 17px;
 }
 /* A small sign beside an item, such as ✕, stays in the background until it is wanted. */
-body .oui3-stack--row > .oui3-toggle ~ .oui3-button-group .oui3-button--secondary { min-height: 28px; padding: 3px 8px; background: none; color: var(--oui3-ink-soft); }
-body .oui3-stack--row > .oui3-toggle ~ .oui3-button-group .oui3-button--secondary:hover { background: var(--fv-fill); color: var(--oui3-ink); }
+body .oui3-stack--row > .oui3-toggle--item ~ .oui3-button-group .oui3-button--secondary { min-height: 28px; padding: 3px 8px; background: none; color: var(--oui3-ink-soft); }
+body .oui3-stack--row > .oui3-toggle--item ~ .oui3-button-group .oui3-button--secondary:hover { background: var(--fv-fill); color: var(--oui3-ink); }
 
 /* ---------- fields ---------- */
 body .oui3-input,
@@ -176,7 +177,7 @@ body .oui3-select {
   -webkit-user-select: text;
 }
 body .oui3-input { cursor: text; }
-body .oui3-input:focus { background: var(--oui3-paper); box-shadow: 0 0 0 2px var(--fv-accent); }
+body .oui3-input:focus { outline: none; background: var(--oui3-paper); box-shadow: 0 0 0 2px var(--fv-accent); }
 body .oui3-invalid { box-shadow: 0 0 0 1.5px var(--oui3-red); }
 body .oui3-field-error { font-size: 12px; }
 body .oui3-field-label { font-size: 13px; }

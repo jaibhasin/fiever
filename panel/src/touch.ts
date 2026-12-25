@@ -40,9 +40,9 @@ interface AnyComponent {
   touchable?: boolean;
 }
 
-/** What we keep on a 3D object. */
+/** What we keep on a 3D object. A part that a list made (@Each) has no name of its own. */
 interface PartInfo {
-  id: string;
+  id?: string;
   act?: () => void;
 }
 const infoOf = (object: THREE.Object3D): PartInfo | undefined => object.userData.fvPart as PartInfo | undefined;
@@ -97,13 +97,14 @@ function wrapPart(component: AnyComponent): void {
   component.update = (inst, props, ctx, prev) => {
     update?.(inst, plain(props), ctx, plain(prev));
     const object = component.node ? component.node(inst) : inst;
-    const id = ctx.element?.statementId;
-    if (!(object instanceof THREE.Object3D) || typeof id !== "string") return;
+    if (!(object instanceof THREE.Object3D)) return;
+    const name = ctx.element?.statementId;
+    const id = typeof name === "string" ? name : undefined;
     const action = props.onClick;
-    const info: PartInfo = { id };
+    const info: PartInfo = id === undefined ? {} : { id };
     // The context is read when the tap comes, because the renderer keeps it up to date.
     // Action([]) is a part with nothing to do just now, such as a square that is taken.
-    if (action != null && (action as { steps?: unknown[] }).steps?.length !== 0) info.act = () => void ctx.view.triggerAction(id, ctx.formName, action);
+    if (action != null && (action as { steps?: unknown[] }).steps?.length !== 0) info.act = () => void ctx.view.triggerAction(id ?? "", ctx.formName, action);
     object.userData.fvPart = info;
   };
 }
@@ -210,8 +211,8 @@ function tapAt(start: THREE.Object3D, figure: FigureHandle): (Tap & { object: TH
   let object: THREE.Object3D | undefined;
   for (let o: THREE.Object3D | null = start; o && o !== figure.root; o = o.parent) {
     const info = infoOf(o);
-    if (!info) continue;
-    if (!ids.includes(info.id)) ids.push(info.id);
+    if (!info || (info.id === undefined && !info.act)) continue;
+    if (info.id !== undefined && !ids.includes(info.id)) ids.push(info.id);
     object ??= o;
     if (info.act && !act) {
       act = info.act;

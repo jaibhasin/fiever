@@ -205,12 +205,16 @@ struct HomeView: View {
   private var widgets: some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionTitle("Your widgets")
-      ScrollView(.horizontal) {
-        HStack(spacing: 6) {
-          ForEach(model.widgets) { widget in WidgetChip(name: widget.name) { actions.openWidget(widget.id) } }
-        }
+      ViewThatFits(in: .horizontal) {
+        widgetChips
+        ScrollView(.horizontal) { widgetChips }.scrollIndicators(.never)
       }
-      .scrollIndicators(.never)
+    }
+  }
+
+  private var widgetChips: some View {
+    HStack(spacing: 6) {
+      ForEach(model.widgets) { widget in WidgetChip(name: widget.name) { actions.openWidget(widget.id) } }
     }
   }
 

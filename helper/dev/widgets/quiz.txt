@@ -10,7 +10,7 @@ done = $at >= total
 now = done ? questions[0] : questions[$at]
 progress = Tag(done ? "Finished" : $at + 1 + " of " + total)
 question = Text(done ? "You got " + $score + " of " + total : now.q, "heading")
-answers = done ? null : Stack(@Each(now.a, "o", Button(($picked != "" && o == now.right ? "✓ " : $picked == o ? "✕ " : "") + o, $picked != "" ? Action([]) : Action([@Set($picked, o), @Set($score, o == now.right ? $score + 1 : $score)]), "secondary")))
+answers = done ? null : Stack(@Each(now.a, "o", Button(($picked != "" && o == now.right ? "✓ " : $picked == o ? "✕ " : "") + o, $picked != "" ? Action([]) : Action([@Set($picked, o), @Set($score, o == now.right ? $score + 1 : $score)]), $picked != "" && o == now.right ? "primary" : "secondary")))
 feedback = $picked == "" ? null : Text(($picked == now.right ? "Yes! " : "It's " + now.right + ". ") + now.why)
 next = done ? Button("Try again", @Reset($at, $picked, $score)) : Button("Next", $picked == "" ? Action([]) : Action([@Set($at, $at + 1), @Reset($picked)]))
 right = Check("a right answer counts", {}, ["Jupiter"], $score == 1)
