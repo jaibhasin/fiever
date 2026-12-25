@@ -315,6 +315,7 @@ public struct WidgetSplitter: Sendable {
 
   private mutating func collapseToSingle(including newest: String?) -> [WidgetUpdate] {
     let hadMultiple = openSlots.count > 1
+    let firstIsOpen = openSlots.contains(0)
     let root = originalRoot
     let prior = statements
     mode = .single
@@ -328,7 +329,9 @@ public struct WidgetSplitter: Sendable {
     var updates: [WidgetUpdate] = []
     if hadMultiple { updates.append(.closeExtraSlots) }
     if let root {
-      updates.append(.openSlot(0, root: root, replay: prior))
+      // The first window may be on screen already, and has every statement. It only gets the whole root, so
+      // it stays where it is and keeps what it shows.
+      updates.append(firstIsOpen ? .draw(slot: 0, code: root) : .openSlot(0, root: root, replay: prior))
     }
     if let newest {
       statements.append(newest)

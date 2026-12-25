@@ -1,0 +1,5 @@
+Let me look at the calendar first.
+root = Stack([next])
+You have one meeting left today.
+next = Card("Design review", [w])
+w = Text("4 PM with Priya, in the small room.")

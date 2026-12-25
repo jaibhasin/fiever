@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // page.test.ts: runs the page's entry point (src/main.ts) in a fake browser page, the way the Mac
-// app does, to check what the app can call: start / draw / lineStarted / finish / photo, and the
+// app does, to check what the app can call: start / forget / draw / lineStarted / finish / photo, and the
 // messages the page posts back ("ready" once, `{ open: number }` when a card is clicked).
 // Like cards.test.ts it swaps three's WebGL for a stand-in; cards are plain HTML and draw for real.
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("the page's API", () => {
   it("says ready (as a plain string) once everything exists", () => {
     expect(posted).toEqual(["ready"]);
-    expect(Object.keys(window.fiever!).sort()).toEqual(["draw", "finish", "lineStarted", "photo", "start"]);
+    expect(Object.keys(window.fiever!).sort()).toEqual(["draw", "finish", "forget", "lineStarted", "photo", "start"]);
   });
 
   it("draws cards, fills a photo that came first, and posts the number on a click", () => {

@@ -123,6 +123,8 @@ body .oui3-figure-viewport {
 .fv-zoom button:focus-visible { outline: 2px solid var(--fv-blue, #0a84ff); outline-offset: -2px; }
 /* The figure can't be moved while Fiever is still drawing it, so don't offer it yet. */
 .oui3-streaming .fv-zoom { display: none; }
+.fv-zoom { animation: fv-fade-in 300ms ease-out; }
+@keyframes fv-fade-in { from { opacity: 0; } }
 
 /* A small, quiet title instead of a ruled grid-paper bar. */
 body .oui3-figure-title {
@@ -339,17 +341,24 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
 
 /* The newest card: a short, soft blue ring (src/cards.ts adds .fv-new and removes it after 1.5 s). */
 .fv-new {
-  animation: fv-ring 1.5s ease-out forwards;
+  --fv-own-shadow: var(--fv-float-shadow);
+  animation: fv-ring 1.5s ease-out;
+}
+/* The ring lies on top of the shadow the card has anyway. Without it, that shadow would be gone for 1.5 s and
+   then snap back. These have the smaller shadow. */
+.fv-place.fv-new, .fv-weather.fv-new,
+body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3-card .fv-new {
+  --fv-own-shadow: var(--oui3-shadow);
 }
 @keyframes fv-ring {
-  from { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.5), 0 0 14px 2px rgba(10, 132, 255, 0.3); }
-  to { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0), 0 0 14px 2px rgba(10, 132, 255, 0); }
+  from { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.5), 0 0 14px 2px rgba(10, 132, 255, 0.3), var(--fv-own-shadow); }
+  to { box-shadow: 0 0 0 3px rgba(10, 132, 255, 0), 0 0 14px 2px rgba(10, 132, 255, 0), var(--fv-own-shadow); }
 }
 @media (prefers-reduced-motion: reduce) {
   /* No fading: the ring just stays for the 1.5 s, then goes. */
   .fv-new {
     animation: none;
-    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.45);
+    box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.45), var(--fv-own-shadow);
   }
   .fv-card {
     transition: none;
@@ -1228,4 +1237,18 @@ body .openui-three-root:not(:has(> .oui3-stack > .oui3-figure:only-child)) .oui3
   .fv-stop .fv-photo {
     transition: none;
   }
+}
+
+/* ---------- while an answer builds up (src/motion.ts and src/soon.ts) ---------- */
+/* The free place of a card that is still to come: as wide as that card, as high as nothing. */
+body .openui-three-root .fv-soon {
+  visibility: hidden;
+  height: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+body .fv-soon-box {
+  flex: 1 1 240px;
 }
