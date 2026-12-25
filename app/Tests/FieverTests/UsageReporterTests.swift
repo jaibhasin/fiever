@@ -91,9 +91,9 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     #expect(Catcher.details(of: "chatted").first?["$process_person_profile"] as? Bool == true)
   }
 
-  @Test func skippingSharesNoChats() async {
+  @Test func closingTheWindowSharesNoChats() async {
     let setup = SetupModel(settings: SettingsModel(store: settings, usage: usage), page: .ready, asksAboutUsage: true)
-    setup.answerAboutUsage(nil)
+    setup.closed()
     usage.share(chat)
     await settle()
     #expect(Catcher.events.isEmpty)
@@ -101,7 +101,7 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     #expect(settings.email == nil)
   }
 
-  @Test func closingTheWindowIsASkipButNotAfterAYes() {
+  @Test func closingTheWindowIsANoButNotAfterAYes() {
     let model = SettingsModel(store: settings, usage: usage)
     let yes = SetupModel(settings: model, page: .ready, asksAboutUsage: true)
     yes.answerAboutUsage("person@example.com")

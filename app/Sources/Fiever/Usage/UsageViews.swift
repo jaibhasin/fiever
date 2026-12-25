@@ -1,14 +1,14 @@
 // The prompt for an email.
 //
 // It comes last, when Fiever already works. "Continue" shares the email, chats and counts, and the small
-// print beside it says so, because nobody would expect that from an email box alone. "Skip" shares nothing.
+// print beside it says so, because nobody would expect that from an email box alone. Closing the
+// window shares nothing (SetupModel.closed), and Fiever works the same.
 
 import FieverCore
 import SwiftUI
 
 struct UsageQuestion: View {
-  /// The email, or nil for "Skip".
-  let answer: (String?) -> Void
+  let answer: (String) -> Void
   @State private var typed = ""
   @FocusState private var isTyping: Bool
 
@@ -24,7 +24,6 @@ struct UsageQuestion: View {
         Button(action: goOn) { Text("Continue").frame(maxWidth: .infinity) }
           .buttonStyle(.borderedProminent)
           .disabled(cleanEmail(typed) == nil)
-        Button("Skip") { answer(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
       }
       .controlSize(.extraLarge)
       .frame(width: 300)

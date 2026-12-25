@@ -17,7 +17,7 @@ import SwiftUI
 final class SetupModel {
   let settings: SettingsModel
   private(set) var page: SetupPage
-  /// Setup is over and Fiever works. One question is left, and either answer closes the window.
+  /// Setup is over and Fiever works. One question is left, and answering it or closing the window ends it.
   private(set) var asksAboutUsage = false
   /// The last page's button was pressed.
   @ObservationIgnored var onFinished: () -> Void = {}
@@ -51,10 +51,10 @@ final class SetupModel {
     if settings.usage != nil, settings.store.sharesUsage == nil { asksAboutUsage = true } else { onFinished() }
   }
 
-  /// An email and "Continue", or nil for "Skip". It is asked once. Settings > General has the switch.
-  func answerAboutUsage(_ email: String?) {
-    settings.usage?.allow(email != nil, email: email)
-    if email != nil { settings.usage?.countSetup(service: settings.chosenModel.service, seesScreen: settings.permissions.screenRecording) }
+  /// An email and "Continue". It is asked once. Settings > General has the switch.
+  func answerAboutUsage(_ email: String) {
+    settings.usage?.allow(true, email: email)
+    settings.usage?.countSetup(service: settings.chosenModel.service, seesScreen: settings.permissions.screenRecording)
     onFinished()
   }
 
@@ -66,7 +66,7 @@ final class SetupModel {
   /// How long each page takes, kept on this Mac until the question at the end (UsageSetup).
   private func noteTime() { settings.usage?.changeSetup { $0.opened(page) } }
 
-  /// The window closed. Closed at the question without an answer, that is a "Skip".
+  /// The window closed. Closed at the question without an email, that is a no.
   func closed() {
     guard asksAboutUsage else { settings.usage?.changeSetup { $0.left() }; return }
     if settings.store.sharesUsage == nil { settings.usage?.allow(false) }

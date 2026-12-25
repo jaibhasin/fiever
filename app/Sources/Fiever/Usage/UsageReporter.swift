@@ -44,7 +44,7 @@ final class UsageReporter {
   /// The user said yes.
   var isOn: Bool { settings.sharesUsage == true }
 
-  /// "Continue" with an email, "Skip", or the switch in Settings, which has no email to give.
+  /// "Continue" with an email, the window closed without one, or the switch in Settings, which has no email to give.
   func allow(_ yes: Bool, email: String? = nil) {
     guard yes else {
       settings.sharesUsage = false

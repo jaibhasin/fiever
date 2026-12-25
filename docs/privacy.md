@@ -59,7 +59,7 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 ## What you share with the developer
 
 Only if you say yes. Fiever asks once for your email, when it is set up. **Continue** shares your email, your chats and how you use
-Fiever with its developer. **Skip**, or closing the window, shares nothing, and Fiever works the same. **Settings > General > Privacy**
+Fiever with its developer. Closing the window instead shares nothing, and Fiever works the same. **Settings > General > Privacy**
 has the switch. A build without a key in `packaging/usage-key` has nowhere to send anything, so it never asks.
 
 - **Your chats:** what you ask and what Fiever answers, with the AI model and the time. An answer can describe what was on your screen.
