@@ -7,7 +7,8 @@
  * the sentence it belongs to, so the app can show a part while that sentence is being spoken.
  *
  *   model text ──▶ ReplySplitter ──▶ { say: "Hot gas leaves the nozzle." }
- *                                └─▶ { draw: "gas = Flow(...)", line: 2 }
+ *                                ├─▶ { draw: "gas = Flow(...)", line: 2 }
+ *                                └─▶ { block: { verb: "widget", name: "To-do", text: "root = ...", done: false } }
  *
  * The numbers match turn.speech: every sentence handed out here is given to the voice, in order,
  * so the first sentence is line 0, the next is line 1, and so on.
@@ -15,20 +16,40 @@
 import { SentenceSplitter } from "./sentences.ts";
 
 /** One piece of the reply. `line` is the latest sentence handed out so far, or 0 if there is none. */
-export type ReplyPart = { say: string } | { draw: string; line: number };
+export type ReplyPart = { say: string } | { draw: string; line: number } | { block: WidgetBlock };
+
+const VERBS = ["widget", "do", "show", "hide", "delete"] as const;
+/**
+ * A block for one of the user's widgets (widgets/guide.ts), as in
+ *
+ *   ```widget To-do
+ *   root = Card(...)
+ *   ```
+ *
+ * It comes again with every line that is written, so the widget can be drawn while it grows. `text` is all of it
+ * so far. show, hide and delete are only the first line.
+ */
+export interface WidgetBlock {
+  verb: (typeof VERBS)[number];
+  name: string;
+  text: string;
+  /** Nothing more will come. */
+  done: boolean;
+}
 
 /** The protocol allows 1 to 4,000 characters in one statement. A longer line is not a statement. */
 const MAX_DRAWING_CHARS = 4000;
 
-// A drawing line starts like this: an optional $, a name, "=", then a Component( with a capital. A value
-// of the drawing is one too, whatever it is set to ($speed = 0.3), and so is a sum (power = $speed * 5).
-const DRAWING_START = /^(?:\$?\w+\s*=\s*[A-Z]\w*\(|\$[A-Za-z_]\w*\s*=\s*[^\s=]|\w+\s*=\s*[@$(])/;
-// A pen line or a move needs no name of its own, because nothing else points at it: Circle(btn).
-const WITHOUT_NAME = /^(Connect|Callout|Spotlight|Circle|Keep|Order|Move|Quiz)\(/;
+// A drawing line starts like this: an optional $, a name, "=", then a Component( with a capital.
+const DRAWING_START = /^\$?\w+\s*=\s*[A-Z]\w*\(/;
+// A pen line needs no name of its own, because nothing else points at it: Circle(btn).
+const PEN_WITHOUT_NAME = /^(Connect|Callout|Spotlight|Circle|Keep|Order)\(/;
 // Not a drawing and not speech either, so it is dropped:
 const NO_NAME = /^[A-Z]\w*\(/; //                   Flow([[0, 0, 0]])  (a statement without a name)
 const BARE_ASSIGNMENT = /^\$?\w+\s*=\s*[^\s=]*$/; // x = 5             (nothing to draw)
 const BACKTICKS = /^`+\w*$/; //                      ```  or  ```openui (the model fenced its code)
+const FENCE = /^`{3,}/; //                           ```widget To-do  (decided when the whole line is there)
+const BLOCK = new RegExp(`^\`{3,}\\s*(${VERBS.join("|")})\\s+(\\S.*)$`, "i");
 const LEFTOVER = /^[[\]{})]/; //                      ])  or  {spin: 2}  (from a statement cut in two)
 // While a line is still short, it might yet turn into a drawing line. These are the starts that
 // can still grow into `name = Word(`: "ro", "root ", "root =", "root = St".
@@ -40,8 +61,9 @@ const COULD_BE_DRAWING = /^(\$?\w*|\$?\w+\s*(=\s*([A-Z]\w*)?)?)$/;
  *   wait                      it could still become code, so say nothing yet
  * `finished` means no more of the line will come, so "wait" is not possible any more.
  */
-function classify(start: string, finished: boolean): "drawing" | "drop" | "speech" | "wait" {
-  if (DRAWING_START.test(start) || WITHOUT_NAME.test(start)) return "drawing";
+function classify(start: string, finished: boolean): "drawing" | "drop" | "speech" | "wait" | "block" {
+  if (FENCE.test(start)) return !finished ? "wait" : BLOCK.test(start) ? "block" : "drop";
+  if (DRAWING_START.test(start) || PEN_WITHOUT_NAME.test(start)) return "drawing";
   if (NO_NAME.test(start) || LEFTOVER.test(start)) return "drop";
   if (BARE_ASSIGNMENT.test(start) || BACKTICKS.test(start)) return finished ? "drop" : "wait";
   if (!finished && COULD_BE_DRAWING.test(start)) return "wait";
@@ -101,8 +123,9 @@ function looksLikeSpeech(line: string): boolean {
  *   speech   sentences, passed to the SentenceSplitter as they arrive
  *   drawing  collecting a drawing line until its line break
  *   drop     throwing the rest of a useless line away
+ *   block    inside a ``` block for a widget, until the ``` that ends it
  */
-type Mode = "start" | "speech" | "drawing" | "drop";
+type Mode = "start" | "speech" | "drawing" | "drop" | "block";
 
 export class ReplySplitter {
   private readonly sentences = new SentenceSplitter();
@@ -115,6 +138,9 @@ export class ReplySplitter {
   private continued = false;
   /** Where the newest continuation line starts in `draft`, while collecting one. */
   private continuationFrom: number | undefined;
+  private block: WidgetBlock | undefined;
+  /** The line of the block that is being written. */
+  private blockLine = "";
   /** How many sentences were handed out. A drawing line belongs to the last of them. */
   private said = 0;
 
@@ -146,6 +172,7 @@ export class ReplySplitter {
     const out: ReplyPart[] = [];
     if (this.mode === "start") this.decide(true, out);
     if (this.mode === "drawing" && !this.rescueSpeech(out)) this.finishDrawing(out);
+    if (this.mode === "block") this.endBlockLine(true, out);
     this.say(this.sentences.flush(), out);
     this.mode = "start"; // Whatever comes next is a new line.
     this.head = "";
@@ -159,6 +186,10 @@ export class ReplySplitter {
 
     const head = this.head;
     this.head = "";
+    if (verdict === "block") {
+      this.say(this.sentences.flush(), out);
+      return this.startBlock(BLOCK.exec(head.trim())!, out);
+    }
     if (verdict === "speech") {
       this.say(this.sentences.push(head), out);
       this.mode = "speech";
@@ -178,6 +209,11 @@ export class ReplySplitter {
   /** More text of a line whose kind is known. `piece` ends with "\n" when the line ends. */
   private continueLine(piece: string, out: ReplyPart[]): void {
     const finished = piece.endsWith("\n");
+    if (this.mode === "block") {
+      this.blockLine += piece;
+      if (finished) this.endBlockLine(false, out);
+      return;
+    }
     if (this.mode === "speech") {
       // The line break itself also ends the last sentence, even when it has no full stop.
       this.say(this.sentences.push(piece), out);
@@ -187,6 +223,27 @@ export class ReplySplitter {
     }
     // In "drop" mode the text is simply ignored.
     if (finished) this.endLine(out);
+  }
+
+  private startBlock([, verb, name]: RegExpExecArray, out: ReplyPart[]): void {
+    this.block = { verb: verb!.toLowerCase() as WidgetBlock["verb"], name: name!.replace(/[`"]/g, "").trim(), text: "", done: false };
+    this.blockLine = "";
+    // These have no lines, and the AI may leave out the ``` after them.
+    if (this.block.verb === "widget" || this.block.verb === "do") this.mode = "block";
+    else out.push({ block: { ...this.block, done: true } });
+  }
+
+  /** One more line of the block is complete, or the reply is over. */
+  private endBlockLine(over: boolean, out: ReplyPart[]): void {
+    const line = this.blockLine;
+    this.blockLine = "";
+    const done = over || FENCE.test(line.trim());
+    if (!FENCE.test(line.trim())) this.block!.text += line;
+    out.push({ block: { ...this.block!, done } });
+    if (!done) return;
+    this.block = undefined;
+    this.mode = "start";
+    this.head = "";
   }
 
   /**

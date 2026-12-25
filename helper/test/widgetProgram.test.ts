@@ -1,0 +1,102 @@
+/** Tests for trying a widget out without a page (widgets/program.ts). */
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { act, change, findProblems, tidy } from "../src/widgets/program.ts";
+
+const problemsOf = async (text: string, state = {}) => findProblems(await tidy(text), state);
+const COUNTER = `root = Card("Glasses", [count, more])
+$n = 0
+count = Text($n + " of 8", "heading")
+more = Button("One more", $n >= 8 ? Action([]) : @Set($n, $n + 1))
+adds = Check("a tap adds one", {n: 3}, ["One more"], $n == 4)`;
+
+describe("a widget that works", () => {
+  // Written by hand, to stand in for the AI. None of them is in the app: see dev/widgets/README.md.
+  const folder = new URL("../dev/widgets/", import.meta.url);
+  const samples = readdirSync(folder).filter((name) => name.endsWith(".txt"));
+
+  it.each(samples)("%s: runs, passes its own checks, and has nothing to correct", async (name) => {
+    const block = /```widget [^\n]*\n([\s\S]*?)```/.exec(readFileSync(new URL(name, folder), "utf8"))![1]!;
+    const code = await tidy(block);
+    expect(code.checks.length).toBeGreaterThan(0);
+    expect(code.program).not.toContain("Check(");
+    expect(await findProblems(code)).toEqual([]);
+  });
+});
+
+describe("a widget with a mistake", () => {
+  it("fails its own check, and says how things stood", async () => {
+    const [problem] = await problemsOf(COUNTER.replace("$n + 1)", "$n + 2)"));
+    expect(problem).toContain('Check adds ("a tap adds one") is not true');
+    expect(problem).toContain('{"$n":5}');
+  });
+
+  it.each([
+    ["a name that isn't there", 'root = Card("x", [missing])', "missing"],
+    ["a part that doesn't exist", 'root = Card("x", [Gauge(3)])', "Gauge"],
+    ["no root", "$n = 1", "no root"],
+    ["nothing on the page", "root = Stack([])\n$n = 1", undefined],
+    ["a Timer left out of every list", 'root = Card("x", [Text($n)])\n$n = 0\ntick = Timer(1, @Set($n, $n + 1))', "Nothing uses tick"],
+    ["a random start that the language can't do", 'root = Card("x", [Text(@Count($d))])\n$d = @Shuffle([1, 2, 3])', "$d can't start with @Shuffle"],
+    ["a setup that would run each time it is opened", 'root = Card("x", [Text($n), t])\n$n = 0\nt = Timer(0, @Set($n, 5))', "third argument"],
+    ["a mistake that only shows after a tap", 'root = Card("x", [go, show])\n$on = false\ngo = Button("Go", @Set($on, true))\nshow = $on ? Text(@Slice([1, 2])) : null', 'after a tap on "Go"'],
+    ["a check that taps something that isn't there", `${COUNTER}\nbad = Check("reset", {}, ["Reset"], $n == 0)`, 'nothing that can be tapped is called "Reset"'],
+    ["a check that isn't valid", `${COUNTER}\nbad = Check("x", {}, [], nope)`, "nope"],
+  ])("%s", async (_, text, expected) => {
+    const problems = await problemsOf(text);
+    if (expected === undefined) expect(problems).toEqual([]); // it is dull, but not wrong
+    else expect(problems.join("\n")).toContain(expected);
+  });
+
+  it("gives a handful at once, not a wall", async () => {
+    const text = `root = Card("x", [${Array.from({ length: 30 }, (_, i) => `gone${i}`).join(", ")}])`;
+    expect((await problemsOf(text)).length).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("a check", () => {
+  it("starts from its own state, with or without the $", async () => {
+    expect(await problemsOf(`${COUNTER}\nb = Check("x", {"$n": 7}, ["One more"], $n == 8)`)).toEqual([]);
+  });
+
+  it("lets the clock run for a number", async () => {
+    const text = 'root = Card("x", [Text($n), t])\n$n = 10\nt = Timer(1, @Set($n, $n - 1), $n > 0)';
+    expect(await problemsOf(`${text}\nends = Check("it stops at zero", {}, [15], $n == 0)`)).toEqual([]);
+  });
+});
+
+describe("changing one", () => {
+  it("puts the new lines in, drops what nothing uses, and keeps the checks", async () => {
+    const old = await tidy(COUNTER);
+    const now = await change(old, 'more = Button("Add a glass", @Set($n, $n + 1), "secondary")\nadds = Check("a tap adds one", {}, ["Add a glass"], $n == 1)');
+    expect(now.program).toContain('"Add a glass"');
+    expect(now.program).not.toContain('"One more"');
+    expect(now.checks).toHaveLength(1);
+    expect(await findProblems(now, { $n: 5 })).toEqual([]);
+    const without = await change(old, 'root = Card("Glasses", [count])\nmore = null');
+    expect(without.program).not.toContain("more =");
+  });
+
+  it("must work with what is in it already", async () => {
+    const code = await tidy('root = Card("x", [Text(@Join(@Range($n), ", "))])\n$n = 3');
+    expect(await findProblems(code)).toEqual([]);
+    expect((await findProblems(code, { $n: "three" })).join()).toContain("Range"); // it held a word before
+  });
+});
+
+describe("acting in one", () => {
+  it("does what a button could, and gives the new state", async () => {
+    const { program } = await tidy(COUNTER);
+    expect(await act(program, { $n: 2 }, "@Set($n, $n + 1)")).toEqual({ $n: 3 });
+    expect(await act(program, { $n: 2 }, "Action([@Set($n, 7), @Set($n, $n + 1)])")).toEqual({ $n: 8 });
+    expect(await act(program, { $n: 2 }, "@Reset($n)")).toEqual({ $n: 0 });
+  });
+
+  it("refuses anything else, in words the AI can use", async () => {
+    const { program } = await tidy(COUNTER);
+    await expect(act(program, {}, "@Set($n, nope)")).rejects.toThrow("nope");
+    await expect(act(program, {}, "$n")).rejects.toThrow("not an action");
+    // Links and questions to the assistant are actions too, but nobody listens to them here.
+    expect(await act(program, { $n: 1 }, '@OpenUrl("https://example.com")')).toEqual({ $n: 1 });
+  });
+});

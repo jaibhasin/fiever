@@ -52,6 +52,8 @@ import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
 import { walkthroughAbilities } from "./abilities/walkthrough.ts";
 import { createOpenMeteo } from "./weather/openMeteo.ts";
+import { WidgetKeeper } from "./widgets/keeper.ts";
+import { WidgetStore } from "./widgets/store.ts";
 
 function log(text: string): void {
   process.stderr.write(`helper: ${text}\n`);
@@ -239,6 +241,12 @@ function logWalk(what: string): void {
   log(`walk ${new Date().toTimeString().slice(0, 8)} ${what}`);
 }
 
+/** The widgets that the AI wrote for the user, and what is in them. They stay on this Mac. */
+const widgets = new WidgetKeeper({
+  store: new WidgetStore(process.env.FIEVER_WIDGETS_DIR ?? join(homedir(), "Library", "Application Support", "Fiever", "widgets")),
+  send,
+});
+
 /** When the chosen voice doesn't answer, the Mac's own voice reads the rest. */
 const backup = new VoiceBackup({
   mac: createMacVoice(),
@@ -272,6 +280,7 @@ const runner = new TurnRunner({
     return MODELS.find((m) => m.id === id)?.vendor === "anthropic" ? "Anthropic" : "OpenAI";
   },
   walk: walks,
+  widgets,
   abilities: [
     ...createAbilities({
       search: () => createBrave({ key: keys.brave, region }),
@@ -369,6 +378,15 @@ function handle(message: AppMessage): void {
     case "play.changed":
       runner.playChanged(message.note);
       break;
+    case "widget.changed":
+      widgets.changed(message.id, message.state);
+      break;
+    case "widget.open":
+      widgets.openById(message.id);
+      break;
+    case "widget.speak":
+      widgets.speakTo(message.id);
+      break;
     case "history.clear":
       conversations.clear();
       sendHistory();
@@ -395,9 +413,9 @@ function handle(message: AppMessage): void {
       places.answer(message);
       break;
     case "widget.closed":
-      // The app has two kinds of widgets the helper keeps facts about: the drawing and build cards.
+      // The helper keeps facts about three kinds: the drawing, the user's own widgets and build cards.
       if (message.id === "drawing") runner.drawingClosed();
-      else builds.closed(message.id);
+      else if (!widgets.closed(message.id)) builds.closed(message.id);
       break;
     case "key.check":
       // checkKey never throws, whatever the service answers.
@@ -473,6 +491,7 @@ process.stdout.on("error", () => process.exit(0));
 
 process.stdout.write(encode({ type: "ready" }));
 sendHistory();
+widgets.sendList({ evenIfEmpty: false });
 sendJobs(); // robots saved from last time, such as one that has a question
 // The app quits us with SIGTERM. Node would die without running "exit" handlers, leaving a
 // Claude Code robot (its own process group) editing on with nobody watching. Exit properly.

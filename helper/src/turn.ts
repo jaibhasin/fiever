@@ -28,6 +28,9 @@
  *      the model may also stop to look something up ("Let me check." then a search). We run the
  *      ability, give the model what it found, and it goes on writing. See writeLines().
  *      The tools for apps are opened by the model when it needs them. See abilities/groups.ts.
+ *
+ *      a ``` block writes a widget, or does something in one. It is tried out when the model stops writing. If it
+ *      has mistakes, the model hears them and writes again, without a word. See widgets/keeper.ts.
  *                                      │
  *                                      ▼
  *                            turn.done, or turn.failed
@@ -51,7 +54,7 @@ import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
 import { closingQuestion, isChoices, readChoices } from "./drawing/choices.ts";
 import { isPlacement, readPlacement } from "./drawing/placement.ts";
-import { askAfterTap, isPlayable, isPlayEvent, isValue, nameEvent, PlayMemory } from "./drawing/play.ts";
+import { askAfterTap } from "./drawing/taps.ts";
 import { isCanvas, readCanvas } from "./drawing/canvas.ts";
 import type { Box } from "./drawing/canvas.ts";
 import { CardTiming } from "./drawing/timing.ts";
@@ -71,6 +74,7 @@ import type { DownloadPhoto, FindSightPhoto } from "./photos.ts";
 import type { SpeechToText, SttSession, TextToSpeech } from "./speech/types.ts";
 import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
+import type { WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
 const FIRST_TEXT_MS = 60_000;
@@ -83,10 +87,7 @@ export const SCREEN_WAIT_MS = 2_000;
 export const WALK_SCREEN_WAIT_MS = 4_000;
 /** One exchange is a question and its answer, so 10 exchanges are 20 messages. */
 const MAX_EXCHANGES = 10;
-/**
- * Of a game, only the last few moves are remembered as conversation. The position comes from the page, and
- * nine moves of small talk would push out what the user and Fiever talked about before.
- */
+/** Of taps that asked for an answer, only the last few are remembered, or they would push out the real talk. */
 const MAX_PLAYED = 3;
 /** After this long with no question, the old conversation is dropped and the next one starts fresh. */
 export const IDLE_RESET_MS = 15 * 60_000;
@@ -98,6 +99,14 @@ export const MAX_ROUNDS = 4;
 export const MAX_CALLS = 4;
 /** Opening tools doesn't count as looking something up, but a model that only opens must stop too. */
 export const MAX_OPENINGS = 2;
+
+/** How often the model may put a widget right before the user gets it as it is. */
+export const MAX_REPAIRS = 2;
+const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
+const REPAIR = (wrong: string[]) =>
+  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again with only the lines that change. The user doesn't know about this, so say nothing.]`;
+const NOT_REPAIRED = (wrong: string[]) =>
+  `[It still isn't right:\n${list(wrong)}\nLeave it now. Tell the user in one short spoken sentence, in plain words, what doesn't work yet. Write no block.]`;
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
 const AFTER_CARD =
@@ -148,6 +157,8 @@ export interface TurnDeps {
   answerRobot?(jobId: string, words: string): { ok: boolean; robot: string };
   /** Guided walkthroughs. Left out, a walk.next only ends the walkthrough on the Mac. */
   walk?: WalkGuide;
+  /** The user's own widgets. Left out, the model's blocks for them do nothing. */
+  widgets?: WidgetKeeper;
   send(message: HelperMessage): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
@@ -167,8 +178,10 @@ interface Exchange {
   readOutside?: boolean;
   /** Fiever spoke by itself after a card ran: the question isn't the user's own words. */
   card?: boolean;
-  /** The user touched the drawing. The question isn't their own words either. */
+  /** The user touched something that asks for an answer. The question isn't their own words either. */
   play?: boolean;
+  /** The names of the widgets it wrote. */
+  widgets?: string[];
   /** Its first line is an opening line, written apart from the answer itself. */
   opened?: boolean;
 }
@@ -199,8 +212,12 @@ interface Turn {
   typed?: boolean;
   /** A clicked card finished, and this turn says what came of it. Nobody asked anything. */
   card?: boolean;
-  /** What the user did in a drawing they can play with. Nobody asked anything. */
+  /** What the user touched, if this turn answers that. Nobody asked anything. */
   play?: string;
+  /** The widget whose microphone was pressed, so these words are for it. */
+  spokenTo?: string;
+  /** What this answer does with the user's widgets. */
+  widgets?: WidgetAnswer;
   /** The line to speak while the answer is planned, if this question gets one. See opening.ts. */
   opening?: Opening;
   /** An ability read words other people wrote (a mail, a page). See abilities/outside.ts. */
@@ -228,8 +245,8 @@ export class TurnRunner {
   private history: Exchange[] = [];
   /** The 3D drawing on the panel, so a later question can be about it or change it. */
   private readonly drawing = new DrawingMemory();
-  /** How that drawing stands, when it is one to play with. */
-  private readonly play = new PlayMemory();
+  /** Which of its parts the user tapped last, so "this" has a meaning. */
+  private tapped = "";
   /** Everything the agent found lately, by number, so the user can ask about "the second one". */
   private readonly results = new ResultMemory();
   /** Stops the downloads of the previous answer's pictures when a new question starts. */
@@ -276,6 +293,8 @@ export class TurnRunner {
       spots: new Map(),
       penLines: [],
     };
+    const spokenTo = this.deps.widgets?.takeSpokenTo();
+    if (spokenTo) turn.spokenTo = spokenTo;
     this.live = turn;
     if (typed !== undefined) {
       // Nothing to hear: the words are already there.
@@ -313,8 +332,8 @@ export class TurnRunner {
   }
 
   /**
-   * The user touched a drawing they can play with. Like a clicked card, this turn can only talk and draw:
-   * its tools are off, because the words of a tap come from the drawing and not from the user.
+   * The user touched something that Fiever should answer. Like a clicked card, this turn can only talk, draw and
+   * act in a widget: its tools are off, because the words of a tap come from the drawing and not from the user.
    */
   async played(turnId: string, did: string): Promise<void> {
     this.start(turnId, undefined, did);
@@ -324,9 +343,9 @@ export class TurnRunner {
     await this.end(turnId);
   }
 
-  /** The page says how the drawing stands now. The next question or tap brings it to the AI. */
+  /** The page says which part was tapped. The next question or tap brings it to the AI. */
   playChanged(note: string): void {
-    this.play.changed(note);
+    this.tapped = note ? `[${plain(note)}]\n\n` : "";
   }
 
   private isWaitingForReply(): boolean {
@@ -385,13 +404,9 @@ export class TurnRunner {
    * while keeping long-term memory (.md files) and the saved Recent list untouched.
    */
   resetSession(): void {
-    this.forgetTalk();
-    this.drawing.clear();
-    this.play.forget();
-  }
-
-  private forgetTalk(): void {
     this.history = [];
+    this.drawing.clear();
+    this.tapped = "";
     this.results.forget();
     this.lastReadOutside = false;
     this.lastHeld = [];
@@ -401,7 +416,7 @@ export class TurnRunner {
   /** The user closed the drawing on the Mac (✕, Esc, Clear or by voice), so stop talking about it. */
   drawingClosed(): void {
     this.drawing.close();
-    this.play.closed();
+    this.tapped = "";
   }
 
   /**
@@ -412,11 +427,7 @@ export class TurnRunner {
   private freshStartAfterQuiet(): void {
     const now = this.deps.now?.() ?? Date.now();
     if (this.lastTalk !== undefined && now - this.lastTalk > IDLE_RESET_MS && !this.isWaitingForReply()) {
-      this.forgetTalk();
-      if (!this.play.isUnfinished) {
-        this.drawing.clear();
-        this.play.replaced();
-      }
+      this.resetSession();
     }
     this.lastTalk = now;
   }
@@ -513,6 +524,7 @@ export class TurnRunner {
     }
     this.drawing.keepUpTo(turn.id, Math.min(heard, turn.lines.length - 1));
     turn.stop.abort();
+    turn.widgets?.stop();
     // A walkthrough step is not a conversation: its goal and steps live in walk/guide.ts instead.
     if (turn.walk) return;
     this.remember({
@@ -524,6 +536,7 @@ export class TurnRunner {
       readOutside: turn.readOutside === true,
       ...(turn.card ? { card: true } : {}),
       ...(turn.play !== undefined ? { play: true } : {}),
+      ...(turn.widgets?.wrote.size ? { widgets: [...turn.widgets.wrote] } : {}),
       ...(turn.opening?.text ? { opened: true } : {}),
     });
   }
@@ -534,7 +547,7 @@ export class TurnRunner {
    */
   private remember(exchange: Exchange): void {
     // The learning pass also hears a question whose answer was cut off: what the user said counts.
-    // A tap is not something the user said, and a game would fill the list with its moves.
+    // A tap is not something the user said.
     if (exchange.question && !exchange.play) {
       const { turnId, question, lines } = exchange;
       try {
@@ -680,23 +693,23 @@ export class TurnRunner {
     const { content, images } = this.ask(turn);
     const drawing = this.drawing.statements();
     const onPanel = drawing.length > 0 ? `[Your drawing on the panel now:\n${drawing.join("\n")}]\n\n` : "";
-    // The groups that come with this question. What can be played with always brings its guide,
-    // because a tap has no tools to open it with.
+    // The groups that come with this question, and what the model should know of the user's widgets.
     const { abilities } = this.deps;
-    const ready = turn.card || turn.walk ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
-    if (turn.play !== undefined || (!turn.card && !turn.walk && (this.play.isOn || isPlayable(drawing)))) ready.add("play");
-    const playing = turn.walk ? "" : `${this.play.note(ready.has("play"))}${guidesOf(ready)}`;
+    const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
+    const known = turn.card || turn.walk ? undefined : this.deps.widgets?.note(turn.question, turn.spokenTo);
+    const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Set()));
+    const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
     if (turn.walk) {
       messages.push({ role: "user", content: turn.question, images });
     } else if (turn.play !== undefined) {
-      // Nothing about the day, the user or old results: a move needs a quick answer.
-      messages.push({ role: "user", content: `${onPanel}${playing}${content}`, images });
+      // Nothing about the day, the user or old results: a tap needs a quick answer.
+      messages.push({ role: "user", content: `${onPanel}${touch}${content}`, images });
     } else {
       const app = turn.screen?.status === "shown" ? turn.screen.app : undefined;
       const walk = this.deps.walk?.noteForQuestion(app) ?? "";
       messages.push({
         role: "user",
-        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${playing}${turn.opening ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
+        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${turn.card ? "" : touch}${turn.opening ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
         images,
       });
     }
@@ -721,7 +734,7 @@ export class TurnRunner {
     const effort = (round: number) =>
       turn.walk || turn.card || turn.play !== undefined
         ? "low"
-        : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 || ready.has("play") });
+        : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 || ready.has("make_widget") });
     // After the last round the tools stay listed but are off, so the model has to answer.
     const ask = (round: number) =>
       withTimeLimit({
@@ -753,14 +766,8 @@ export class TurnRunner {
     const logTime = () => this.logTime(turn, "first_text");
     // The model counts its own sentences from 0. With an opening line in front, they are all one later.
     let before = 0;
-    let events = 0;
-    const send = ({ code, line: own }: Placed) => {
+    const draw = ({ code, line: own }: Placed) => {
       const line = own + before;
-      if (isPlayEvent(code)) {
-        // A move happens once. It isn't remembered as drawing: the page tells us how things stand after it.
-        this.send(turn, { type: "turn.drawing", turnId: turn.id, line, code: nameEvent(code, turn.id, ++events) });
-        return;
-      }
       // The drawing is sent the moment it is written, while the voice for earlier sentences may
       // still be loading. readAhead() below keeps reading the model at full speed, so nothing here
       // waits for the sentence queue. If the turn was cancelled, send() throws and the rest of the
@@ -774,23 +781,8 @@ export class TurnRunner {
       this.send(turn, { type: "turn.drawing", turnId: turn.id, line, code: filled.code });
       // We remember the short Show(3), not the whole card: the model gets it back with every
       // later question, and has to pay for each word.
-      if (/^\s*root\s*=/.test(code)) this.play.replaced();
+      if (/^\s*root\s*=/.test(code)) this.tapped = ""; // another drawing, with other parts
       this.drawing.add(turn.id, line, code);
-    };
-    // Whether an answer makes a new drawing shows in its first statement: root or something else. So values
-    // written before root wait for it.
-    let values: Placed[] | undefined = [];
-    const release = () => {
-      const waiting = values ?? [];
-      values = undefined;
-      waiting.forEach(send);
-    };
-    const draw = (placed: Placed) => {
-      if (values && isValue(placed.code)) return void values.push(placed);
-      const isRoot = /^\s*root\s*=/.test(placed.code);
-      if (isRoot) send(placed);
-      release();
-      if (!isRoot) send(placed);
     };
     // `place = Place(...)` says where the widgets go. It is for the app, never for the panel.
     const place = (code: string) => {
@@ -817,10 +809,14 @@ export class TurnRunner {
       let said = 0;
       let first = true;
       let reminded = false;
+      let repairs = 0;
+      let silent = false;
       /** Sentences are returned, to be spoken. Drawing lines go to the panel. */
       function* sort(parts: ReplyPart[]): Generator<string> {
         for (const part of parts) {
-          if ("say" in part) {
+          if ("block" in part) widgets?.take(part.block);
+          else if ("say" in part) {
+            if (silent) continue; // it is only putting a widget right
             said++;
             yield part.say;
           } else if (isCanvas(part.draw)) pen(part.draw, part.line);
@@ -849,7 +845,19 @@ export class TurnRunner {
         // Also before a lookup, so "Let me check" is spoken while we are searching.
         yield* sort(splitter.flush());
         timing.flush().forEach(draw);
-        release();
+        if (!asked || round === MAX_ROUNDS) {
+          // Everything is written: try the widgets out, before the user can touch them.
+          const giveUp = repairs === MAX_REPAIRS || round >= MAX_ROUNDS;
+          const wrong = repairs > MAX_REPAIRS ? [] : ((await widgets?.settle(giveUp)) ?? []);
+          if (wrong.length > 0) {
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: (giveUp ? NOT_REPAIRED : REPAIR)(wrong) });
+            repairs = giveUp ? MAX_REPAIRS + 1 : repairs + 1;
+            silent = !giveUp;
+            round = Math.min(round, MAX_ROUNDS - 1); // a repair looks nothing up, so it doesn't count
+            if (!giveUp) round--;
+            continue;
+          }
+        }
         if (round === MAX_ROUNDS) return;
         if (!asked) {
           // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.
@@ -858,6 +866,7 @@ export class TurnRunner {
           messages.push({ role: "assistant", content: wrote }, { role: "user", content: `[${STEP_OWED}]` });
           continue;
         }
+        silent = false;
         await lookUp(asked);
         // Nothing was looked up yet, so the model still has all its rounds.
         if (asked.calls.every(({ name }) => name === OPEN_TOOLS) && openings++ < MAX_OPENINGS) round--;
@@ -1011,12 +1020,12 @@ export class TurnRunner {
  * One remembered exchange as the model gets it back. The opening line is left out: the model didn't
  * write it, and would start copying it into its own answers. It stays only if nothing else was heard.
  */
-function pastExchange({ question, lines, drew, penLines, opened, play }: Exchange): ChatMessage[] {
+function pastExchange({ question, lines, drew, penLines, opened, play, widgets }: Exchange): ChatMessage[] {
   const own = opened && lines.length > 1 ? lines.slice(1) : lines;
   return [
     // The words of a tap come from the drawing, so they must never look like something the user said.
-    { role: "user", content: play ? `[The user touched your drawing. They ${plain(question)}.]` : question },
-    { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) },
+    { role: "user", content: play ? `[The user touched something you made. They ${plain(question)}.]` : question },
+    { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) + (widgets ? `\n\n[You also wrote the widget ${widgets.map((name) => `"${name}"`).join(" and ")}, in a block.]` : "") },
   ];
 }
 

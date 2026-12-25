@@ -1,0 +1,20 @@
+Slide them into order. The empty square is your only friend.
+```widget Sliding puzzle
+root = Card("Sliding puzzle", [mix, board, bar])
+$tiles = null
+$moves = 0
+$left = 60
+$last = -1
+start = [1, 2, 3, 4, 5, 6, 7, 8, 0]
+mix = Timer(0, @Set($tiles, start), $tiles == null)
+hole = @First(@Filter(@Each(@Range(9), "i", $tiles[i] == 0 ? i : -1), "", ">=", 0))
+near = @Filter(@Each(@Range(9), "i", @Abs(i % 3 - hole % 3) + @Abs(@Floor(i / 3) - @Floor(hole / 3)) == 1 ? i : -1), "", ">=", 0)
+ways = @Filter(near, "", "!=", $last)
+shuffling = Timer(0.02, Action([@Set($last, hole), @Set($tiles, @Each(@Range(9), "j", j == hole ? $tiles[$pick] : j == $pick ? 0 : $tiles[j])), @Set($left, $left - 1), @Set($pick, ways[@Random(0, @Count(ways) - 1)])]), $left > 0 && $tiles != null)
+$pick = 7
+solved = $left == 0 && @Join($tiles, "") == "123456780"
+board = Stack(@Each(@Range(3), "r", Stack(@Each(@Range(3), "c", Button($tiles[r * 3 + c] == 0 ? " " : "" + $tiles[r * 3 + c], $left == 0 && !solved && @Includes(near, r * 3 + c) ? Action([@Set($tiles, @Each(@Range(9), "j", j == hole ? $tiles[r * 3 + c] : j == r * 3 + c ? 0 : $tiles[j])), @Set($moves, $moves + 1)]) : Action([]), $tiles[r * 3 + c] == 0 ? "secondary" : "primary")), "row")))
+bar = Stack([Text(solved ? "Solved in " + $moves + " moves!" : $left > 0 ? "Mixing" : $moves + " moves"), Button("New puzzle", @Reset($tiles, $moves, $left, $last, $pick), "secondary"), shuffling], "row")
+slides = Check("a tile next to the gap slides into it", {tiles: [1, 2, 3, 4, 5, 6, 7, 0, 8], left: 0}, ["8"], solved && $moves == 1)
+stays = Check("a tile that isn't next to it can't move", {tiles: [1, 2, 3, 4, 5, 6, 7, 0, 8], left: 0}, [], !@Includes(near, 0))
+```

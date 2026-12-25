@@ -1,0 +1,81 @@
+/**
+ * What the AI is told about widgets: how to write one, and how to act in one.
+ *
+ * Where it fits: neither is in the system prompt. WRITE_GUIDE comes with a question that asks for a widget, as a
+ * group of abilities/groups.ts. ACT_GUIDE is short and comes from keeper.ts, together with the program of a
+ * widget that is on the screen or that the user named.
+ *
+ * There is no ready-made widget in here on purpose, not even as an example: the AI would copy it. The one example
+ * is too small to be of use to anybody.
+ */
+import { readFileSync } from "node:fs";
+
+/** Controls, the Timer and the functions. The parts that only show something are in drawing/language.txt already. */
+const LANGUAGE = readFileSync(new URL("./language.txt", import.meta.url), "utf8").trim();
+
+export const WRITE_GUIDE = `# Widgets
+A widget is a small app that you write for the user: a list, a game, a calculator, a quiz, a timer, a simulation, whatever they ask for. It floats in its own window. They tap it, type in it and talk to it, and Fiever keeps it with everything in it until they delete it.
+Say one or two short sentences, then write the whole program in a block. This block is the one place where you write code like this:
+\`\`\`widget <Short name>
+root = Card("<Title>", [count, more, note])
+$n = 0
+goal = 8
+done = $n >= goal
+count = Text($n + " of " + goal, "heading")
+more = Button("One more", done ? Action([]) : @Set($n, $n + 1))
+note = done ? Text("That's the lot.") : null
+adds = Check("a tap adds one", {n: 3}, ["One more"], $n == 4)
+stops = Check("it stops at the goal", {n: 8}, [], done)
+\`\`\`
+In a widget there is no voice to wait for and no sentence between the lines. Place, Show, Map and the pen don't work in it. Everything else you can draw does: Card, Stack, Text, Table, and a Figure with 3D parts.
+
+## How a program works
+- $names hold what can change. They are saved. Everything else is worked out from them again after each tap, so give every rule a name, such as winner or done, and use the name.
+- A tap runs an action: @Set($x, value), @Reset($x), or several in order: Action([@Set(...), @Set(...)]). Each one sees what the one before it did. Action([]) is a button that can't be pressed now.
+- A 3D part can be tapped too. The action is its last argument, after the options: Box([1, 1, 1], [0, 0, 0], "steel", {name: "square 1"}, @Set(...)). Give tappable parts a name.
+- + joins text when one side is text, and typed numbers are text: add with @Sum([a, b]). A value that is out of range is null. Divided by zero gives 0.
+- There are no loops, no functions of your own and no recursion. @Each(list, "x", ...) makes one thing from each item. For an index, use @Each(@Range(9), "i", ...). Give every @Each its own letter.
+- Lists: add with @Set($list, @Concat($list, {...})). Change one with @Set($list, @Each($list, "x", x.id == item.id ? @Merge(x, {...}) : x)). Take one out with @Filter($list, "id", "!=", item.id). Swap a square with @Replace($cells, i, "X"). A plain list is filtered with "": @Filter($cells, "", "==", "X").
+- A row of an @Each has to be written inside it. A statement of its own doesn't know the letter.
+- Anything that moves by itself needs a Timer, and it only runs when it is in the list of root or a Card. A random start: $deck = null and Timer(0, @Set($deck, @Shuffle(cards)), $deck == null). A clock compares @Now().seconds with a saved time, because Timers stand still while the widget is put away.
+- An opponent is part of the program: work out its answer from the state and @Set it in the same action, after the user's. Win if it can, block if it must, else take a good place. Use @ToAssistant("...") only for something that needs you, such as a hint in words. It takes a few seconds.
+
+## Make it nice
+- Root is a Card with the title, or a Stack with a Figure. Most important thing first, and only what is needed.
+- The window is about 400 points wide. At most 5 things in a row. Three or more buttons in a row become big keys.
+- Buttons: "primary" for the main thing, "secondary" for the rest. Say in words what happened: "You win!", "3 left". An empty list says so.
+- In a Form, Enter presses its main button. An Input is bound to a $name: Input("draft", "Add a task", $draft).
+- A board lies flat and faces the user: a Figure with {tilt: 60}, squares side by side in x and z, pieces with clear shapes and colours.
+- Keep it short: 8 to 30 lines, each on one line.
+
+## Checks
+End with 2 to 5 checks. They are run before the user can touch anything, and you hear what failed.
+name = Check("what must hold", {start values without $}, ["what to tap, in order"], what must be true then)
+Tap a button by its label and a 3D part by its name. A number lets the Timers go off that often. Compare $names and names of values, not of parts. Check the rule that is easiest to get wrong: who wins, what counts, where it ends.
+
+${LANGUAGE}`;
+
+/** All that the AI needs to bring one back. It comes with every question once there is a widget. */
+export const SHOW_GUIDE = `To bring one back, write one line: \`\`\`show <Name>. \`\`\`hide <Name> puts it away and keeps everything. \`\`\`delete <Name> only when the user says so.`;
+
+export const ACT_GUIDE = `To do something in a widget for the user, write a block with an action in the widget's own names. It happens at once, also when the widget is put away:
+\`\`\`do <Name>
+@Set($n, $n + 1)
+\`\`\`
+To change how it looks or works, write only the lines that change in a \`\`\`widget <Name> block. A line with = null takes one out. What is in it stays.
+${SHOW_GUIDE}
+Say one short sentence with it. Never say that something is in a widget unless you wrote the block. If the user only asks about it, answer from what is in it.`;
+
+/** Questions that clearly ask for a widget, so the guide comes along without an extra call to the AI. */
+export const ASKS_FOR_A_WIDGET = new RegExp(
+  "\\b(?:" +
+    [
+      "widgets?", "to[- ]?do(?:s| list)?", "check ?lists?", "(?:shopping|grocery|packing|task) list", "calculator", "stopwatch", "countdown", "pomodoro",
+      "noughts", "tic[- ]?tac[- ]?toe", "x'?s and o'?s", "cross(?:es)? and (?:odds|knots|noughts|zeros?|o'?s)", "zero kat+a", "connect (?:four|4)", "sudoku", "wordle", "hangman", "puzzle", "flash ?cards?",
+      "(?:toss|flip) a coin", "coin (?:toss|flip)", "roll (?:a |the |two )?dic?e", "quiz", "test me",
+      "(?:play|start|have|make|build) (?:with )?(?:me )?(?:a |an |another |the |our |one more )?(?:new |quick |little |small |3d )*(?:game|round|match|app|tool|tracker)",
+      "interactive", "playable", "sliders?", "simulat(?:e|or|ion)", "(?:let me|can i|i want to|i'd like to) (?:tap|slide|drag|control|play|adjust)",
+    ].join("|") +
+    ")\\b",
+  "i",
+);

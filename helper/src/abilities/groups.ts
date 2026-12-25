@@ -22,14 +22,14 @@
  * "is my build passing?" isn't answered with a terminal command.
  *
  * A group can also be a guide instead of tools: text that teaches the model something it seldom needs, such
- * as drawing a game. It then comes with the question, or as the answer to open_tools.
+ * as writing a widget. It then comes with the question, or as the answer to open_tools.
  *
  * To add a group: one line in GROUPS, and `group` on each of its abilities. To make a tool always
  * there, leave its `group` out.
  */
 import { z } from "zod";
-import { ASKS_TO_PLAY, PLAY_GUIDE } from "../drawing/play.ts";
 import type { Tool } from "../models/types.ts";
+import { ASKS_FOR_A_WIDGET, WRITE_GUIDE } from "../widgets/guide.ts";
 import type { Ability, AbilityContext } from "./types.ts";
 
 interface Group {
@@ -53,10 +53,10 @@ export const GROUPS = {
   video: { about: "find and play YouTube videos, also when the user asks for a song without naming Spotify" },
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
-  play: {
-    about: "let the user play, learn or try out in your 3D: board games, a quiz on the parts, or sliders with real numbers for what-if questions, such as loans, engines, circuits",
-    asks: ASKS_TO_PLAY,
-    guide: PLAY_GUIDE,
+  make_widget: {
+    about: "write a widget that the user can tap, type into and keep: a list, a game, a quiz, a calculator, a timer, a simulation with sliders, a tracker, anything interactive",
+    asks: ASKS_FOR_A_WIDGET,
+    guide: WRITE_GUIDE,
   },
 } satisfies Record<string, Group>;
 
