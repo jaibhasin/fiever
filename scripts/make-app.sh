@@ -41,6 +41,15 @@ plist="$new/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :FieverNodePath string \"$node_bin\"" "$plist"
 /usr/libexec/PlistBuddy -c "Add :FieverEnvFile string \"$repo/.env\"" "$plist"
 
+# PostHog's project key: from your .env, or else the one everybody gets with the code. With it, Fiever asks
+# once for an email, and shares chats and counts only after a yes (docs/privacy.md).
+usage_key=$(sed -n 's/^FIEVER_USAGE_KEY=//p' .env 2>/dev/null | tail -1 | tr -d "\"' ") || true
+[ -n "$usage_key" ] || usage_key=$(sed '/^#/d' packaging/usage-key | tr -d '[:space:]')
+if [ -n "$usage_key" ]; then
+  [[ $usage_key == phc_* ]] || { echo "PostHog's project key should start with phc_. This one is another kind."; exit 1; }
+  /usr/libexec/PlistBuddy -c "Add :FieverUsageKey string $usage_key" "$plist"
+fi
+
 # macOS remembers permissions by signature. Signing with the same identity every time means you
 # don't have to allow the microphone and Accessibility again after each build.
 identity=$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')

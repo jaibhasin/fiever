@@ -18,7 +18,8 @@
 #
 # Two settings, from the environment or from a line in your .env:
 #   FIEVER_SITE=https://…      adds "Get the Newest Version…" to the menu, which opens that page
-#   FIEVER_USAGE_KEY=phc_…     PostHog's project key. Without it, the app asks nobody and counts nothing
+#   FIEVER_USAGE_KEY=phc_…     PostHog's project key, instead of the one in packaging/usage-key. Without
+#                              either, the app asks for no email and shares nothing
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=$PWD
@@ -106,10 +107,11 @@ setting() { # only this one line of .env is read, never the rest
 }
 site=$(setting FIEVER_SITE)
 usage_key=$(setting FIEVER_USAGE_KEY)
+[ -n "$usage_key" ] || usage_key=$(sed '/^#/d' "$source/packaging/usage-key" | tr -d '[:space:]')
 [ -z "$site" ] || set_plist FieverSite "$site"
 if [ -n "$usage_key" ]; then
-  # PostHog has two kinds. A phc_ key can only add counts, so it may be in an app. A phx_ key can read them.
-  [[ $usage_key == phc_* ]] || stop "FIEVER_USAGE_KEY should start with phc_. It is the project key, not a personal one."
+  # PostHog has two kinds. A phc_ key can only add data, so it may be in an app. A phx_ key can read them.
+  [[ $usage_key == phc_* ]] || stop "PostHog's key should start with phc_. It is the project key, not a personal one."
   set_plist FieverUsageKey "$usage_key"
 fi
 
