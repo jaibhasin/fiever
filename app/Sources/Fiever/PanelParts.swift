@@ -59,11 +59,14 @@ final class FirstClickButton: NSButton {
 
 /// The strip along the top that moves the window.
 final class DragBar: NSView {
+  /// The user takes hold of the bar. Whatever moves the window has to let go of it.
+  var onGrabbed: () -> Void = {}
   var onMoved: () -> Void = {}
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
   override func mouseDown(with event: NSEvent) {
+    onGrabbed()
     let before = window?.frame.origin
     window?.performDrag(with: event)  // returns when the user lets go
     if window?.frame.origin != before { onMoved() }

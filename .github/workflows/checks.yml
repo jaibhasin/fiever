@@ -19,7 +19,7 @@ jobs:
           key: film-${{ runner.os }}-${{ hashFiles('app/Package.swift') }}
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: swift build
+      - run: swift build && swift test 2>&1 | tail -40
       - run: |
           (cd ../panel && npm ci --no-audit --no-fund --loglevel=error && npm run --silent build)
           rm -rf .build/debug/panel; cp -R ../panel/dist "$(swift build --show-bin-path)/panel"
