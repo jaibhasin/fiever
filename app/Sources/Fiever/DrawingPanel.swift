@@ -369,7 +369,8 @@ private final class WidgetWindow: NSPanel {
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
   private var moveWatch: [NSObjectProtocol] = []
-  private weak var closeButton: NSButton?
+  /// On the screen, but with nothing in it to look at yet.
+  private var isUnseen = false
 
   private struct Call {
     let script: String
@@ -519,6 +520,8 @@ private final class WidgetWindow: NSPanel {
     if code.hasPrefix("root") {
       crashed = false
       if holdsOldDrawing, !opened { oldDrawing.remember(web, size: home.size) }
+      // Closed since: what the page still holds must not flash up when the window opens again.
+      if !isVisible { call("window.fiever.forget()") }
     }
     if opens { firstLine = min(firstLine ?? line, line) }
     openIfNeeded()
@@ -554,24 +557,15 @@ private final class WidgetWindow: NSPanel {
       oldDrawing.cover(home)
     } else {
       placeInitial()
-      // The page fades its cards in. The window itself must not pop up around them, and its button waits
-      // until there is something to close.
+      // It opens unseen, and shows itself once its page has something to show: see resizeTo.
+      hide()
       animationBehavior = .none
-      closeButton?.alphaValue = 0
       Task { [weak self] in
         try? await Task.sleep(for: .seconds(3))
-        self?.showCloseButton()  // also when the page never says anything
+        self?.showOnceDrawn()  // also when the page never says anything
       }
     }
     orderFrontRegardless()
-  }
-
-  private func showCloseButton() {
-    guard let closeButton, closeButton.alphaValue == 0 else { return }
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = 0.25
-      closeButton.animator().alphaValue = 1
-    }
   }
 
   private func call(_ script: String, _ values: [String: Any] = [:]) {
@@ -610,7 +604,6 @@ private final class WidgetWindow: NSPanel {
     }
     let close = FirstClickButton.close("Close widget", target: self, action: #selector(closePressed))
     bar.addSubview(close)
-    closeButton = close
 
     content.addSubview(web)
     content.addSubview(bar)
@@ -670,7 +663,6 @@ private final class WidgetWindow: NSPanel {
   /// the moment to go to the new one's place.
   private func resizeTo(height: CGFloat, loneFigure: Bool, fresh: Bool = false) {
     guard let screen = activeScreen() else { return }
-    let isFirst = closeButton?.alphaValue == 0
     if fresh { holdsOldDrawing = false }
     lastLoneFigure = loneFigure
     let room = screen.visibleFrame.insetBy(dx: Self.margin, dy: Self.margin)
@@ -688,24 +680,30 @@ private final class WidgetWindow: NSPanel {
     let target = place(for: newSize, anew: anew, on: screen)
     if !target.isClose(to: home) {
       // A new drawing somewhere else starts there. It doesn't travel across the screen.
-      let startsThere = isFirst || (fresh && !target.sharesSide(with: home))
-      if startsThere, !isFirst { hideUntilDrawn() }
-      move(to: target, smoothly: !startsThere)
+      if fresh, !target.sharesSide(with: home) { hide() }
+      move(to: target, smoothly: !isUnseen)
       onResized()
     }
     if fresh { oldDrawing.fadeOut() }
-    showCloseButton()
+    showOnceDrawn()
   }
 
-  /// The page needs a moment to draw itself for a new size. Until then its window would show what was there
-  /// before. A page in a window that is quite invisible isn't drawn at all, so this one nearly is.
-  private func hideUntilDrawn() {
+  /// The page needs a moment to draw itself for a new size or place. Until then its window would show what was
+  /// there before. A page in a window that is quite invisible isn't drawn at all, so this one only nearly is.
+  private func hide() {
+    isUnseen = true
     alphaValue = 0.01
+  }
+
+  private func showOnceDrawn() {
+    guard isUnseen else { return }
     let drawn = "await Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise((done) => setTimeout(done, 250))])"
     web.callAsyncJavaScript(drawn, arguments: [:], in: nil, in: .page) { [weak self] _ in
+      guard let self, self.isUnseen else { return }
+      self.isUnseen = false
       NSAnimationContext.runAnimationGroup { context in
         context.duration = 0.15
-        self?.animator().alphaValue = 1
+        self.animator().alphaValue = 1
       }
     }
   }
@@ -753,9 +751,9 @@ private final class WidgetWindow: NSPanel {
     if let glide { setFrameOrigin(glide.target.origin) }
     stopGliding()
     oldDrawing.forget()
+    animationBehavior = isUnseen ? .none : .utilityWindow  // what can be seen fades away
     alphaValue = 1
-    (holdsOldDrawing, placeIsNew) = (false, false)
-    animationBehavior = .utilityWindow  // it fades away
+    (isUnseen, holdsOldDrawing, placeIsNew) = (false, false, false)
     super.orderOut(sender)
     if movedByVoice { (movedByUser, movedByVoice) = (false, false) }
     if !pageAnchors.isEmpty {

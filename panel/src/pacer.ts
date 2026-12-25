@@ -84,6 +84,12 @@ export class Pacer {
     this.last = "";
   }
 
+  /** Nobody can see the old drawing any more, because its window was closed: a new one starts from nothing. */
+  forget(): void {
+    if (this.base.length > 0) this.clear();
+    this.base = [];
+  }
+
   /** The AI wrote one more statement for sentence `line`. */
   draw(line: number, code: string): void {
     if (!this.active) return;

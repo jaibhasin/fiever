@@ -1249,6 +1249,6 @@ body .openui-three-root .fv-soon {
   padding: 0 !important;
   border: 0 !important;
 }
-.fv-soon-box {
+body .fv-soon-box {
   flex: 1 1 240px;
 }

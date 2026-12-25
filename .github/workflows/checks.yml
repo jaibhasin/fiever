@@ -45,7 +45,7 @@ jobs:
             ls -la "$RUNNER_TEMP/$1.mp4"
             echo "FILM-BEGIN $1.mp4"; base64 -b 8000 -i "$RUNNER_TEMP/$1.mp4" | sed 's/^/FILM /'; echo; echo "FILM-END"
           }
-          film one "$R/cards-news.txt:$R/cards-weather.txt:$R/cards-news.txt"
-          film two "$R/case-chat-0.txt:$R/cards-news.txt"
-          film three "$R/case-trip-0.txt"
+          film one "$R/case-trip-0.txt:$R/case-trip-0.txt"
+          film two "$R/cards-news.txt:$R/case-chat-0.txt:$R/cards-news.txt"
+          film three "$R/build-corners.txt:$R/cards-news.txt"
           film four "$R/build-loose.txt"

@@ -21,6 +21,8 @@ import { watchZoom } from "./zoom.ts";
 export interface FieverApi {
   /** A new answer. It may replace the drawing or change parts of it; the pacer finds out which. */
   start(): void;
+  /** The old drawing's window was closed, so there is nothing left of it for this answer to replace. */
+  forget(): void;
   /** One statement of the drawing, such as `fan = Cyl(0.2, 0.5)`, belonging to spoken sentence `line`. */
   draw(line: number, code: string): void;
   /** The voice began sentence `line`; it lasts about `seconds`. */
@@ -178,6 +180,10 @@ window.fiever = {
     startAnswer(); // photos that arrive from now on belong to this answer
     pacer.start();
     guide.reset();
+    lastResize = ""; // a window that opens again wants to hear how tall the page is
+  },
+  forget() {
+    pacer.forget();
   },
   draw(line, code) {
     if (!Number.isInteger(line) || typeof code !== "string") return;
