@@ -14,8 +14,11 @@ export function pointOf(id: string): { x: number; y: number } | null {
       const at = { x: (i % steps) / steps, y: Math.floor(i / steps) / steps };
       if (pick(figure, box.left + at.x * box.width, box.top + at.y * box.height)?.ids.includes(id)) hits.push(at);
     }
-    // One in the middle of the list is well inside the part.
-    if (hits.length > 0) return hits[Math.floor(hits.length / 2)]!;
+    if (hits.length === 0) continue;
+    // The one nearest to the middle of them all, because the middle itself may be a hole.
+    const middle = { x: hits.reduce((sum, { x }) => sum + x, 0) / hits.length, y: hits.reduce((sum, { y }) => sum + y, 0) / hits.length };
+    const far = ({ x, y }: { x: number; y: number }) => Math.hypot(x - middle.x, y - middle.y);
+    return hits.reduce((best, hit) => (far(hit) < far(best) ? hit : best));
   }
   return null;
 }
