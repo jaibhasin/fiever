@@ -123,6 +123,8 @@ body .oui3-figure-viewport {
 .fv-zoom button:focus-visible { outline: 2px solid var(--fv-blue, #0a84ff); outline-offset: -2px; }
 /* The figure can't be moved while Fiever is still drawing it, so don't offer it yet. */
 .oui3-streaming .fv-zoom { display: none; }
+.fv-zoom { animation: fv-fade-in 300ms ease-out; }
+@keyframes fv-fade-in { from { opacity: 0; } }
 
 /* A small, quiet title instead of a ruled grid-paper bar. */
 body .oui3-figure-title {
