@@ -14,6 +14,12 @@ export function squareOf(board: Board, id: string): number | undefined {
   return board.moves.find((_, index) => pieceId(board, index) === id)?.cell;
 }
 
+/** How the camera looks at a board: at one lying flat from above, at an upright one almost from the front. */
+export const viewOf = (board: Board): string => `{tilt: ${board.rules.drop ? 10 : 47}}`;
+
+/** A Figure with a tilt is looked at from this many degrees to the right, so a board turns as far to face the user. */
+const FACING = 28.65;
+
 const n = (value: number) => String(Math.round(value * 1000) / 1000);
 
 export function drawBoard(board: Board): string[] {
@@ -34,7 +40,7 @@ export function drawBoard(board: Board): string[] {
   } else {
     // Seen by nobody: it keeps room for the pieces, so the camera doesn't move with the first one. It is
     // longer in front, which leaves a free strip under the board for whose turn it is.
-    add(`${board.name}_room`, `Box([${n(cols + 0.2)}, 0.4, ${n(rows + 0.7)}], [-0.1, 0.2, 0.35], "plastic", {opacity: 0, outline: false})`);
+    add(`${board.name}_room`, `Box([${n(cols + 0.2)}, 0.4, ${n(rows + 0.7)}], [0, 0.2, 0.35], "plastic", {opacity: 0, outline: false})`);
     add(`${board.name}_base`, `Box([${n(cols + 0.24)}, 0.16, ${n(rows + 0.24)}], [0, -0.16, 0], "paint:#4A3F35", {bevel: 0.07})`);
   }
   for (let cell = 0; cell < cols * rows; cell++) {
@@ -54,7 +60,7 @@ export function drawBoard(board: Board): string[] {
     const place = drop ? `[${n(x)}, ${n(y)}, 0.04]` : `[${n(x)}, 0.07, ${n(-y)}]`;
     add(pieceId(board, i), `Group([${piece(board, side, won ? ", pulse: true" : faded ? ", opacity: 0.35" : "")}], ${place})`);
   });
-  return [`${board.name} = Group([${parts.join(", ")}], [0, 0, 0]${drop ? "" : ", {rotate: [0, 20, 0]}"})`, ...codes];
+  return [`${board.name} = Group([${parts.join(", ")}], [0, 0, 0], {rotate: [0, ${FACING}, 0]})`, ...codes];
 }
 
 function piece(board: Board, side: Side, look: string): string {

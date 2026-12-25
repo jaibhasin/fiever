@@ -76,6 +76,12 @@ describe("noughts and crosses", () => {
     expect(page.status).toMatchObject({ text: "Your turn", buttons: [] });
   });
 
+  it.each(["{spin: 1}", "{tilt: 20, spin: 1}", "opts"])("keeps the board facing the user, whatever view the AI asks for: %s", (options) => {
+    page.answer("root = Stack([fig])", `fig = Figure("Game", [board], ${options})`, "board = Board({cols: 3, rows: 3, line: 3})");
+    expect(page.program).toContain('fig = Figure("Game", [board], {tilt: 47})');
+    expect(page.program).toMatch(/board = Group\(\[.*\], \[0, 0, 0\], \{rotate: \[0, 28.65, 0\]\}\)/);
+  });
+
   it("puts the user's piece down at once and asks Fiever for its move", () => {
     tapSquare(4);
     expect(page.program).toContain("board_p1_0 = ");

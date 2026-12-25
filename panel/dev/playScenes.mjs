@@ -1,12 +1,19 @@
 // playScenes.mjs: what dev/play.mjs does with each drawing of playAnswers.ts, from the first touch to the end.
 import { CIRCUIT, CONNECT, ENGINE, HEART, HEART_QUIZ, LAUNCH, LOAN, NOUGHTS } from "./playAnswers.ts";
 
+/** The two ends of a board's lowest row are level, and as far from the middle on both sides. */
+async function facesTheUser(part, assert, left, right) {
+  const [a, b] = [await part(left), await part(right)];
+  assert.ok(Math.abs(a.y - b.y) < 0.03 && Math.abs(a.x + b.x - 1) < 0.05, `the board is turned away: ${JSON.stringify([a, b])}`);
+}
+
 export const scenes = {
   noughts: {
     async play({ answer, tap, shot, wait, did, turnIs, part, page, assert }) {
       await answer(...NOUGHTS);
       await turnIs("Your turn");
       await shot("your turn");
+      await facesTheUser(part, assert, "board_c6", "board_c8");
       await tap(0.5, 0.5);
       await wait(120);
       await shot("tapped");
@@ -36,17 +43,19 @@ export const scenes = {
   },
   "connect-four": {
     dark: true,
-    async play({ answer, tap, shot, wait, did, turnIs, assert }) {
+    async play({ answer, tap, shot, wait, did, turnIs, part, assert }) {
       await answer(...CONNECT);
       await shot("empty");
+      await facesTheUser(part, assert, "board_c35", "board_c41");
       await tap(0.5, 0.35);
       await wait(250);
       await shot("falling");
       await wait(900);
       assert.deepEqual(await did(), ["played d6"]);
       await answer('play_1 = Move("d")');
-      for (const [x, reply] of [[0.57, "c"], [0.64, "f"]]) {
-        await tap(x, 0.4);
+      for (const [square, reply] of [["board_c4", "c"], ["board_c5", "f"]]) {
+        const at = await part(square);
+        await tap(at.x, at.y);
         await wait(900);
         await answer(`play_${reply} = Move("${reply}")`);
       }

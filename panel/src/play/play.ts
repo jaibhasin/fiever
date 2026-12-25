@@ -13,7 +13,7 @@
 // for an answer, and nothing else. There is no browser in here, so the tests can play whole games.
 
 import { Board, type Side } from "./board.ts";
-import { drawBoard, pieceId, squareId, squareOf } from "./boardDrawing.ts";
+import { drawBoard, pieceId, squareId, squareOf, viewOf } from "./boardDrawing.ts";
 import { inSentence, labelsIn, nameOf, reachable, wordsOf } from "./program.ts";
 import { Quiz, readQuestions } from "./quiz.ts";
 import { isRef, readCall, readState, type Value } from "./words.ts";
@@ -440,18 +440,19 @@ export class Play {
   }
 }
 
-/** Puts a board's squares and pieces where its one line was, and turns the camera to it. */
+/** Where a Figure's options are, or would be: after its list of parts. */
+const FIGURE_END = /\](?:\s*,\s*(?:\{[^{}]*\}|\w+))?\s*\)\s*$/;
+
+/** Puts a board's squares and pieces where its one line was. The view is always ours, so the board faces the user. */
 function withBoard(codes: string[], board: Board): string[] {
   const uses = new RegExp(`\\b${board.name}\\b`);
-  // Lying flat it is seen from above, and an upright one almost from the front.
-  const view = `{tilt: ${board.rules.drop ? 9 : 47}}`;
+  const view = viewOf(board);
   const inFigure = (code: string) => FIGURE.test(code) && uses.test(code);
   // The AI may put the board straight on the page, where only a Figure can hold 3D.
   const loose = !codes.some(inFigure);
   const out = codes.map((code) => {
     if (loose && nameOf(code) === "root") return code.replace(uses, `${board.name}_fig`);
-    const isPlain = inFigure(code) && (readCall(code)?.args.length ?? 3) < 3;
-    return isPlain ? code.replace(/\)\s*$/, `, ${view})`) : code;
+    return inFigure(code) ? code.replace(FIGURE_END, `], ${view})`) : code;
   });
   return [...out, ...(loose ? [`${board.name}_fig = Figure("", [${board.name}], ${view})`] : []), ...drawBoard(board)];
 }
