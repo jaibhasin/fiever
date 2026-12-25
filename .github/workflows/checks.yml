@@ -9,7 +9,7 @@ permissions:
 jobs:
   film:
     runs-on: macos-26
-    timeout-minutes: 20
+    timeout-minutes: 12
     defaults: { run: { working-directory: app } }
     steps:
       - uses: actions/checkout@v4
@@ -29,18 +29,22 @@ jobs:
           R=../panel/dev/replies
           set +e
           film() {
-            (screencapture -v -V $2 -x "$RUNNER_TEMP/$1.mov" || echo "no film") &
-            sleep 1
-            FIEVER_BUILDUP="$3" .build/debug/Fiever || true
-            wait
+            mkdir -p "$RUNNER_TEMP/$1"
+            FIEVER_FILM="$RUNNER_TEMP/$1" FIEVER_BUILDUP="$2" perl -e 'alarm 90; exec @ARGV' .build/debug/Fiever
+            python3 - "$RUNNER_TEMP/$1" <<'P'
+          import sys,os
+          d=sys.argv[1]
+          t=[l.split() for l in open(d+"/times.txt")]
+          with open(d+"/list.txt","w") as f:
+              for i,(n,at) in enumerate(t):
+                  nxt=int(t[i+1][1]) if i+1<len(t) else int(at)+100
+                  f.write(f"file '{int(n):05d}.jpg'\nduration {(nxt-int(at))/1000}\n")
+          print("BUILDUP camera", len(t), "pictures from", t[0][1], "to", t[-1][1])
+          P
+            ffmpeg -y -loglevel error -f concat -safe 0 -i "$RUNNER_TEMP/$1/list.txt" -vf "fps=60,scale=1280:-2" -c:v libx264 -crf 24 -pix_fmt yuv420p "$RUNNER_TEMP/$1.mp4"
+            ls -la "$RUNNER_TEMP/$1.mp4"
+            echo "FILM-BEGIN $1.mp4"; base64 -b 8000 -i "$RUNNER_TEMP/$1.mp4" | sed 's/^/FILM /'; echo; echo "FILM-END"
           }
-          film one 38 "$R/cards-news.txt:$R/cards-weather.txt:$R/case-compare-0.txt:$R/case-chat-0.txt"
-          film two 34 "$R/case-trip-0.txt:$R/cards-table.txt"
-          ls -la "$RUNNER_TEMP"
-          for n in one two; do
-            f="$RUNNER_TEMP/$n.mov"; [ -f "$f" ] || continue
-            ffprobe -v error -show_entries stream=width,height,avg_frame_rate,nb_frames,duration -of default=nw=1 "$f"
-            ffmpeg -y -loglevel error -i "$f" -vf "scale=1280:-2,fps=60" -c:v libx264 -crf 26 -preset slow "$RUNNER_TEMP/$n.mp4"
-            ls -la "$RUNNER_TEMP/$n.mp4"
-            echo "FILM-BEGIN $n.mp4"; base64 -b 8000 -i "$RUNNER_TEMP/$n.mp4" | sed 's/^/FILM /'; echo "FILM-END"
-          done
+          film one "$R/cards-news.txt:$R/cards-weather.txt"
+          film two "$R/case-compare-0.txt:$R/case-chat-0.txt"
+          film three "$R/case-trip-0.txt"

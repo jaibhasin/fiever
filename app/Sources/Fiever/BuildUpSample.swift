@@ -5,6 +5,7 @@
 
 import AppKit
 import FieverCore
+import ImageIO
 
 @MainActor
 enum BuildUpSample {
@@ -27,8 +28,11 @@ enum BuildUpSample {
     RunLoop.main.add(watch, forMode: .common)
     try? await Task.sleep(for: .seconds(2.5))
     print("BUILDUP \(now()) START screen \(NSScreen.main!.frame) visible \(NSScreen.main!.visibleFrame) scale \(NSScreen.main!.backingScaleFactor)")
+    let camera = ProcessInfo.processInfo.environment["FIEVER_FILM"].map { Camera(folder: URL(filePath: $0), began: began) }
+    camera?.start()
     for path in paths { await play(path, on: panel) }
-    print("BUILDUP \(now()) END")
+    camera?.stop()
+    print("BUILDUP \(now()) END \(camera?.count ?? 0) pictures")
     try? await Task.sleep(for: .seconds(1))
   }
 
@@ -90,5 +94,55 @@ enum BuildUpSample {
     guard let tiff = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: tiff),
       let jpeg = bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.85]) else { return nil }
     return ("image/jpeg", jpeg)
+  }
+}
+
+/// Pictures of our own windows, as macOS composed them, as fast as this Mac gives them. Needs no permission.
+final class Camera: @unchecked Sendable {
+  private typealias Grab = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+  private let folder: URL
+  private let began: ContinuousClock.Instant
+  private var running = false
+  private(set) var count = 0
+  private let writing = DispatchQueue(label: "write", attributes: .concurrent)
+  private let room = DispatchSemaphore(value: 12)
+  private var lines: [String] = []
+
+  init(folder: URL, began: ContinuousClock.Instant) {
+    self.folder = folder
+    self.began = began
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  }
+
+  func start() {
+    guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return print("BUILDUP no camera") }
+    let grab = unsafeBitCast(symbol, to: Grab.self)
+    running = true
+    Thread.detachNewThread { [self] in
+      while running {
+        let at = Int(began.duration(to: .now) / .milliseconds(1))
+        guard let image = grab(.infinite, 1, 0, 16)?.takeRetainedValue() else { usleep(5000); continue }
+        let n = count
+        count += 1
+        lines.append("\(n) \(at)")
+        room.wait()
+        writing.async { [self] in
+          let file = folder.appending(path: String(format: "%05d.jpg", n)) as CFURL
+          if let out = CGImageDestinationCreateWithURL(file, "public.jpeg" as CFString, 1, nil) {
+            CGImageDestinationAddImage(out, image, [kCGImageDestinationLossyCompressionQuality: 0.85] as CFDictionary)
+            CGImageDestinationFinalize(out)
+          }
+          room.signal()
+        }
+        usleep(2000)
+      }
+    }
+  }
+
+  func stop() {
+    running = false
+    usleep(100_000)
+    writing.sync(flags: .barrier) {}
+    try? lines.joined(separator: "\n").write(to: folder.appending(path: "times.txt"), atomically: true, encoding: .utf8)
   }
 }
