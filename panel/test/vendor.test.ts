@@ -10,7 +10,7 @@ describe("vendored renderer", () => {
     expect(clear).toContain("renderer.setClearColor(0, 0)");
   });
 
-  it("says which release it came from", () => {
-    expect(readme).toContain("0.1.2");
+  it("says which commit it came from", () => {
+    expect(readme).toMatch(/github\.com\/jaibhasin\/openui, commit [0-9a-f]{40}/);
   });
 });

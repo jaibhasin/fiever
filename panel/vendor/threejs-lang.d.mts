@@ -7,6 +7,8 @@ import type { ZodObject } from "zod/v4";
 export interface Renderer {
   /** Draw `program` (a possibly half-written openui-lang text). `isStreaming` false = finished. */
   update(program: string | null, isStreaming: boolean): void;
+  /** The value of an expression in the program, such as "$count" or "winner". Throws when it is invalid. */
+  read(expression: string): unknown;
   /** Release everything (WebGL, listeners, DOM). Safe to call twice. */
   dispose(): void;
 }
@@ -52,18 +54,9 @@ export function defineComponent<I>(config: {
   component: HtmlComponent<I>;
 }): Component;
 
-/** A sum the AI may write inside a statement, as in @Pow(2, 3). The order of the keys in `params` counts. */
-export interface LanguageFunction {
-  name: string;
-  description: string;
-  params: ZodObject;
-  returns: unknown;
-  fn(args: never): unknown;
-}
-
 /** The set of components the AI may use. `extend` gives a new set with more components in it. */
 export interface Library {
-  extend(extension: { components: { add: { component: Component; slots?: string[] }[] }; functions?: { add: LanguageFunction[] } }): Library;
+  extend(extension: { components: { add: { component: Component; slots?: string[] }[] } }): Library;
 }
 
 export const threeLibrary: Library;

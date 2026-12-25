@@ -1,2 +1,2 @@
 Built by scripts/update-renderer.sh. Don't edit these files by hand.
-Source: openui-threejs 0.1.2 from npm (github.com/jaibhasin/openui, packages/threejs-lang, branch feat/threejs-lang)
+Source: @openuidev/threejs-lang, github.com/jaibhasin/openui, commit 0c9ad3a72253abfdd8b73f969bf1790e090cab0b

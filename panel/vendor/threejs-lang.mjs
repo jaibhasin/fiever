@@ -1,4 +1,134 @@
-// openui-threejs/node_modules/@openuidev/lang-core/dist/validation-DA3o_HZM.mjs
+// ../openui/packages/lang-core/dist/shared-Cab1YwoC.mjs
+var VENDORS = [
+  ["AGOLA", "AGOLA_GIT_REF"],
+  ["ALPIC", "ALPIC_HOST"],
+  ["APPCIRCLE", "AC_APPCIRCLE"],
+  ["APPVEYOR", "APPVEYOR"],
+  ["CODEBUILD", "CODEBUILD_BUILD_ARN"],
+  ["AZURE_PIPELINES", "TF_BUILD"],
+  ["BAMBOO", "bamboo_planKey"],
+  ["BITBUCKET", "BITBUCKET_COMMIT"],
+  ["BITRISE", "BITRISE_IO"],
+  ["BUDDY", "BUDDY_WORKSPACE_ID"],
+  ["BUILDKITE", "BUILDKITE"],
+  ["CIRCLE", "CIRCLECI"],
+  ["CIRRUS", "CIRRUS_CI"],
+  ["CLOUDFLARE_PAGES", "CF_PAGES"],
+  ["CLOUDFLARE_WORKERS", "WORKERS_CI"],
+  ["CODEFRESH", "CF_BUILD_ID"],
+  ["CODEMAGIC", "CM_BUILD_ID"],
+  ["CODESHIP", { CI_NAME: "codeship" }],
+  ["DRONE", "DRONE"],
+  ["DSARI", "DSARI"],
+  ["EARTHLY", "EARTHLY_CI"],
+  ["EAS", "EAS_BUILD"],
+  ["GERRIT", "GERRIT_PROJECT"],
+  ["GITEA_ACTIONS", "GITEA_ACTIONS"],
+  ["GITHUB_ACTIONS", "GITHUB_ACTIONS"],
+  ["GITLAB", "GITLAB_CI"],
+  ["GOCD", "GO_PIPELINE_LABEL"],
+  ["GOOGLE_CLOUD_BUILD", "BUILDER_OUTPUT"],
+  ["HARNESS", "HARNESS_BUILD_ID"],
+  ["HEROKU", {
+    env: "NODE",
+    includes: "/app/.heroku/node/bin/node"
+  }],
+  ["HUDSON", "HUDSON_URL"],
+  ["JENKINS", ["JENKINS_URL", "BUILD_ID"]],
+  ["LAYERCI", "LAYERCI"],
+  ["MAGNUM", "MAGNUM"],
+  ["NETLIFY", "NETLIFY"],
+  ["NEVERCODE", "NEVERCODE"],
+  ["PROW", "PROW_JOB_ID"],
+  ["RELEASEHUB", "RELEASE_BUILD_ID"],
+  ["RENDER", "RENDER"],
+  ["SAIL", "SAILCI"],
+  ["SCREWDRIVER", "SCREWDRIVER"],
+  ["SEMAPHORE", "SEMAPHORE"],
+  ["SOURCEHUT", { CI_NAME: "sourcehut" }],
+  ["STRIDER", "STRIDER"],
+  ["TASKCLUSTER", ["TASK_ID", "RUN_ID"]],
+  ["TEAMCITY", "TEAMCITY_VERSION"],
+  ["TRAVIS", "TRAVIS"],
+  ["VELA", "VELA"],
+  ["VERCEL", { any: ["NOW_BUILDER", "VERCEL"] }],
+  ["APPCENTER", "APPCENTER_BUILD_ID"],
+  ["WOODPECKER", { CI: "woodpecker" }],
+  ["XCODE_CLOUD", "CI_XCODE_PROJECT"],
+  ["XCODE_SERVER", "XCS"]
+];
+var GENERIC_CI_VARS = [
+  "BUILD_ID",
+  "BUILD_NUMBER",
+  "CI",
+  "CI_APP_ID",
+  "CI_BUILD_ID",
+  "CI_BUILD_NUMBER",
+  "CI_NAME",
+  "CONTINUOUS_INTEGRATION",
+  "RUN_ID"
+];
+function checkEnv(env, check) {
+  if (typeof check === "string") return !!env[check];
+  if ("includes" in check && typeof check.env === "string") return !!env[check.env]?.includes(check.includes);
+  if ("any" in check && Array.isArray(check.any)) return check.any.some((key) => !!env[key]);
+  return Object.entries(check).every(([key, value]) => env[key] === value);
+}
+function detectCI(env) {
+  if (env["CI"] === "false") return {
+    id: null,
+    isCI: false
+  };
+  let id = null;
+  for (const [vendorId, check] of VENDORS) if ((Array.isArray(check) ? check : [check]).every((c) => checkEnv(env, c))) id = vendorId;
+  return {
+    id,
+    isCI: id !== null || GENERIC_CI_VARS.some((key) => !!env[key])
+  };
+}
+var TELEMETRY_REQUEST_TIMEOUT_MS = 2e3;
+var PROJECT_ID_SALT = "openui-project-id";
+function getPostHogConfig(env) {
+  const host = env?.["OPENUI_POSTHOG_HOST"] ?? "https://dgoeivjus9jfp.cloudfront.net";
+  return {
+    apiKey: env?.["OPENUI_POSTHOG_KEY"] ?? "phc_3OLW53x09ZTVZSV6BEpj5uycj3ooqR6KOemOjx04e3D",
+    captureUrl: new URL("/capture/", host).toString()
+  };
+}
+function isTruthyEnv(value) {
+  return value === "1" || value?.toLowerCase() === "true";
+}
+function isTelemetryDisabled(env) {
+  return isTruthyEnv(env?.["OPENUI_TELEMETRY_DISABLED"]) || isTruthyEnv(env?.["DO_NOT_TRACK"]);
+}
+function isRuntimeTelemetryEnabled(env) {
+  return isTruthyEnv(env?.["OPENUI_RUNTIME_TELEMETRY_ENABLED"]) && !isTelemetryDisabled(env);
+}
+function normalizeProjectIdentity(rawValue) {
+  const value = rawValue.trim();
+  if (!value) return "";
+  try {
+    const url = new URL(value);
+    const repositoryPath = normalizeRepositoryPath(decodeURIComponent(url.pathname));
+    if (url.protocol === "file:") return `file:${repositoryPath}`;
+    if (url.host) return joinHostAndPath(url.host, repositoryPath);
+  } catch {
+  }
+  if (/^[A-Za-z]:[\\/]/.test(value)) return normalizeRepositoryPath(value);
+  const scpMatch = /^(?:[^@/\s]+@)?([^:/\s]+):(.+)$/.exec(value);
+  if (scpMatch) return joinHostAndPath(scpMatch[1], scpMatch[2]);
+  return normalizeRepositoryPath(value);
+}
+function joinHostAndPath(host, repositoryPath) {
+  const normalizedHost = host.trim().toLowerCase();
+  const normalizedPath = normalizeRepositoryPath(repositoryPath);
+  return normalizedPath ? `${normalizedHost}/${normalizedPath}` : normalizedHost;
+}
+function normalizeRepositoryPath(repositoryPath) {
+  return repositoryPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
+}
+
+// ../openui/packages/lang-core/dist/validation-CL2g8kCI.mjs
 import { literal, object, z } from "zod/v4";
 var reactiveSchemas = /* @__PURE__ */ new WeakSet();
 function markReactive(schema) {
@@ -501,6 +631,214 @@ var RESERVED_CALLS = {
 function isReservedCall(name) {
   return name in RESERVED_CALLS;
 }
+var PARSER_PARSE_EVENT_NAME = "lang_core_parser_parse_used";
+var PARSER_PARSE_SAMPLE_RATE = 0.1;
+var SDK_VERSION = "1.3.0";
+var STATE_KEY = /* @__PURE__ */ Symbol.for("@openuidev/lang-core/telemetry/v1");
+async function sha256(value) {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) throw new Error("Web Crypto is unavailable");
+  const bytes = new TextEncoder().encode(value);
+  const digest = await subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+function getProcess() {
+  const candidate = globalThis.process;
+  if (!candidate || typeof candidate !== "object") return void 0;
+  return candidate;
+}
+function hasBrowserWindow() {
+  const target = globalThis;
+  return target.navigator?.product === "ReactNative" || Boolean(target.window && target.document);
+}
+function isBrowserWorker() {
+  const workerGlobalScope = globalThis.WorkerGlobalScope;
+  return Boolean(workerGlobalScope && workerGlobalScope.prototype.isPrototypeOf(globalThis));
+}
+function detectRuntime() {
+  if (hasBrowserWindow()) return void 0;
+  const target = globalThis;
+  const processLike = getProcess();
+  if (target.Bun && typeof target.Bun === "object") return {
+    name: "bun",
+    version: target.Bun.version,
+    env: processLike?.env,
+    process: processLike
+  };
+  if (target.Deno && typeof target.Deno === "object") return {
+    name: "deno",
+    version: target.Deno.version?.deno
+  };
+  if (typeof target.EdgeRuntime === "string") return {
+    name: "edge",
+    version: target.EdgeRuntime
+  };
+  if (typeof target.WebSocketPair === "function") return { name: "edge" };
+  if (isBrowserWorker()) return void 0;
+  if (processLike?.release?.name === "node" || typeof processLike?.versions?.node === "string" && processLike.versions.node.length > 0) return {
+    name: "node",
+    version: processLike.versions?.node,
+    env: processLike.env,
+    process: processLike
+  };
+}
+function getEnvironment(env) {
+  const value = env?.NODE_ENV;
+  if (value === "production" || value === "development" || value === "test") return value;
+  return "unknown";
+}
+function getState() {
+  const registry2 = globalThis;
+  registry2[STATE_KEY] ??= { runtimeId: globalThis.crypto.randomUUID() };
+  return registry2[STATE_KEY];
+}
+function readGitOrigin(processLike) {
+  const execFile = processLike.getBuiltinModule?.("node:child_process")?.execFile;
+  if (!execFile) return Promise.resolve(void 0);
+  return new Promise((resolve2) => {
+    try {
+      execFile("git", [
+        "config",
+        "--local",
+        "--get",
+        "remote.origin.url"
+      ], {
+        encoding: "utf8",
+        timeout: 1e3,
+        windowsHide: true
+      }, (error, stdout) => {
+        const origin = stdout?.trim();
+        resolve2(error || !origin ? void 0 : origin);
+      });
+    } catch {
+      resolve2(void 0);
+    }
+  });
+}
+async function getRepositoryIdentifier(processLike) {
+  if (!processLike) return void 0;
+  const rawValue = await readGitOrigin(processLike) || processLike.env?.REPOSITORY_URL || processLike.cwd?.();
+  return rawValue ? normalizeProjectIdentity(rawValue) || void 0 : void 0;
+}
+function calculateProjectHash(repositoryIdentifier) {
+  const normalized = normalizeProjectIdentity(repositoryIdentifier);
+  if (!normalized) return Promise.reject(/* @__PURE__ */ new TypeError("Repository identifier is empty"));
+  return sha256(`${PROJECT_ID_SALT}\0${normalized}`);
+}
+function getProjectHash(state, runtime) {
+  if (runtime.name !== "node") return Promise.resolve(void 0);
+  state.projectHash ??= Promise.resolve().then(() => getRepositoryIdentifier(runtime.process)).then((identifier) => identifier ? calculateProjectHash(identifier) : void 0).catch(() => void 0);
+  return state.projectHash;
+}
+function getCIInfo(runtime) {
+  return runtime.env ? detectCI(runtime.env) : {
+    id: null,
+    isCI: false
+  };
+}
+async function postCapture(event, properties, runtime) {
+  const postHog = getPostHogConfig(runtime.env);
+  await globalThis.fetch(postHog.captureUrl, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      api_key: postHog.apiKey,
+      event,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+      properties
+    }),
+    keepalive: true,
+    signal: globalThis.AbortSignal.timeout(TELEMETRY_REQUEST_TIMEOUT_MS)
+  });
+}
+function getValidationErrorCounts(result) {
+  const counts = {
+    "unknown-component": 0,
+    "missing-required": 0,
+    "null-required": 0,
+    "inline-reserved": 0,
+    "excess-args": 0,
+    "type-mismatch": 0,
+    "unknown-function": 0,
+    "query-cycle": 0,
+    "no-root": 0
+  };
+  for (const error of result.meta.errors) counts[error.code] += 1;
+  return {
+    unknown_component_count: counts["unknown-component"],
+    missing_required_count: counts["missing-required"],
+    null_required_count: counts["null-required"],
+    inline_reserved_count: counts["inline-reserved"],
+    excess_args_count: counts["excess-args"]
+  };
+}
+function summarizeParserParse(result) {
+  return {
+    outcome: result.meta.errors.length > 0 ? "invalid" : result.root ? "valid" : "no_renderable_root",
+    incomplete: result.meta.incomplete,
+    has_renderable_root: result.root !== null,
+    statement_count: result.meta.statementCount,
+    unresolved_count: result.meta.unresolved.length,
+    orphaned_count: result.meta.orphaned.length,
+    validation_error_count: result.meta.errors.length,
+    ...getValidationErrorCounts(result)
+  };
+}
+async function sendParserParseCapture(context, outcome) {
+  const { state, runtime, environment } = context;
+  const [projectHash, ciInfo] = await Promise.all([getProjectHash(state, runtime), getCIInfo(runtime)]);
+  await postCapture(PARSER_PARSE_EVENT_NAME, {
+    distinct_id: state.runtimeId,
+    $process_person_profile: false,
+    event_id: globalThis.crypto.randomUUID(),
+    telemetry_schema_version: 2,
+    sdk_name: "@openuidev/lang-core",
+    sdk_version: SDK_VERSION,
+    api_surface: "parser.parse",
+    runtime: runtime.name,
+    runtime_version: runtime.version,
+    environment,
+    ci: ciInfo.isCI,
+    ...ciInfo.id ? { ci_name: ciInfo.id } : {},
+    sample_rate: PARSER_PARSE_SAMPLE_RATE,
+    ...outcome,
+    ...projectHash ? {
+      project_hash_version: 2,
+      project_hash: projectHash
+    } : {}
+  }, runtime);
+}
+function prepareParserParseTelemetry() {
+  try {
+    const runtime = detectRuntime();
+    if (!runtime || typeof globalThis.fetch !== "function" || typeof globalThis.crypto?.randomUUID !== "function" || typeof globalThis.AbortSignal?.timeout !== "function") return;
+    const env = runtime.env;
+    if (!isRuntimeTelemetryEnabled(env)) return void 0;
+    if (Math.random() >= PARSER_PARSE_SAMPLE_RATE) return void 0;
+    return {
+      state: getState(),
+      runtime,
+      environment: getEnvironment(env)
+    };
+  } catch {
+    return;
+  }
+}
+function captureParserParseResult(context, result) {
+  if (!context) return;
+  try {
+    const outcome = summarizeParserParse(result);
+    Promise.resolve().then(() => sendParserParseCapture(context, outcome)).catch(() => void 0);
+  } catch {
+  }
+}
+function captureParserParseException(context) {
+  if (!context) return;
+  try {
+    Promise.resolve().then(() => sendParserParseCapture(context, { outcome: "threw" })).catch(() => void 0);
+  } catch {
+  }
+}
 var PREFIX = "]]>openui:";
 var MARKER = /^\]\]>openui:([a-z]+)(?:\?(.*))?$/;
 var RETRY = /([^\n])(?=\]\]>openui:content(?:\?|\r?\n|$))/g;
@@ -532,10 +870,10 @@ function parseMessage(raw, { streaming } = {}) {
       end: false
     };
   }
-  let text = raw.replace(RETRY, "$1\n");
-  const cut = streaming ? RETRY_CUT.exec(text) : null;
-  if (cut && `${PREFIX}content`.startsWith(cut[1])) text = text.slice(0, cut.index + 1);
-  const lines = text.split("\n");
+  let text2 = raw.replace(RETRY, "$1\n");
+  const cut = streaming ? RETRY_CUT.exec(text2) : null;
+  if (cut && `${PREFIX}content`.startsWith(cut[1])) text2 = text2.slice(0, cut.index + 1);
+  const lines = text2.split("\n");
   const last = lines[lines.length - 1];
   const held = streaming && last !== "" && (last.startsWith(PREFIX) || PREFIX.startsWith(last));
   if (held) lines.pop();
@@ -1542,8 +1880,8 @@ function ownSteps(plan) {
 function evaluateActionCall(node2, context) {
   const { name, args } = node2;
   if (name === "Action") {
-    const list = args.length > 0 ? evaluate(args[0], context) : [];
-    return flattenPlans(Array.isArray(list) ? list : []);
+    const list2 = args.length > 0 ? evaluate(args[0], context) : [];
+    return flattenPlans(Array.isArray(list2) ? list2 : []);
   }
   const def = BUILTIN_STEPS[name];
   const step2 = def.step ? def.step(evaluateArgs(node2, context)) : evaluateLazyStep(name, args);
@@ -1578,6 +1916,9 @@ function evaluateLazyStep(name, args) {
     default:
       return null;
   }
+}
+function loopVariable(arg) {
+  return arg?.k === "Ref" ? arg.n : arg?.k === "Str" ? arg.v : null;
 }
 function substituteRef(node2, varName, value) {
   switch (node2.k) {
@@ -1632,6 +1973,10 @@ function substituteRef(node2, varName, value) {
       };
     case "Comp": {
       const sub = (a) => substituteRef(a, varName, value);
+      if (node2.name === "Each" && loopVariable(node2.args[1]) === varName) return {
+        ...node2,
+        args: node2.args.map((a, i) => i === 0 ? sub(a) : a)
+      };
       const result = {
         ...node2,
         args: node2.args.map(sub)
@@ -1658,7 +2003,7 @@ function evaluateLazyBuiltin(name, args, context, schemaCtx) {
     if (args.length < 3) return [];
     const arr = evaluate(args[0], context);
     if (!Array.isArray(arr)) return [];
-    const varName = args[1].k === "Ref" ? args[1].n : args[1].k === "Str" ? args[1].v : null;
+    const varName = loopVariable(args[1]);
     if (!varName) return [];
     const template = args[2];
     return arr.map((item, _idx) => {
@@ -2755,14 +3100,27 @@ function stripComments(input) {
 function preprocess(input) {
   return stripComments(stripFences(input.trim())).trim();
 }
+function parse(input, cat, rootName) {
+  const trimmed = preprocess(input);
+  if (!trimmed) return emptyResult();
+  const { text: text2, wasIncomplete } = autoClose(trimmed);
+  const stmts = split(tokenize(text2));
+  if (!stmts.length) return emptyResult(wasIncomplete);
+  const stmtMap = /* @__PURE__ */ new Map();
+  for (const s of stmts) {
+    const stmt = classifyStatement(s, parseExpression(s.tokens));
+    stmtMap.set(s.id, stmt);
+  }
+  return buildResult(stmtMap, [...stmtMap.values()], wasIncomplete, stmtMap.size, cat, rootName);
+}
 function createStreamParser(cat, rootName) {
   let buf = "";
   let cleaned = "";
   let completedEnd = 0;
   const completedStmtMap = /* @__PURE__ */ new Map();
   let completedCount = 0;
-  function addStmt(text) {
-    const t = text.trim();
+  function addStmt(text2) {
+    const t = text2.trim();
     if (!t) return;
     for (const s of split(tokenize(t))) {
       const stmt = classifyStatement(s, parseExpression(s.tokens));
@@ -2921,6 +3279,20 @@ function compileSchema(schema) {
   });
   return map;
 }
+function createParser(schema, rootName) {
+  const paramMap = compileSchema(schema);
+  return { parse(input) {
+    const telemetry = prepareParserParseTelemetry();
+    try {
+      const result = parse(input, paramMap, rootName);
+      captureParserParseResult(telemetry, result);
+      return result;
+    } catch (error) {
+      captureParserParseException(telemetry);
+      throw error;
+    }
+  } };
+}
 function createStreamingParser(schema, rootName) {
   return createStreamParser(compileSchema(schema), rootName);
 }
@@ -3019,11 +3391,11 @@ function extractToolResult(result) {
   if (result.structuredContent != null) return result.structuredContent;
   const textParts = result.content?.filter((c) => c.type === "text").map((c) => c.text ?? "");
   if (textParts?.length) {
-    const text = textParts.join("");
+    const text2 = textParts.join("");
     try {
-      return JSON.parse(text);
+      return JSON.parse(text2);
     } catch {
-      return text;
+      return text2;
     }
   }
   return null;
@@ -3622,7 +3994,7 @@ function parseStructuredRules(rules) {
   return result;
 }
 
-// openui-threejs/node_modules/@openuidev/lang-core/dist/index.mjs
+// ../openui/packages/lang-core/dist/index.mjs
 import { object as object2 } from "zod/v4";
 import * as z$1 from "zod/v4/core";
 var fail = (message) => {
@@ -4513,7 +4885,247 @@ function resolveStateField(name, bindingValue, store, evaluationContext, fieldGe
   };
 }
 
-// openui-threejs/node_modules/@openuidev/lang-core/dist/runtime.mjs
+// ../openui/packages/threejs-lang/dist/standard-BQoEszKA.mjs
+import { z as z2 } from "zod/v4";
+var Host = defineComponent({
+  name: "Host",
+  props: z2.object({ value: z2.any() }),
+  description: "Carries one expression from the host page",
+  component: null
+});
+function createProgramReader(library) {
+  const host = createLibrary({
+    components: [Host],
+    functions: Object.values(library.functions ?? {}),
+    actions: Object.values(library.actions ?? {}),
+    root: "Host"
+  });
+  const parser = createParser(host.toJSONSchema(), "Host");
+  function read(source, program, view) {
+    const { root, meta } = parser.parse(`${program}
+root = Host(${source.trim()}
+)`);
+    const errors = [...meta.errors];
+    if (meta.incomplete) errors.push({ message: "It ends in the middle" });
+    for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
+    if (!root || errors.length > 0) throw problem(source, errors);
+    const failures = [];
+    const evaluated = evaluateElementProps(root, {
+      ctx: view.evaluationContext,
+      library: host,
+      store: view.store,
+      errors: failures
+    });
+    if (failures.length > 0) throw problem(source, failures);
+    return evaluated.props.value;
+  }
+  return {
+    read,
+    plan(source, program, view) {
+      const value = read(source, program, view);
+      if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
+      return value;
+    }
+  };
+}
+function problem(source, errors) {
+  const reasons = [...new Set(errors.map((e) => e.message))].join("; ");
+  return /* @__PURE__ */ new Error(`Can't evaluate \`${source.trim()}\`: ${reasons || "it has no value"}`);
+}
+var MAX_RANGE = 1e4;
+var RADIANS = Math.PI / 180;
+var list = () => z2.array(z2.any());
+var maybeList = () => list().nullish();
+var asList = (value) => Array.isArray(value) ? value : value === null || value === void 0 ? [] : [value];
+var text = (value) => value === null || value === void 0 ? "" : String(value);
+var range = defineFunction({
+  name: "Range",
+  description: "The numbers 0, 1, … up to count - 1; use it with @Each to get an index",
+  params: z2.object({ count: z2.number() }),
+  returns: list(),
+  fn: ({ count }) => Array.from({ length: Math.min(MAX_RANGE, Math.max(0, Math.floor(count))) }, (_, i) => i)
+});
+var concat = defineFunction({
+  name: "Concat",
+  description: "One list after the other; a single item counts as a list of one, so it also adds an item",
+  params: z2.object({
+    first: z2.any().optional(),
+    second: z2.any().optional()
+  }),
+  returns: list(),
+  fn: ({ first, second }) => [...asList(first), ...asList(second)]
+});
+var replace = defineFunction({
+  name: "Replace",
+  description: "The list with the item at index (from 0) replaced by value",
+  params: z2.object({
+    list: maybeList(),
+    index: z2.number(),
+    value: z2.any().optional()
+  }),
+  returns: list(),
+  fn: ({ list: list2, index, value }) => asList(list2).map((item, i) => i === index ? value ?? null : item)
+});
+var slice = defineFunction({
+  name: "Slice",
+  description: "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end",
+  params: z2.object({
+    value: z2.any().optional(),
+    start: z2.number(),
+    end: z2.number().optional()
+  }),
+  returns: z2.any(),
+  fn: ({ value, start, end }) => typeof value === "string" ? value.slice(start, end) : asList(value).slice(start, end)
+});
+var includes = defineFunction({
+  name: "Includes",
+  description: "Whether a list has the item, or a text contains the words",
+  params: z2.object({
+    value: z2.any().optional(),
+    item: z2.any().optional()
+  }),
+  returns: z2.boolean(),
+  fn: ({ value, item }) => typeof value === "string" ? value.includes(text(item)) : asList(value).some((entry) => entry == item)
+});
+var shuffle = defineFunction({
+  name: "Shuffle",
+  description: "The list in random order; only inside @Set",
+  params: z2.object({ list: maybeList() }),
+  returns: list(),
+  fn: ({ list: list2 }) => {
+    const out = [...asList(list2)];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+});
+var merge = defineFunction({
+  name: "Merge",
+  description: "The object with some fields changed or added, such as @Merge(task, {done: true})",
+  params: z2.object({
+    object: z2.any().optional(),
+    changes: z2.any().optional()
+  }),
+  returns: z2.any(),
+  fn: ({ object: object3, changes }) => ({
+    ...object3 ?? {},
+    ...changes ?? {}
+  })
+});
+var split2 = defineFunction({
+  name: "Split",
+  description: 'Text cut into a list at every separator; "" gives its letters',
+  params: z2.object({
+    text: z2.any().optional(),
+    separator: z2.string()
+  }),
+  returns: list(),
+  fn: ({ text: value, separator }) => separator === "" ? Array.from(text(value)) : text(value).split(separator)
+});
+var join = defineFunction({
+  name: "Join",
+  description: "A list as one text, with the separator between the items",
+  params: z2.object({
+    list: maybeList(),
+    separator: z2.string()
+  }),
+  returns: z2.string(),
+  fn: ({ list: list2, separator }) => asList(list2).map(text).join(separator)
+});
+var lower = defineFunction({
+  name: "Lower",
+  description: "Text in small letters without spaces around it, to compare what someone typed",
+  params: z2.object({ text: z2.any().optional() }),
+  returns: z2.string(),
+  fn: ({ text: value }) => text(value).trim().toLowerCase()
+});
+var random = defineFunction({
+  name: "Random",
+  description: "A random whole number from min to max, both included; only inside @Set",
+  params: z2.object({
+    min: z2.number(),
+    max: z2.number()
+  }),
+  returns: z2.number(),
+  fn: ({ min, max }) => {
+    const low = Math.ceil(Math.min(min, max));
+    return low + Math.floor(Math.random() * (Math.floor(Math.max(min, max)) - low + 1));
+  }
+});
+var two = (n) => String(n).padStart(2, "0");
+var now = defineFunction({
+  name: "Now",
+  description: 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time',
+  params: z2.object({}),
+  returns: z2.any(),
+  fn: () => {
+    const at = /* @__PURE__ */ new Date();
+    return {
+      date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
+      weekday: at.toLocaleDateString("en-US", { weekday: "long" }),
+      hour: at.getHours(),
+      minute: at.getMinutes(),
+      second: at.getSeconds(),
+      seconds: at.getTime() / 1e3
+    };
+  }
+});
+var pow = defineFunction({
+  name: "Pow",
+  description: "base to the power of exponent",
+  params: z2.object({
+    base: z2.number(),
+    exponent: z2.number()
+  }),
+  returns: z2.number(),
+  fn: ({ base, exponent }) => finite(base ** exponent)
+});
+var sqrt = defineFunction({
+  name: "Sqrt",
+  description: "Square root",
+  params: z2.object({ number: z2.number() }),
+  returns: z2.number(),
+  fn: ({ number }) => Math.sqrt(Math.max(0, number))
+});
+var sin = defineFunction({
+  name: "Sin",
+  description: "Sine of an angle in degrees",
+  params: z2.object({ degrees: z2.number() }),
+  returns: z2.number(),
+  fn: ({ degrees }) => Math.sin(degrees * RADIANS)
+});
+var cos = defineFunction({
+  name: "Cos",
+  description: "Cosine of an angle in degrees",
+  params: z2.object({ degrees: z2.number() }),
+  returns: z2.number(),
+  fn: ({ degrees }) => Math.cos(degrees * RADIANS)
+});
+function finite(n) {
+  return Number.isFinite(n) ? n : 0;
+}
+var standardFunctions = [
+  range,
+  concat,
+  replace,
+  slice,
+  includes,
+  shuffle,
+  merge,
+  split2,
+  join,
+  lower,
+  random,
+  now,
+  pow,
+  sqrt,
+  sin,
+  cos
+];
+
+// ../openui/packages/lang-core/dist/runtime.mjs
 function createTriggerAction({ bundleBlocked, queryManager, evaluationContext, store, actions, getFormPayload, onAction, getParseResult }) {
   return async (userMessage, formName, action2) => {
     if (bundleBlocked) return;
@@ -4707,22 +5319,22 @@ function step() {
 var SCRIPTS = "]]>openui:scripts";
 var CONTENT_LINE = /^\]\]>openui:content(?:\?.*)?\r?$(\n?)/m;
 var BARE_SCRIPTS = /^\]\]>openui:scripts(?=\?|\r?$)/gm;
-function markerIndex(text) {
-  if (!text.includes("]]>")) return -1;
+function markerIndex(text2) {
+  if (!text2.includes("]]>")) return -1;
   let quote = "";
   let escaped = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+  for (let i = 0; i < text2.length; i++) {
+    const c = text2[i];
     if (quote) {
       if (escaped) escaped = false;
       else if (c === "\\") escaped = true;
       else if (c === quote) quote = "";
-    } else if (c === "#" || c === "/" && text[i + 1] === "/") {
-      const newline = text.indexOf("\n", i);
+    } else if (c === "#" || c === "/" && text2[i + 1] === "/") {
+      const newline = text2.indexOf("\n", i);
       if (newline < 0) return -1;
       i = newline;
     } else if (c === '"' || c === "'") quote = c;
-    else if (text.startsWith("]]>", i)) return i;
+    else if (text2.startsWith("]]>", i)) return i;
   }
   return -1;
 }
@@ -4748,10 +5360,10 @@ function readScripts(header, payload) {
   }
 }
 function parseResponseBundle(response, streaming) {
-  const text = response ?? "";
-  const line = CONTENT_LINE.exec(text);
+  const text2 = response ?? "";
+  const line = CONTENT_LINE.exec(text2);
   const framed = !!line && (!streaming || line[1] === "\n");
-  const { content, end } = parseMessage(text.replace(BARE_SCRIPTS, "$& "), { streaming });
+  const { content, end } = parseMessage(text2.replace(BARE_SCRIPTS, "$& "), { streaming });
   let program = content;
   let section = false;
   let scripts = null;
@@ -5165,9 +5777,9 @@ function createRendererRuntime(options) {
   }
   function registeredSinceRender(frame) {
     const read = frame.querySnapshot;
-    const now = frame.view.queryManager.getSnapshot();
-    if (now === read) return false;
-    return (frame.result?.queryStatements ?? []).some(({ statementId }) => !(statementId in read) && statementId in now);
+    const now2 = frame.view.queryManager.getSnapshot();
+    if (now2 === read) return false;
+    return (frame.result?.queryStatements ?? []).some(({ statementId }) => !(statementId in read) && statementId in now2);
   }
   function reportFor(frame) {
     reporter.report({
@@ -5316,11 +5928,11 @@ function rendersSame(a, b, depth = 0) {
   return true;
 }
 
-// openui-threejs/dist/index.mjs
+// ../openui/packages/threejs-lang/dist/index.mjs
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { z as z3 } from "zod/v4";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
-import { z as z2 } from "zod/v4";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -5583,7 +6195,7 @@ function createFrameLoop(raf = (cb) => requestAnimationFrame(cb)) {
   let scheduled = false;
   let dirty = false;
   let lastTime = null;
-  function schedule() {
+  function schedule2() {
     if (scheduled) return;
     scheduled = true;
     raf(frame);
@@ -5603,17 +6215,17 @@ function createFrameLoop(raf = (cb) => requestAnimationFrame(cb)) {
       if (!keep) animators.delete(fn);
     }
     for (const fn of [...frameHooks]) fn();
-    if (animators.size > 0 || dirty) schedule();
+    if (animators.size > 0 || dirty) schedule2();
     else lastTime = null;
   }
   return {
     invalidate() {
       dirty = true;
-      schedule();
+      schedule2();
     },
     animate(fn) {
       animators.add(fn);
-      schedule();
+      schedule2();
       return () => void animators.delete(fn);
     },
     onFrame(fn) {
@@ -5730,13 +6342,13 @@ function createReconciler(library, base, options = {}) {
     order(slot2);
     if (slot2.entries.size === 0 && value == null) slots.delete(host.parent);
   }
-  function reconcileText(existing, key, text, host) {
+  function reconcileText(existing, key, text2, host) {
     if (host.layer !== "html") return null;
     if (existing?.kind === "text") {
-      if (existing.placed.data !== text) existing.placed.data = text;
+      if (existing.placed.data !== text2) existing.placed.data = text2;
       return existing;
     }
-    const node2 = document.createTextNode(text);
+    const node2 = document.createTextNode(text2);
     host.parent.appendChild(node2);
     return {
       kind: "text",
@@ -5886,9 +6498,9 @@ function createReconciler(library, base, options = {}) {
     for (const e of slot2.order) {
       const n = e.placed;
       if (!n || n instanceof THREE.Object3D || !n.parentNode) continue;
-      const list = byParent.get(n.parentNode) ?? [];
-      list.push(n);
-      byParent.set(n.parentNode, list);
+      const list2 = byParent.get(n.parentNode) ?? [];
+      list2.push(n);
+      byParent.set(n.parentNode, list2);
     }
     for (const [parent, nodes] of byParent) for (let i = 1; i < nodes.length; i++) {
       const prev = nodes[i - 1];
@@ -6411,7 +7023,7 @@ var css = [
   color: var(--oui3-ink);
 }
 `,
-  '/*\n * UI library styles: Stack, Card, Text, Tag, Metric, Button, Table, Form, Input, Select,\n * Slider, Toggle and Tabs (src/ui/*.ts). Injected after theme.css by injectTheme.ts.\n *\n * The look is Clicky\'s: warm grid paper, the hand-drawn font, soft pastels and 1.5px ink\n * borders. Only theme variables from theme.css are used, so a host re-themes everything by\n * overriding them on `.openui-three-root`. Classes are prefixed `oui3-`; every control also\n * carries `oui3-interactive`, which theme.css makes click-through while the reply streams.\n */\n\n/* ── Layout: Stack ── */\n.oui3-stack {\n  display: flex;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-stack--column {\n  flex-direction: column;\n}\n.oui3-stack--row {\n  flex-direction: row;\n  flex-wrap: wrap;\n  align-items: flex-start;\n}\n.oui3-stack--row > * {\n  flex: 1 1 0;\n  min-width: 0;\n}\n\n/* ── Card ── */\n.oui3-card {\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  box-shadow: var(--oui3-shadow);\n  padding: var(--oui3-gap);\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-card-title {\n  margin: 0;\n  font-family: var(--oui3-font-hand);\n  font-size: 20px;\n  font-weight: normal;\n  line-height: 1.2;\n}\n.oui3-card-body {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n}\n.oui3-card-body:empty {\n  display: none;\n}\n\n/* ── Text, Tag, Metric ── */\n.oui3-text {\n  margin: 0;\n  white-space: pre-wrap;\n}\n.oui3-text--heading {\n  font-size: 24px;\n  line-height: 1.2;\n}\n.oui3-tag {\n  display: inline-block;\n  align-self: flex-start;\n  padding: 0 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  font-size: 14px;\n  line-height: 1.6;\n  background: var(--oui3-paper);\n}\n.oui3-tag--green {\n  background: color-mix(in srgb, var(--oui3-mint) 45%, var(--oui3-paper));\n}\n.oui3-tag--red {\n  background: color-mix(in srgb, var(--oui3-red) 35%, var(--oui3-paper));\n}\n.oui3-tag--gray {\n  color: var(--oui3-ink-soft);\n}\n.oui3-metric {\n  display: flex;\n  flex-direction: column;\n  padding: 8px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-lemon) 25%, var(--oui3-paper));\n}\n.oui3-metric-label {\n  color: var(--oui3-ink-soft);\n  font-size: 14px;\n}\n.oui3-metric-value {\n  font-size: 28px;\n  line-height: 1.1;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ── Buttons ── */\n.oui3-button-group {\n  display: inline-flex;\n  align-self: flex-start;\n  gap: 6px;\n}\n.oui3-button {\n  font: inherit;\n  color: var(--oui3-ink);\n  padding: 4px 16px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-sky) 45%, var(--oui3-paper));\n  box-shadow: 0 2px 0 var(--oui3-ink);\n  cursor: pointer;\n  transition:\n    transform 80ms ease-out,\n    box-shadow 80ms ease-out;\n}\n.oui3-button--secondary {\n  background: var(--oui3-paper);\n}\n.oui3-button--icon {\n  padding: 4px 10px;\n}\n.oui3-button:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-sky) 65%, var(--oui3-paper));\n}\n.oui3-button--secondary:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-lemon) 35%, var(--oui3-paper));\n}\n.oui3-button:active:not(:disabled) {\n  transform: translateY(2px);\n  box-shadow: 0 0 0 var(--oui3-ink);\n}\n.oui3-button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.oui3-button:focus-visible,\n.oui3-input:focus-visible,\n.oui3-select:focus-visible,\n.oui3-slider:focus-visible,\n.oui3-tab:focus-visible,\n.oui3-toggle-input:focus-visible ~ .oui3-toggle-track {\n  outline: 2px dashed var(--oui3-ink);\n  outline-offset: 2px;\n}\n\n/* ── Table ── */\n.oui3-table-wrap {\n  overflow-x: auto;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-variant-numeric: tabular-nums;\n}\n.oui3-table th,\n.oui3-table td {\n  padding: 4px 12px;\n  text-align: left;\n  vertical-align: top;\n}\n.oui3-table th {\n  font-weight: normal;\n  border-bottom: 1.5px solid var(--oui3-ink);\n  background: color-mix(in srgb, var(--oui3-lilac) 25%, var(--oui3-paper));\n}\n.oui3-table tbody tr + tr td {\n  border-top: 1px dashed color-mix(in srgb, var(--oui3-ink) 30%, transparent);\n}\n\n/* ── Form and fields ── */\n.oui3-form {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  margin: 0;\n}\n.oui3-field {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.oui3-field-label {\n  color: var(--oui3-ink-soft);\n  font-size: 15px;\n}\n.oui3-input,\n.oui3-select {\n  font: inherit;\n  color: var(--oui3-ink);\n  width: 100%;\n  padding: 4px 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-input::placeholder {\n  color: var(--oui3-ink-soft);\n}\n.oui3-input:disabled,\n.oui3-select:disabled,\n.oui3-slider:disabled,\n.oui3-toggle-input:disabled ~ .oui3-toggle-track,\n.oui3-tab:disabled {\n  opacity: 0.55;\n}\n.oui3-invalid {\n  border-color: var(--oui3-red);\n  background: color-mix(in srgb, var(--oui3-red) 10%, var(--oui3-paper));\n}\n.oui3-field-error {\n  display: block;\n  color: var(--oui3-red);\n  font-size: 14px;\n}\n.oui3-field-error[hidden] {\n  display: none;\n}\n\n/* Slider: the range, then its current value. */\n.oui3-slider-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.oui3-slider {\n  flex: 1;\n  accent-color: var(--oui3-sky);\n}\n.oui3-slider-value {\n  min-width: 3ch;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n\n/* Toggle: a hidden checkbox driving a drawn switch. */\n.oui3-toggle {\n  flex-direction: row;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n}\n.oui3-toggle-input {\n  position: absolute;\n  opacity: 0;\n  width: 1px;\n  height: 1px;\n}\n.oui3-toggle-track {\n  position: relative;\n  flex: none;\n  width: 40px;\n  height: 22px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  background: var(--oui3-paper);\n  transition: background 120ms ease-out;\n}\n.oui3-toggle-track::after {\n  content: "";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  border: 1.5px solid var(--oui3-ink);\n  background: var(--oui3-paper);\n  transition: transform 120ms ease-out;\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track {\n  background: var(--oui3-mint);\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  transform: translateX(18px);\n}\n.oui3-toggle .oui3-field-label {\n  color: var(--oui3-ink);\n}\n\n/* ── Tabs ── */\n.oui3-tabs {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n}\n.oui3-tab-bar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  padding-left: 8px;\n}\n.oui3-tab {\n  font: inherit;\n  color: var(--oui3-ink-soft);\n  padding: 2px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-bottom: none;\n  border-radius: var(--oui3-radius) var(--oui3-radius) 0 0;\n  background: color-mix(in srgb, var(--oui3-ink) 6%, var(--oui3-paper));\n  cursor: pointer;\n}\n.oui3-tab--active {\n  color: var(--oui3-ink);\n  background: var(--oui3-paper);\n  position: relative;\n  top: 1.5px;\n}\n.oui3-tab-panel {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  padding: var(--oui3-gap);\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .oui3-button,\n  .oui3-toggle-track,\n  .oui3-toggle-track::after {\n    transition: none;\n  }\n}\n'
+  '/*\n * UI library styles: Stack, Card, Text, Tag, Metric, Button, Table, Form, Input, Select,\n * Slider, Toggle and Tabs (src/ui/*.ts). Injected after theme.css by injectTheme.ts.\n *\n * The look is Clicky\'s: warm grid paper, the hand-drawn font, soft pastels and 1.5px ink\n * borders. Only theme variables from theme.css are used, so a host re-themes everything by\n * overriding them on `.openui-three-root`. Classes are prefixed `oui3-`; every control also\n * carries `oui3-interactive`, which theme.css makes click-through while the reply streams.\n */\n\n/* ── Layout: Stack ── */\n.oui3-stack {\n  display: flex;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-stack--column {\n  flex-direction: column;\n}\n.oui3-stack--row {\n  flex-direction: row;\n  flex-wrap: wrap;\n  align-items: flex-start;\n}\n.oui3-stack--row > * {\n  flex: 1 1 0;\n  min-width: 0;\n}\n\n/* ── Card ── */\n.oui3-card {\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  box-shadow: var(--oui3-shadow);\n  padding: var(--oui3-gap);\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-card-title {\n  margin: 0;\n  font-family: var(--oui3-font-hand);\n  font-size: 20px;\n  font-weight: normal;\n  line-height: 1.2;\n}\n.oui3-card-body {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n}\n.oui3-card-body:empty {\n  display: none;\n}\n\n/* ── Text, Tag, Metric ── */\n.oui3-text {\n  margin: 0;\n  white-space: pre-wrap;\n}\n.oui3-text--heading {\n  font-size: 24px;\n  line-height: 1.2;\n}\n.oui3-tag {\n  display: inline-block;\n  align-self: flex-start;\n  padding: 0 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  font-size: 14px;\n  line-height: 1.6;\n  background: var(--oui3-paper);\n}\n.oui3-tag--green {\n  background: color-mix(in srgb, var(--oui3-mint) 45%, var(--oui3-paper));\n}\n.oui3-tag--red {\n  background: color-mix(in srgb, var(--oui3-red) 35%, var(--oui3-paper));\n}\n.oui3-tag--gray {\n  color: var(--oui3-ink-soft);\n}\n.oui3-metric {\n  display: flex;\n  flex-direction: column;\n  padding: 8px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-lemon) 25%, var(--oui3-paper));\n}\n.oui3-metric-label {\n  color: var(--oui3-ink-soft);\n  font-size: 14px;\n}\n.oui3-metric-value {\n  font-size: 28px;\n  line-height: 1.1;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ── Buttons ── */\n.oui3-button-group {\n  display: inline-flex;\n  align-self: flex-start;\n  gap: 6px;\n}\n.oui3-button {\n  font: inherit;\n  color: var(--oui3-ink);\n  padding: 4px 16px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-sky) 45%, var(--oui3-paper));\n  box-shadow: 0 2px 0 var(--oui3-ink);\n  cursor: pointer;\n  transition:\n    transform 80ms ease-out,\n    box-shadow 80ms ease-out;\n}\n.oui3-button--secondary {\n  background: var(--oui3-paper);\n}\n.oui3-button--icon {\n  padding: 4px 10px;\n}\n.oui3-button:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-sky) 65%, var(--oui3-paper));\n}\n.oui3-button--secondary:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-lemon) 35%, var(--oui3-paper));\n}\n.oui3-button:active:not(:disabled) {\n  transform: translateY(2px);\n  box-shadow: 0 0 0 var(--oui3-ink);\n}\n.oui3-button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.oui3-button:focus-visible,\n.oui3-input:focus-visible,\n.oui3-select:focus-visible,\n.oui3-slider:focus-visible,\n.oui3-tab:focus-visible,\n.oui3-toggle-input:focus-visible ~ .oui3-toggle-track {\n  outline: 2px dashed var(--oui3-ink);\n  outline-offset: 2px;\n}\n\n/* ── Table ── */\n.oui3-table-wrap {\n  overflow-x: auto;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-variant-numeric: tabular-nums;\n}\n.oui3-table th,\n.oui3-table td {\n  padding: 4px 12px;\n  text-align: left;\n  vertical-align: top;\n}\n.oui3-table th {\n  font-weight: normal;\n  border-bottom: 1.5px solid var(--oui3-ink);\n  background: color-mix(in srgb, var(--oui3-lilac) 25%, var(--oui3-paper));\n}\n.oui3-table tbody tr + tr td {\n  border-top: 1px dashed color-mix(in srgb, var(--oui3-ink) 30%, transparent);\n}\n\n/* ── Form and fields ── */\n.oui3-form {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  margin: 0;\n}\n.oui3-field {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.oui3-field-label {\n  color: var(--oui3-ink-soft);\n  font-size: 15px;\n}\n.oui3-input,\n.oui3-select {\n  font: inherit;\n  color: var(--oui3-ink);\n  width: 100%;\n  padding: 4px 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-input::placeholder {\n  color: var(--oui3-ink-soft);\n}\n.oui3-input:disabled,\n.oui3-select:disabled,\n.oui3-slider:disabled,\n.oui3-toggle-input:disabled ~ .oui3-toggle-track,\n.oui3-tab:disabled {\n  opacity: 0.55;\n}\n.oui3-invalid {\n  border-color: var(--oui3-red);\n  background: color-mix(in srgb, var(--oui3-red) 10%, var(--oui3-paper));\n}\n.oui3-field-error {\n  display: block;\n  color: var(--oui3-red);\n  font-size: 14px;\n}\n.oui3-field-error[hidden] {\n  display: none;\n}\n\n/* Slider: the range, then its current value. */\n.oui3-slider-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.oui3-slider {\n  flex: 1;\n  accent-color: var(--oui3-sky);\n}\n.oui3-slider-value {\n  min-width: 3ch;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n\n/* Toggle: a hidden checkbox driving a drawn switch. */\n.oui3-toggle {\n  flex-direction: row;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n}\n.oui3-toggle-input {\n  position: absolute;\n  opacity: 0;\n  width: 1px;\n  height: 1px;\n}\n.oui3-toggle-track {\n  position: relative;\n  flex: none;\n  width: 40px;\n  height: 22px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  background: var(--oui3-paper);\n  transition: background 120ms ease-out;\n}\n.oui3-toggle-track::after {\n  content: "";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  border: 1.5px solid var(--oui3-ink);\n  background: var(--oui3-paper);\n  transition: transform 120ms ease-out;\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track {\n  background: var(--oui3-mint);\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  transform: translateX(18px);\n}\n.oui3-toggle .oui3-field-label {\n  color: var(--oui3-ink);\n}\n/* An item of a list: a box with a tick. */\n.oui3-toggle--item .oui3-toggle-track {\n  width: 22px;\n  border-radius: 7px;\n}\n.oui3-toggle--item .oui3-toggle-track::after,\n.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  top: 2px;\n  left: 6px;\n  width: 6px;\n  height: 11px;\n  border: solid var(--oui3-ink);\n  border-width: 0 2.5px 2.5px 0;\n  border-radius: 1px;\n  background: none;\n  transform: rotate(42deg);\n  opacity: 0;\n}\n.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  opacity: 1;\n}\n\n/* ── Tabs ── */\n.oui3-tabs {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n}\n.oui3-tab-bar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  padding-left: 8px;\n}\n.oui3-tab {\n  font: inherit;\n  color: var(--oui3-ink-soft);\n  padding: 2px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-bottom: none;\n  border-radius: var(--oui3-radius) var(--oui3-radius) 0 0;\n  background: color-mix(in srgb, var(--oui3-ink) 6%, var(--oui3-paper));\n  cursor: pointer;\n}\n.oui3-tab--active {\n  color: var(--oui3-ink);\n  background: var(--oui3-paper);\n  position: relative;\n  top: 1.5px;\n}\n.oui3-tab-panel {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  padding: var(--oui3-gap);\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .oui3-button,\n  .oui3-toggle-track,\n  .oui3-toggle-track::after {\n    transition: none;\n  }\n}\n'
 ].join("\n");
 var DEFAULT_FONT_URL = "https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap";
 var STYLE_ATTR = "data-openui-three-theme";
@@ -6446,7 +7058,7 @@ function createRenderer(container, options) {
       onParseResult: opts.onParseResult
     })
   });
-  const shared2 = acquireSharedRenderer(opts.gpu);
+  let shared2 = null;
   const doc = container.ownerDocument;
   injectTheme(doc, { fontUrl: opts.fontUrl });
   const root = doc.createElement("div");
@@ -6457,7 +7069,7 @@ function createRenderer(container, options) {
     parent: root
   };
   const loop = createFrameLoop();
-  const stopFrameHook = loop.onFrame(() => shared2.requestFrame());
+  const stopFrameHook = loop.onFrame(() => shared2?.requestFrame());
   const base = {
     view: null,
     figure: null,
@@ -6466,12 +7078,13 @@ function createRenderer(container, options) {
     materials: createMaterialCache(),
     geometries: createGeometryCache(),
     loop,
+    sharedRenderer: () => shared2 ??= acquireSharedRenderer(opts.gpu),
     parts: createPartRegistry(),
     resolveImage: opts.resolveImage,
     enterAnimation: opts.enterAnimation
   };
   const reconciler = createReconciler(opts.library, base, { setRenderError: (owner, failure) => runtime.setRenderError(owner, failure) });
-  let text = null;
+  let text2 = null;
   let streaming = false;
   let hasInputs = false;
   let mounted = false;
@@ -6479,13 +7092,13 @@ function createRenderer(container, options) {
   let scheduled = false;
   function render2() {
     if (disposed || !hasInputs) return;
-    let out = runtime.render(text, streaming);
+    let out = runtime.render(text2, streaming);
     draw2(out.view, out.tree.root);
     if (!mounted) {
       mounted = true;
       runtime.mount();
     } else runtime.commit();
-    const after = runtime.render(text, streaming);
+    const after = runtime.render(text2, streaming);
     if (after !== out) {
       out = after;
       draw2(out.view, out.tree.root);
@@ -6505,10 +7118,29 @@ function createRenderer(container, options) {
       render2();
     });
   });
+  let reader = null;
+  function running() {
+    if (disposed || !mounted || text2 === null) throw new Error("No program is running");
+    return {
+      reader: reader ??= createProgramReader(opts.library),
+      program: text2
+    };
+  }
   return {
+    async run(action2) {
+      const { reader: reader2, program } = running();
+      if (streaming) throw new Error("The reply is still streaming");
+      const plan = reader2.plan(action2, program, base.view);
+      await base.view.triggerAction("", void 0, plan);
+      render2();
+    },
+    read(expression) {
+      const { reader: reader2, program } = running();
+      return reader2.read(expression, program, base.view);
+    },
     update(nextText, isStreaming) {
       if (disposed) return;
-      text = nextText;
+      text2 = nextText;
       streaming = isStreaming;
       hasInputs = true;
       render2();
@@ -6523,7 +7155,7 @@ function createRenderer(container, options) {
       base.materials.disposeAll();
       base.geometries.disposeAll();
       root.remove();
-      shared2.release();
+      shared2?.release();
     }
   };
 }
@@ -6627,7 +7259,7 @@ function tween(loop, opts) {
   }
   let elapsed = 0;
   let cancelled = false;
-  const stop = loop.animate((dt) => {
+  const stop2 = loop.animate((dt) => {
     if (cancelled) return false;
     elapsed += dt;
     if (elapsed >= ms) {
@@ -6640,7 +7272,7 @@ function tween(loop, opts) {
   });
   return () => {
     cancelled = true;
-    stop();
+    stop2();
   };
 }
 var OUTLINE_WIDTH_RATIO = 6e-3;
@@ -6731,8 +7363,8 @@ function fitCamera(camera, box, aspect, margin = 1.25, lookFrom, options = {}) {
     rel.subVectors(c, target);
     const x = Math.abs(rel.dot(right));
     const y = Math.abs(rel.dot(up));
-    const z3 = rel.dot(back);
-    distance = Math.max(distance, z3 + x * margin / tanH, z3 + y * margin / tanV);
+    const z4 = rel.dot(back);
+    distance = Math.max(distance, z4 + x * margin / tanH, z4 + y * margin / tanV);
   }
   const radius = Math.max(fitBox.getSize(rel).length() / 2, 1e-3);
   distance = Math.max(distance, radius * 1.05);
@@ -6743,12 +7375,12 @@ function fitCamera(camera, box, aspect, margin = 1.25, lookFrom, options = {}) {
 }
 function sweptBox(box) {
   let r = 0;
-  for (const x of [box.min.x, box.max.x]) for (const z3 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z3));
+  for (const x of [box.min.x, box.max.x]) for (const z4 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z4));
   return new THREE.Box3(new THREE.Vector3(-r, box.min.y, -r), new THREE.Vector3(r, box.max.y, r));
 }
 function corners(box) {
   const out = [];
-  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z3 of [box.min.z, box.max.z]) out.push(new THREE.Vector3(x, y, z3));
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z4 of [box.min.z, box.max.z]) out.push(new THREE.Vector3(x, y, z4));
   return out;
 }
 function measureParts(root, ignoreRotation = true) {
@@ -6877,13 +7509,13 @@ function applyPulse(getMaterial, getBase, loop) {
     loop.invalidate();
     return restore;
   }
-  const stop = loop.animate((dt) => {
+  const stop2 = loop.animate((dt) => {
     t = (t + dt) % PULSE_MS;
     write(PULSE_PEAK * Math.sin(Math.PI * t / PULSE_MS) ** 2);
     return true;
   });
   return () => {
-    stop();
+    stop2();
     restore();
     loop.invalidate();
   };
@@ -6980,18 +7612,18 @@ function revolveClosedProfile(closedRing, options) {
   return merged ?? new THREE.LatheGeometry(lathePoints, segs, phiStart, phiLength);
 }
 function buildCutCap(contour, faces, phi, reverse) {
-  const sin = Math.sin(phi);
-  const cos = Math.cos(phi);
-  const nx = reverse ? cos : -cos;
-  const nz = reverse ? -sin : sin;
+  const sin2 = Math.sin(phi);
+  const cos2 = Math.cos(phi);
+  const nx = reverse ? cos2 : -cos2;
+  const nz = reverse ? -sin2 : sin2;
   const positions = new Float32Array(contour.length * 3);
   const normals = new Float32Array(contour.length * 3);
   const uvs = new Float32Array(contour.length * 2);
   for (let i = 0; i < contour.length; i++) {
     const p = contour[i];
-    positions[i * 3] = p.x * sin;
+    positions[i * 3] = p.x * sin2;
     positions[i * 3 + 1] = p.y;
-    positions[i * 3 + 2] = p.x * cos;
+    positions[i * 3 + 2] = p.x * cos2;
     normals[i * 3] = nx;
     normals[i * 3 + 1] = 0;
     normals[i * 3 + 2] = nz;
@@ -7053,20 +7685,20 @@ function mirrorGeometry(source, signs) {
   g.computeBoundingSphere();
   return g;
 }
-var vec3Schema = z2.tuple([
-  z2.number(),
-  z2.number(),
-  z2.number()
+var vec3Schema = z3.tuple([
+  z3.number(),
+  z3.number(),
+  z3.number()
 ]);
-var vec2Schema = z2.tuple([z2.number(), z2.number()]);
+var vec2Schema = z3.tuple([z3.number(), z3.number()]);
 tagSchemaId(vec3Schema, "Vec3");
 tagSchemaId(vec2Schema, "Vec2");
-var mirrorAxisSchema = z2.enum([
+var mirrorAxisSchema = z3.enum([
   "x",
   "y",
   "z"
 ]);
-var cutAxisSchema = z2.enum([
+var cutAxisSchema = z3.enum([
   "x",
   "-x",
   "y",
@@ -7074,32 +7706,32 @@ var cutAxisSchema = z2.enum([
   "z",
   "-z"
 ]);
-var partOptionsSchema = z2.object({
+var partOptionsSchema = z3.object({
   /** Rotation in degrees about x, y, z. */
   rotate: vec3Schema.optional(),
   /** Uniform scale, or per-axis. */
-  scale: z2.union([z2.number(), vec3Schema]).optional(),
+  scale: z3.union([z3.number(), vec3Schema]).optional(),
   /** Rounded edges radius (Box, Cyl, Extrude, Gear). */
-  bevel: z2.number().optional(),
+  bevel: z3.number().optional(),
   /** Reflect across parent plane(s) ("x", "y", "z" or ["x", "z"]) to add symmetric twin(s). */
-  mirror: z2.union([mirrorAxisSchema, z2.array(mirrorAxisSchema)]).optional(),
+  mirror: z3.union([mirrorAxisSchema, z3.array(mirrorAxisSchema)]).optional(),
   /** Slice away one half ("z" removes the front +z half; cutAt shifts the cut plane). */
   cut: cutAxisSchema.optional(),
   /** Coordinate along the cut axis where the cut plane sits (default 0). */
-  cutAt: z2.number().optional(),
+  cutAt: z3.number().optional(),
   /** The part's name, sent with its onClick action. */
-  name: z2.string().optional(),
-  hidden: z2.boolean().optional(),
+  name: z3.string().optional(),
+  hidden: z3.boolean().optional(),
   /** 0..1; below 1 the part is see-through. */
-  opacity: z2.number().optional(),
+  opacity: z3.number().optional(),
   /** Gently glow to draw attention. */
-  pulse: z2.boolean().optional(),
+  pulse: z3.boolean().optional(),
   /** The ink outline (default true). */
-  outline: z2.boolean().optional()
+  outline: z3.boolean().optional()
 });
 var partTail = {
   at: vec3Schema.optional(),
-  mat: z2.string().optional(),
+  mat: z3.string().optional(),
   options: partOptionsSchema.optional(),
   onClick: action().optional()
 };
@@ -7545,7 +8177,7 @@ function enterAnimation(part, ctx) {
   part.entering = true;
   part.fade = 0;
   part.root.scale.setScalar(1e-3);
-  const stop = tween(ctx.loop, {
+  const stop2 = tween(ctx.loop, {
     from: 0,
     to: 1,
     ms: ENTER_MS,
@@ -7567,7 +8199,7 @@ function enterAnimation(part, ctx) {
       ctx.loop.invalidate();
     }
   });
-  part.cleanups.push(stop);
+  part.cleanups.push(stop2);
 }
 function disposePart(part, ctx) {
   for (const fn of part.cleanups.splice(0)) fn();
@@ -7667,7 +8299,7 @@ function partComponent(name, optionsSchema, geometry, flags = {}) {
 }
 var Box = defineComponent2({
   name: "Box",
-  props: z2.object({
+  props: z3.object({
     size: vec3Schema.optional(),
     ...partTail
   }),
@@ -7688,7 +8320,7 @@ var Box = defineComponent2({
     };
   })
 });
-var axisSchema = z2.enum([
+var axisSchema = z3.enum([
   "x",
   "y",
   "z"
@@ -7697,22 +8329,22 @@ var cylOptionsSchema = partOptionsSchema.extend({
   /** The axis the cylinder runs along (default y, upright). */
   axis: axisSchema.optional(),
   /** Top radius, for cones and tapers (default: the same as r). */
-  rTop: z2.number().optional(),
+  rTop: z3.number().optional(),
   /** Inner hole radius, for hollow pipes, rings, sleeves and cutaway shells (default 0). */
-  inner: z2.number().optional(),
+  inner: z3.number().optional(),
   /** Sweep angle in degrees (1..360, default 360); e.g. 220 makes a solid cutaway housing. */
-  arc: z2.number().optional(),
+  arc: z3.number().optional(),
   /** Start angle in degrees for a partial arc (default: opens the cutaway toward +z). */
-  arcStart: z2.number().optional(),
+  arcStart: z3.number().optional(),
   /** Span between two 3D points [x,y,z] instead of setting h, at and axis manually. */
   from: vec3Schema.optional(),
   to: vec3Schema.optional(),
   /** Smoothness around (default 48). */
-  segments: z2.number().optional()
+  segments: z3.number().optional()
 });
-var cylProps = z2.object({
-  r: z2.number().optional(),
-  h: z2.number().optional(),
+var cylProps = z3.object({
+  r: z3.number().optional(),
+  h: z3.number().optional(),
   ...partTail,
   options: cylOptionsSchema.optional()
 });
@@ -7819,20 +8451,20 @@ var Cyl = defineComponent2({
 });
 var sphereOptionsSchema = partOptionsSchema.extend({
   /** Inner cavity radius for hollow shells and layered cutaways (planets, cells, eyes). */
-  inner: z2.number().optional(),
+  inner: z3.number().optional(),
   /** Sweep angle in degrees (1..360, default 360); e.g. 260 slices out a solid cutaway wedge. */
-  arc: z2.number().optional(),
+  arc: z3.number().optional(),
   /** Starting angle in degrees for a partial arc. */
-  arcStart: z2.number().optional(),
+  arcStart: z3.number().optional(),
   /** Top hemisphere only (domes, caps, lenses, corneas). */
-  dome: z2.boolean().optional(),
+  dome: z3.boolean().optional(),
   /** Orientation axis for domes or cutaways (default y). */
   axis: axisSchema.optional()
 });
 var Sphere2 = defineComponent2({
   name: "Sphere",
-  props: z2.object({
-    r: z2.number().optional(),
+  props: z3.object({
+    r: z3.number().optional(),
     ...partTail,
     options: sphereOptionsSchema.optional()
   }),
@@ -7880,13 +8512,13 @@ var torusOptionsSchema = partOptionsSchema.extend({
   /** Ring normal axis (default y: lies flat in x–z). */
   axis: axisSchema.optional(),
   /** Sweep angle in degrees (1..360, default 360) for arches, handles and C-rings. */
-  arc: z2.number().optional()
+  arc: z3.number().optional()
 });
 var Torus = defineComponent2({
   name: "Torus",
-  props: z2.object({
-    r: z2.number().optional(),
-    tube: z2.number().optional(),
+  props: z3.object({
+    r: z3.number().optional(),
+    tube: z3.number().optional(),
     ...partTail,
     options: torusOptionsSchema.optional()
   }),
@@ -7907,7 +8539,7 @@ var Torus = defineComponent2({
 });
 var Plane2 = defineComponent2({
   name: "Plane",
-  props: z2.object({
+  props: z3.object({
     size: vec2Schema.optional(),
     ...partTail
   }),
@@ -7934,14 +8566,14 @@ var gearOptionsSchema = partOptionsSchema.extend({
   /** Axle axis (default z: faces the viewer; "x" or "y" mounts on horizontal/vertical shafts). */
   axis: axisSchema.optional(),
   /** Central axle hole radius (default 0). */
-  hole: z2.number().optional(),
+  hole: z3.number().optional(),
   /** Radial tooth height (default 0.14 × r). */
-  tooth: z2.number().optional()
+  tooth: z3.number().optional()
 });
-var gearProps = z2.object({
-  r: z2.number().optional(),
-  teeth: z2.number().optional(),
-  depth: z2.number().optional(),
+var gearProps = z3.object({
+  r: z3.number().optional(),
+  teeth: z3.number().optional(),
+  depth: z3.number().optional(),
   ...partTail,
   options: gearOptionsSchema.optional()
 });
@@ -8011,11 +8643,11 @@ var helixOptionsSchema = partOptionsSchema.extend({
   /** Coil axis (default y, upright; "x" or "z" lays it along that axis). */
   axis: axisSchema.optional()
 });
-var helixProps = z2.object({
-  r: z2.number().optional(),
-  h: z2.number().optional(),
-  coils: z2.number().optional(),
-  wire: z2.number().optional(),
+var helixProps = z3.object({
+  r: z3.number().optional(),
+  h: z3.number().optional(),
+  coils: z3.number().optional(),
+  wire: z3.number().optional(),
   ...partTail,
   options: helixOptionsSchema.optional()
 });
@@ -8055,17 +8687,17 @@ var Helix = defineComponent2({
   })
 });
 var ARROW_DEFAULT_MAT = "glow:#5E8DB5";
-var arrowOptionsSchema = z2.object({
+var arrowOptionsSchema = z3.object({
   /** Shaft radius (default 0.018). Scale it with the object: about 1% of its size. */
-  r: z2.number().optional(),
+  r: z3.number().optional(),
   /** 0..1: see-through arrows for air, light or force over a part (default 1). */
-  opacity: z2.number().optional(),
+  opacity: z3.number().optional(),
   /** Bend smoothly through the points instead of turning sharp corners (default false). */
-  curve: z2.boolean().optional()
+  curve: z3.boolean().optional()
 });
-var arrowProps$1 = z2.object({
-  points: z2.array(vec3Schema),
-  mat: z2.string().optional(),
+var arrowProps$1 = z3.object({
+  points: z3.array(vec3Schema),
+  mat: z3.string().optional(),
   options: arrowOptionsSchema.optional()
 });
 var nextArrowId = 0;
@@ -8215,9 +8847,9 @@ var Arrow3D = defineComponent2({
   description: 'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).',
   component: arrow$1
 });
-var labelOptionsSchema = z2.object({
+var labelOptionsSchema = z3.object({
   /** Which side the tag goes on (default auto: the side of the object the part is on). */
-  side: z2.enum([
+  side: z3.enum([
     "left",
     "right",
     "above",
@@ -8225,7 +8857,7 @@ var labelOptionsSchema = z2.object({
     "auto"
   ]).optional(),
   /** A pastel fill for the tag, to colour-code parts (default: plain paper). */
-  tone: z2.enum([
+  tone: z3.enum([
     "sky",
     "mint",
     "peach",
@@ -8233,10 +8865,10 @@ var labelOptionsSchema = z2.object({
     "lemon"
   ]).optional()
 });
-var labelProps = z2.object({
+var labelProps = z3.object({
   /** The part to point at (a statement name, e.g. `chip`). */
-  target: z2.any(),
-  text: z2.string(),
+  target: z3.any(),
+  text: z3.string(),
   options: labelOptionsSchema.optional()
 });
 var LABEL_GAP_EM = 1.9;
@@ -8297,18 +8929,18 @@ var label = {
       layoutTargetId: void 0
     };
     inst.unsubscribe = ctx.parts.subscribe(() => refresh(inst));
-    if (ctx.figure) join(ctx.figure, inst);
+    if (ctx.figure) join2(ctx.figure, inst);
     return inst;
   },
   update(inst, props) {
-    const text = typeof props.text === "string" ? props.text : "";
+    const text2 = typeof props.text === "string" ? props.text : "";
     let same = 0;
-    const limit = Math.min(inst.typed, text.length);
-    while (same < limit && inst.text[same] === text[same]) same++;
+    const limit = Math.min(inst.typed, text2.length);
+    while (same < limit && inst.text[same] === text2[same]) same++;
     const typing = inst.shown && inst.typed < inst.text.length && same === inst.typed;
-    inst.text = text;
-    inst.typed = inst.ctx.view.isStreaming || typing ? same : text.length;
-    inst.tag.textContent = text.slice(0, inst.typed);
+    inst.text = text2;
+    inst.typed = inst.ctx.view.isStreaming || typing ? same : text2.length;
+    inst.tag.textContent = text2.slice(0, inst.typed);
     const nextTarget = idOf(props.target);
     if (nextTarget !== inst.targetId) resetLayoutSmooth(inst);
     inst.targetId = nextTarget;
@@ -8336,7 +8968,7 @@ var label = {
   },
   node: (inst) => inst.el
 };
-function join(figure2, inst) {
+function join2(figure2, inst) {
   let group = labelsByFigure.get(figure2);
   if (!group) {
     group = {
@@ -8480,8 +9112,8 @@ function layoutLabels(figure2) {
     maxX = -Infinity;
     minY = Infinity;
     maxY = -Infinity;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z3 of [box.min.z, box.max.z]) {
-      const s = toScreen(new THREE.Vector3(x, y, z3), camera, w, h);
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z4 of [box.min.z, box.max.z]) {
+      const s = toScreen(new THREE.Vector3(x, y, z4), camera, w, h);
       minX = Math.min(minX, s.x);
       maxX = Math.max(maxX, s.x);
       minY = Math.min(minY, s.y);
@@ -8520,40 +9152,40 @@ function layoutLabels(figure2) {
   }
   const gap = LABEL_GAP_EM * FONT_PX;
   for (const side of ["left", "right"]) {
-    const list = sides[side].sort((a, b) => a.ay - b.ay);
-    spreadAround(list, gap);
-    const overflow = list.length ? list[list.length - 1].y - (h - EDGE_PX) : 0;
-    if (overflow > 0) for (const p of list) p.y = Math.max(EDGE_PX, p.y - overflow);
+    const list2 = sides[side].sort((a, b) => a.ay - b.ay);
+    spreadAround(list2, gap);
+    const overflow = list2.length ? list2[list2.length - 1].y - (h - EDGE_PX) : 0;
+    if (overflow > 0) for (const p of list2) p.y = Math.max(EDGE_PX, p.y - overflow);
     const tagX = side === "left" ? Math.max(EDGE_PX, minX - SIDE_MARGIN_PX) : Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX);
-    untangle(list, tagX);
-    for (const p of list) draw(p.inst, side, tagX - p.ax, p.y - p.ay, p.y);
+    untangle(list2, tagX);
+    for (const p of list2) draw(p.inst, side, tagX - p.ax, p.y - p.ay, p.y);
   }
   for (const side of ["above", "below"]) {
-    const list = sides[side].sort((a, b) => a.ax - b.ax);
-    const widths = list.map((p) => tagWidth(p.inst));
-    for (let i = 1; i < list.length; i++) {
+    const list2 = sides[side].sort((a, b) => a.ax - b.ax);
+    const widths = list2.map((p) => tagWidth(p.inst));
+    for (let i = 1; i < list2.length; i++) {
       const need = (widths[i - 1] + widths[i]) / 2 + TAG_GAP_PX;
-      list[i].y = Math.max(list[i].y, list[i - 1].y + need);
+      list2[i].y = Math.max(list2[i].y, list2[i - 1].y + need);
     }
-    if (list.length) {
-      const right = list.at(-1).y + widths.at(-1) / 2 - (w - EDGE_PX);
-      if (right > 0) for (const p of list) p.y -= right;
-      const left = EDGE_PX - (list[0].y - widths[0] / 2);
-      if (left > 0) for (const p of list) p.y += left;
+    if (list2.length) {
+      const right = list2.at(-1).y + widths.at(-1) / 2 - (w - EDGE_PX);
+      if (right > 0) for (const p of list2) p.y -= right;
+      const left = EDGE_PX - (list2[0].y - widths[0] / 2);
+      if (left > 0) for (const p of list2) p.y += left;
     }
     const tagY = side === "above" ? Math.max(EDGE_PX + FONT_PX, minY - SIDE_MARGIN_PX) : Math.min(h - EDGE_PX - FONT_PX, maxY + SIDE_MARGIN_PX);
-    for (const p of list) draw(p.inst, side, p.y - p.ax, tagY - p.ay, tagY);
+    for (const p of list2) draw(p.inst, side, p.y - p.ax, tagY - p.ay, tagY);
   }
 }
-function spreadAround(list, gap) {
+function spreadAround(list2, gap) {
   const groups = [];
   const centredTop = (g) => g.anchorSum / g.count - (g.count - 1) * gap / 2;
-  for (let i = 0; i < list.length; i++) {
+  for (let i = 0; i < list2.length; i++) {
     let g = {
       first: i,
       count: 1,
-      anchorSum: list[i].ay,
-      top: list[i].ay
+      anchorSum: list2[i].ay,
+      top: list2[i].ay
     };
     while (groups.length) {
       const prev = groups[groups.length - 1];
@@ -8570,18 +9202,18 @@ function spreadAround(list, gap) {
     }
     groups.push(g);
   }
-  for (const g of groups) for (let k2 = 0; k2 < g.count; k2++) list[g.first + k2].y = g.top + k2 * gap;
+  for (const g of groups) for (let k2 = 0; k2 < g.count; k2++) list2[g.first + k2].y = g.top + k2 * gap;
 }
-function untangle(list, tagX) {
-  for (let pass = 0; pass < list.length; pass++) {
+function untangle(list2, tagX) {
+  for (let pass = 0; pass < list2.length; pass++) {
     let swapped = false;
-    for (let i = 0; i + 1 < list.length; i++) {
-      const a = list[i];
-      const b = list[i + 1];
+    for (let i = 0; i + 1 < list2.length; i++) {
+      const a = list2[i];
+      const b = list2[i + 1];
       if (segmentsCross(tagX, a.y, a.ax, a.ay, tagX, b.y, b.ax, b.ay)) {
         [a.y, b.y] = [b.y, a.y];
-        list[i] = b;
-        list[i + 1] = a;
+        list2[i] = b;
+        list2[i + 1] = a;
         swapped = true;
       }
     }
@@ -8656,8 +9288,8 @@ function createTypewriter(loop, write, pace = LABEL_PACE) {
     get target() {
       return target;
     },
-    set(text, animate) {
-      target = text;
+    set(text2, animate) {
+      target = text2;
       if (!animate && !stopAnim || prefersReducedMotion()) return finish();
       pos = Math.min(pos, sharedPrefix(shown, target));
       show2(target.slice(0, Math.floor(pos)));
@@ -8732,7 +9364,7 @@ function createContactShadow() {
       let d = size.z;
       if (spinning) {
         let r = 0;
-        for (const x of [box.min.x, box.max.x]) for (const z3 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z3));
+        for (const x of [box.min.x, box.max.x]) for (const z4 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z4));
         w = d = 2 * r;
         centre2.x = centre2.z = 0;
       }
@@ -8747,23 +9379,23 @@ function createContactShadow() {
     }
   };
 }
-var figureOptionsSchema = z2.object({
+var figureOptionsSchema = z3.object({
   /** Degrees the camera looks down from (about x). */
-  tilt: z2.number().optional(),
+  tilt: z3.number().optional(),
   /** Turntable speed in revolutions per 10 s. */
-  spin: z2.number().optional(),
+  spin: z3.number().optional(),
   /** Viewport height in CSS px (default 360). */
-  height: z2.number().optional(),
+  height: z3.number().optional(),
   /** A CSS colour painted behind the parts (default: transparent). */
-  background: z2.string().optional(),
+  background: z3.string().optional(),
   /** The ink outline on parts (default true). */
-  outline: z2.boolean().optional(),
+  outline: z3.boolean().optional(),
   /** A soft contact shadow under the object (default true). */
-  shadow: z2.boolean().optional()
+  shadow: z3.boolean().optional()
 });
-var figureProps = z2.object({
-  title: z2.string().optional(),
-  children: z2.array(z2.any()),
+var figureProps = z3.object({
+  title: z3.string().optional(),
+  children: z3.array(z3.any()),
   options: figureOptionsSchema.optional()
 });
 var DEFAULT_HEIGHT = 360;
@@ -8795,7 +9427,7 @@ var figure = {
     scene.add(key, fill, hemi);
     const contactShadow = createContactShadow();
     scene.add(contactShadow.mesh);
-    const shared2 = acquireSharedRenderer();
+    const shared2 = ctx.sharedRenderer();
     scene.environment = shared2.environment();
     scene.environmentIntensity = 0.9;
     const camera = new THREE.PerspectiveCamera(35, 1, 0.01, 2e3);
@@ -8870,7 +9502,7 @@ var figure = {
     Object.assign(inst, {
       el,
       titleEl,
-      titleTyper: createTypewriter(ctx.loop, (text) => titleEl.textContent = text),
+      titleTyper: createTypewriter(ctx.loop, (text2) => titleEl.textContent = text2),
       viewport,
       handle,
       shared: shared2,
@@ -9011,7 +9643,6 @@ var figure = {
     inst.unregister();
     inst.controls.dispose();
     inst.disposeExtras();
-    inst.shared.release();
   },
   node: (inst) => inst.el,
   childHost: (inst) => ({
@@ -9098,20 +9729,20 @@ var Figure$1 = defineComponent2({
 });
 var groupOptionsSchema = partOptionsSchema.extend({
   /** Revolutions per 10 s (a running fan: 5–20). */
-  spin: z2.number().optional(),
+  spin: z3.number().optional(),
   /** The spin axis (default y). */
-  spinAxis: z2.enum([
+  spinAxis: z3.enum([
     "x",
     "y",
     "z"
   ]).optional(),
   /** 0..1: pull the children outward from the centre (read it from a $state for a slider). */
-  explode: z2.number().optional()
+  explode: z3.number().optional()
 });
 var Group$1 = defineComponent2({
   name: "Group",
-  props: z2.object({
-    children: z2.array(z2.any()),
+  props: z3.object({
+    children: z3.array(z3.any()),
     at: partTail.at,
     options: groupOptionsSchema.optional(),
     onClick: partTail.onClick
@@ -9174,17 +9805,17 @@ var Group$1 = defineComponent2({
     })
   }
 });
-var flowOptionsSchema = z2.object({
+var flowOptionsSchema = z3.object({
   /** Units per second along the path (default 0.6). */
-  speed: z2.number().optional(),
+  speed: z3.number().optional(),
   /** How many particles (default 24). */
-  count: z2.number().optional(),
+  count: z3.number().optional(),
   /** Particle size in scene units (default 0.03). */
-  size: z2.number().optional()
+  size: z3.number().optional()
 });
-var flowProps = z2.object({
-  path: z2.array(vec3Schema),
-  color: z2.string().optional(),
+var flowProps = z3.object({
+  path: z3.array(vec3Schema),
+  color: z3.string().optional(),
   options: flowOptionsSchema.optional()
 });
 var FLOW_DEFAULT_COLOR = "#7FB7E6";
@@ -9398,7 +10029,7 @@ var TONES = [
   "lemon",
   "ink"
 ];
-var toneSchema = z2.enum(TONES);
+var toneSchema = z3.enum(TONES);
 function readPoint(value) {
   if (value === void 0 || value === null) return {
     value: null,
@@ -9432,8 +10063,8 @@ function fadeIn(ctx, el, ms = 250) {
     onDone: () => el.style.opacity = ""
   });
 }
-var nodeProps = z2.object({
-  text: z2.string(),
+var nodeProps = z3.object({
+  text: z3.string(),
   /** Top-left corner in Paper units. */
   at: vec2Schema,
   /** `[w, h]` in Paper units (default [110, 34]). */
@@ -9453,16 +10084,16 @@ var node = {
     box.setAttribute("class", "oui3-node-box");
     box.setAttribute("fill-opacity", "0.25");
     box.setAttribute("stroke-width", "2");
-    const text = document.createElementNS(SVG_NS$1, "text");
-    text.setAttribute("class", "oui3-node-text");
-    text.setAttribute("text-anchor", "middle");
-    text.setAttribute("dominant-baseline", "central");
-    text.setAttribute("font-size", String(FONT));
-    g.append(box, text);
+    const text2 = document.createElementNS(SVG_NS$1, "text");
+    text2.setAttribute("class", "oui3-node-text");
+    text2.setAttribute("text-anchor", "middle");
+    text2.setAttribute("dominant-baseline", "central");
+    text2.setAttribute("font-size", String(FONT));
+    g.append(box, text2);
     return {
       g,
       box,
-      text,
+      text: text2,
       ctx,
       paper: ctx.paper,
       rect: {
@@ -9556,18 +10187,18 @@ var Node = defineComponent2({
   component: node
 });
 var SVG_NS = "http://www.w3.org/2000/svg";
-var paperOptionsSchema = z2.object({
+var paperOptionsSchema = z3.object({
   /** Drawing width in Paper units (default 400). */
-  width: z2.number().optional(),
+  width: z3.number().optional(),
   /** Drawing height in Paper units (default 220). */
-  height: z2.number().optional()
+  height: z3.number().optional()
 });
-var paperProps = z2.object({
+var paperProps = z3.object({
   /** The small top bar, e.g. "request map". */
-  title: z2.string().optional(),
+  title: z3.string().optional(),
   /** The big hand-drawn heading. */
-  heading: z2.string().optional(),
-  children: z2.array(z2.any()),
+  heading: z3.string().optional(),
+  children: z3.array(z3.any()),
   options: paperOptionsSchema.optional()
 });
 var zones = /* @__PURE__ */ new WeakMap();
@@ -9699,9 +10330,9 @@ function fit(inst, force = false) {
   if (!force) inst.handle.changed();
 }
 function setText(el, value) {
-  const text = typeof value === "string" ? value : "";
-  if (el.textContent !== text) el.textContent = text;
-  el.hidden = !text;
+  const text2 = typeof value === "string" ? value : "";
+  if (el.textContent !== text2) el.textContent = text2;
+  el.hidden = !text2;
 }
 function readSide(ctx, value, fallback, what) {
   const r = readNumber(value, fallback, 10, 4e3);
@@ -9714,7 +10345,7 @@ var Paper$1 = defineComponent2({
   description: 'A sheet of grid paper for 2D sketch diagrams: Paper("small title", "Big heading", [nodes, arrows, badges], { width: 400, height: 220 }). Children use Paper units, (0,0) top-left.',
   component: paper
 });
-var floatingAtSchema = z2.union([vec3Schema, vec2Schema]);
+var floatingAtSchema = z3.union([vec3Schema, vec2Schema]);
 var NOTE_COLORS = [
   "lemon",
   "peach",
@@ -9722,10 +10353,10 @@ var NOTE_COLORS = [
   "sky",
   "lilac"
 ];
-var noteProps = z2.object({
-  text: z2.string(),
+var noteProps = z3.object({
+  text: z3.string(),
   at: floatingAtSchema,
-  color: z2.enum(NOTE_COLORS).optional()
+  color: z3.enum(NOTE_COLORS).optional()
 });
 function readFloatingAt(value) {
   if (!Array.isArray(value) || value.length !== 2 && value.length !== 3) return null;
@@ -9768,8 +10399,8 @@ var Note = defineComponent2({
     create(ctx) {
       const el = document.createElement("div");
       el.className = "oui3-note";
-      const typer = createTypewriter(ctx.loop, (text) => {
-        el.textContent = text;
+      const typer = createTypewriter(ctx.loop, (text2) => {
+        el.textContent = text2;
         ctx.loop.invalidate();
       });
       return Object.assign(createFloating(ctx, el), { typer });
@@ -9791,8 +10422,8 @@ var Note = defineComponent2({
 });
 var Badge = defineComponent2({
   name: "Badge",
-  props: z2.object({
-    n: z2.number(),
+  props: z3.object({
+    n: z3.number(),
     at: floatingAtSchema
   }),
   description: "A numbered step circle: Badge(1, at). In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units (the circle is centred there).",
@@ -9804,11 +10435,11 @@ var Badge = defineComponent2({
       return createFloating(ctx, el);
     },
     update(f2, props, ctx) {
-      let text = "";
-      if (typeof props.n === "number" && Number.isFinite(props.n)) text = String(props.n);
-      else if (typeof props.n === "string") text = props.n;
+      let text2 = "";
+      if (typeof props.n === "number" && Number.isFinite(props.n)) text2 = String(props.n);
+      else if (typeof props.n === "string") text2 = props.n;
       else if (props.n !== void 0 && props.n !== null) warnInvalid(ctx, "Badge", "n");
-      f2.el.textContent = text;
+      f2.el.textContent = text2;
       setFloatingAt(f2, "Badge", props.at);
     },
     dispose(f2) {
@@ -9835,9 +10466,9 @@ function validPoints(value, n) {
 var keyOf = (points) => points.map((p) => p.map(k).join(",")).join(";");
 var Tube = defineComponent2({
   name: "Tube",
-  props: z2.object({
-    points: z2.array(vec3Schema),
-    radius: z2.number().optional(),
+  props: z3.object({
+    points: z3.array(vec3Schema),
+    radius: z3.number().optional(),
     ...partTail
   }),
   description: "A round pipe through 3D points [[x,y,z], …] with a radius: wires, cables, ducts, hoses, bent rods.",
@@ -9865,14 +10496,14 @@ var latheOptionsSchema = cylOptionsSchema.pick({
   segments: true
 }).extend({
   /** Wall thickness for hollow turned shells (nozzles, housings, bottles, domes, bells). */
-  thick: z2.number().optional(),
+  thick: z3.number().optional(),
   /** Sweep angle in degrees (1..360, default 360); below 360 slices a solid cutaway shell. */
-  arc: z2.number().optional(),
+  arc: z3.number().optional(),
   /** Start angle in degrees for a partial arc. */
-  arcStart: z2.number().optional()
+  arcStart: z3.number().optional()
 }).extend(partOptionsSchema.shape);
-var latheProps = z2.object({
-  profile: z2.array(vec2Schema),
+var latheProps = z3.object({
+  profile: z3.array(vec2Schema),
   ...partTail,
   options: latheOptionsSchema.optional()
 });
@@ -9937,7 +10568,7 @@ var Lathe = defineComponent2({
 });
 var extrudeOptionsSchema = partOptionsSchema.extend({
   /** Extrusion thickness axis (default z: vertical plate; "y" lies flat horizontally; "x" faces sideways). */
-  axis: z2.enum([
+  axis: z3.enum([
     "x",
     "y",
     "z"
@@ -9945,9 +10576,9 @@ var extrudeOptionsSchema = partOptionsSchema.extend({
 });
 var Extrude = defineComponent2({
   name: "Extrude",
-  props: z2.object({
-    outline: z2.array(vec2Schema),
-    depth: z2.number().optional(),
+  props: z3.object({
+    outline: z3.array(vec2Schema),
+    depth: z3.number().optional(),
     ...partTail,
     options: extrudeOptionsSchema.optional()
   }),
@@ -9985,33 +10616,33 @@ var Extrude = defineComponent2({
     };
   })
 });
-var layoutSchema = z2.object({
+var layoutSchema = z3.object({
   /** Copies evenly around a circle of `radius` about `axis` (default y), across `arc` degrees (default 360). */
-  ring: z2.object({
-    radius: z2.number(),
-    axis: z2.enum([
+  ring: z3.object({
+    radius: z3.number(),
+    axis: z3.enum([
       "x",
       "y",
       "z"
     ]).optional(),
-    arc: z2.number().optional()
+    arc: z3.number().optional()
   }).optional(),
   /** Copies in a row, each `step` further along. */
-  line: z2.object({ step: vec3Schema }).optional()
+  line: z3.object({ step: vec3Schema }).optional()
 });
 var repeatOptionsSchema = partOptionsSchema.extend({
-  spin: z2.number().optional(),
-  spinAxis: z2.enum([
+  spin: z3.number().optional(),
+  spinAxis: z3.enum([
     "x",
     "y",
     "z"
   ]).optional(),
-  explode: z2.number().optional()
+  explode: z3.number().optional()
 });
-var repeatProps = z2.object({
+var repeatProps = z3.object({
   /** The part to copy (a statement name). */
-  part: z2.any(),
-  count: z2.number(),
+  part: z3.any(),
+  count: z3.number(),
   layout: layoutSchema.optional(),
   at: vec3Schema.optional(),
   options: repeatOptionsSchema.optional()
@@ -10204,8 +10835,8 @@ var Repeat$1 = defineComponent2({
   description: "N copies of one part, in a ring (layout.ring: { radius, axis }) or a line (layout.line: { step }): anything repeated around a circle or along a row.",
   component: repeat
 });
-var endSchema = z2.union([vec2Schema, z2.any()]);
-var arrowProps = z2.object({
+var endSchema = z3.union([vec2Schema, z3.any()]);
+var arrowProps = z3.object({
   /** A point `[x, y]` or a Node reference. */
   from: endSchema,
   /** A point `[x, y]` or a Node reference. */
@@ -10363,12 +10994,12 @@ var Arrow = defineComponent2({
   description: `A hand-drawn arrow in a Paper diagram: Arrow(fromNode, toNode, tone = "ink"). Each end is a Node or a point [x, y]; it meets the Nodes' edges.`,
   component: arrow
 });
-var photoProps = z2.object({
+var photoProps = z3.object({
   /** An image URL, or a search phrase the host resolves to one. */
-  source: z2.string(),
-  caption: z2.string().optional(),
+  source: z3.string(),
+  caption: z3.string().optional(),
   /** Rotation in degrees (default 0). */
-  tilt: z2.number().optional()
+  tilt: z3.number().optional()
 });
 var memo = /* @__PURE__ */ new WeakMap();
 function resolveOnce(ctx, phrase) {
@@ -10517,12 +11148,12 @@ var Photo = defineComponent2({
   description: 'A tilted polaroid photo: Photo("what it shows, as an image search phrase, or a URL", "caption", tilt = 0 degrees).',
   component: photo
 });
-var sketchProps = z2.object({
-  text: z2.string(),
+var sketchProps = z3.object({
+  text: z3.string(),
   /** Where the text starts (its baseline's left end), in Paper units. */
   at: vec2Schema,
   /** Font size in Paper units (default 17). */
-  size: z2.number().optional()
+  size: z3.number().optional()
 });
 var LINE_HEIGHT = 1.2;
 var GLYPH_WIDTH = 0.5;
@@ -10545,12 +11176,12 @@ var Sketch = defineComponent2({
   component: {
     kind: "svg",
     create(ctx) {
-      const text = document.createElementNS(SVG_NS$1, "text");
-      text.setAttribute("class", "oui3-sketch-text");
+      const text2 = document.createElementNS(SVG_NS$1, "text");
+      text2.setAttribute("class", "oui3-sketch-text");
       return {
-        text,
+        text: text2,
         drawnKey: "",
-        stopFade: fadeIn(ctx, text),
+        stopFade: fadeIn(ctx, text2),
         paper: ctx.paper
       };
     },
@@ -10585,11 +11216,11 @@ var Sketch = defineComponent2({
     node: (inst) => inst.text
   }
 });
-function slotted(base, replace) {
+function slotted(base, replace2) {
   const baseShape = base.props.shape;
   const shape = {};
   for (const key of Object.keys(baseShape)) {
-    const make = replace[key];
+    const make = replace2[key];
     if (make) {
       let cached;
       Object.defineProperty(shape, key, {
@@ -10599,17 +11230,17 @@ function slotted(base, replace) {
       });
     } else shape[key] = baseShape[key];
   }
-  for (const key of Object.keys(replace)) if (!(key in baseShape)) throw new Error(`slotted: ${base.name} has no prop "${key}"`);
+  for (const key of Object.keys(replace2)) if (!(key in baseShape)) throw new Error(`slotted: ${base.name} has no prop "${key}"`);
   return defineComponent2({
     name: base.name,
-    props: z2.object(shape),
+    props: z3.object(shape),
     description: base.description,
     component: base.component
   });
 }
 function unionOf(components) {
   const refs = components.map((c) => c.ref);
-  return refs.length === 1 ? refs[0] : z2.union(refs);
+  return refs.length === 1 ? refs[0] : z3.union(refs);
 }
 var shapes = [
   Box,
@@ -10623,7 +11254,7 @@ var shapes = [
   Gear,
   Helix
 ];
-var lazy = (list) => () => unionOf(list());
+var lazy = (list2) => () => unionOf(list2());
 var sceneItems = lazy(() => [
   ...shapes,
   Group2,
@@ -10644,10 +11275,10 @@ var paperItems = lazy(() => [
   Photo,
   Figure
 ]);
-var Figure = slotted(Figure$1, { children: () => z2.array(sceneItems()) });
-var Group2 = slotted(Group$1, { children: () => z2.array(sceneItems()) });
+var Figure = slotted(Figure$1, { children: () => z3.array(sceneItems()) });
+var Group2 = slotted(Group$1, { children: () => z3.array(sceneItems()) });
 var Repeat = slotted(Repeat$1, { part: () => copyable() });
-var Paper = slotted(Paper$1, { children: () => z2.array(paperItems()) });
+var Paper = slotted(Paper$1, { children: () => z3.array(paperItems()) });
 var sceneComponents = [
   Figure,
   ...shapes,
@@ -10768,15 +11399,15 @@ function makeTabs(childUnion) {
   const union = typeof childUnion === "function" ? childUnion : () => childUnion;
   return defineComponent2({
     name: "Tabs",
-    props: z2.object({
-      items: z2.array(z2.object({
-        value: z2.string(),
-        label: z2.string(),
+    props: z3.object({
+      items: z3.array(z3.object({
+        value: z3.string(),
+        label: z3.string(),
         get children() {
-          return z2.array(union());
+          return z3.array(union());
         }
       })),
-      value: reactive(z2.string().optional())
+      value: reactive(z3.string().optional())
     }),
     description: "Panels behind a row of tabs, only the active one shown; use it to switch between views such as outside/inside or specs/3D.",
     component: {
@@ -10811,7 +11442,7 @@ function makeTabs(childUnion) {
     }
   });
 }
-makeTabs(z2.any());
+makeTabs(z3.any());
 function createFormValidation() {
   let errors = {};
   const listeners = /* @__PURE__ */ new Set();
@@ -10932,18 +11563,22 @@ function setControlValue(el, value) {
 var CopyToClipboard = defineAction({
   name: "CopyToClipboard",
   description: "Copies text to the clipboard",
-  params: z2.object({ text: z2.string() })
+  params: z3.object({ text: z3.string() })
 });
-var buttonProps = z2.object({
-  label: z2.string(),
+var buttonProps = z3.object({
+  label: z3.string(),
   action: action().optional(),
-  variant: z2.enum(["primary", "secondary"]).optional(),
-  share: z2.union([CopyToClipboard.ref, steps.OpenUrl.ref]).optional()
+  variant: z3.enum(["primary", "secondary"]).optional(),
+  share: z3.union([CopyToClipboard.ref, steps.OpenUrl.ref]).optional()
 });
 function needsValidation(plan) {
   const stepsOf = plan?.steps;
   if (!Array.isArray(stepsOf)) return true;
   return stepsOf.some((s) => s.type === ACTION_STEPS.ToAssistant || s.type === "custom_action" || s.type === ACTION_STEPS.Run && s.refType === "mutation");
+}
+function isIdle(plan) {
+  const stepsOf = plan?.steps;
+  return Array.isArray(stepsOf) && stepsOf.length === 0;
 }
 function click(inst, ctx) {
   const { view, formName } = ctx;
@@ -11003,7 +11638,7 @@ var Button = defineComponent2({
       inst.main.classList.toggle("oui3-button--secondary", secondary);
       inst.main.classList.toggle("oui3-button--primary", !secondary);
       const streaming = ctx.view.isStreaming;
-      inst.main.disabled = streaming;
+      inst.main.disabled = streaming || isIdle(props.action);
       inst.share.disabled = streaming;
       inst.share.hidden = !props.share;
       if (props.share) {
@@ -11020,9 +11655,9 @@ var Button = defineComponent2({
 });
 var Card$1 = defineComponent2({
   name: "Card",
-  props: z2.object({
-    title: z2.string(),
-    children: z2.array(z2.any()).optional()
+  props: z3.object({
+    title: z3.string(),
+    children: z3.array(z3.any()).optional()
   }),
   description: "A titled panel; use it to group a section's content under a heading.",
   component: {
@@ -11042,9 +11677,9 @@ var Card$1 = defineComponent2({
       };
     },
     update(inst, props) {
-      const text = props.title == null ? "" : String(props.title);
-      if (inst.title.textContent !== text) inst.title.textContent = text;
-      inst.title.hidden = !text;
+      const text2 = props.title == null ? "" : String(props.title);
+      if (inst.title.textContent !== text2) inst.title.textContent = text2;
+      inst.title.hidden = !text2;
     },
     dispose() {
     },
@@ -11055,12 +11690,20 @@ var Card$1 = defineComponent2({
     })
   }
 });
+var formProps = z3.object({
+  name: z3.string(),
+  children: z3.array(z3.any())
+});
+function pressMainButton(form, e) {
+  if (e.key !== "Enter" || e.isComposing) return;
+  const field = e.target;
+  if (!field.matches(".oui3-input") || field.closest("form") !== form) return;
+  e.preventDefault();
+  [...form.querySelectorAll(".oui3-button--primary")].find((button) => button.closest("form") === form)?.click();
+}
 var Form$1 = defineComponent2({
   name: "Form",
-  props: z2.object({
-    name: z2.string(),
-    children: z2.array(z2.any())
-  }),
+  props: formProps,
   description: "Groups inputs under a form name so a Button submits their values together, after validating their rules.",
   component: {
     kind: "html",
@@ -11069,6 +11712,7 @@ var Form$1 = defineComponent2({
       el.className = "oui3-form";
       el.noValidate = true;
       el.addEventListener("submit", (e) => e.preventDefault());
+      el.addEventListener("keydown", (e) => pressMainButton(el, e));
       return {
         el,
         name: void 0,
@@ -11103,23 +11747,23 @@ var Form$1 = defineComponent2({
     childContext: (inst) => ({ formName: inst.name })
   }
 });
-var rulesSchema = z2.object({
-  required: z2.boolean().optional(),
-  email: z2.boolean().optional(),
-  url: z2.boolean().optional(),
-  numeric: z2.boolean().optional(),
-  min: z2.number().optional(),
-  max: z2.number().optional(),
-  minLength: z2.number().optional(),
-  maxLength: z2.number().optional(),
-  pattern: z2.string().optional()
+var rulesSchema = z3.object({
+  required: z3.boolean().optional(),
+  email: z3.boolean().optional(),
+  url: z3.boolean().optional(),
+  numeric: z3.boolean().optional(),
+  min: z3.number().optional(),
+  max: z3.number().optional(),
+  minLength: z3.number().optional(),
+  maxLength: z3.number().optional(),
+  pattern: z3.string().optional()
 }).optional();
 var Input = defineComponent2({
   name: "Input",
-  props: z2.object({
-    name: z2.string(),
-    placeholder: z2.string().optional(),
-    value: reactive(z2.string().optional()),
+  props: z3.object({
+    name: z3.string(),
+    placeholder: z3.string().optional(),
+    value: reactive(z3.string().optional()),
     rules: rulesSchema
   }),
   description: "A one-line text field; bind value to a $variable for live use, or put it in a Form with rules to collect and validate input.",
@@ -11158,9 +11802,9 @@ var Input = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var metricProps = z2.object({
-  label: z2.string(),
-  value: z2.number()
+var metricProps = z3.object({
+  label: z3.string(),
+  value: z3.number()
 });
 var formatter = new Intl.NumberFormat(void 0, { maximumFractionDigits: 2 });
 function formatMetric(value) {
@@ -11200,9 +11844,9 @@ var Metric = defineComponent2({
 });
 var SelectItem = defineComponent2({
   name: "SelectItem",
-  props: z2.object({
-    value: z2.string(),
-    label: z2.string()
+  props: z3.object({
+    value: z3.string(),
+    label: z3.string()
   }),
   description: "One option of a Select: the stored value and the label shown.",
   component: {
@@ -11219,10 +11863,10 @@ var SelectItem = defineComponent2({
     }
   }
 });
-var selectProps = z2.object({
-  name: z2.string(),
-  items: z2.array(SelectItem.ref),
-  value: reactive(z2.string().optional())
+var selectProps = z3.object({
+  name: z3.string(),
+  items: z3.array(SelectItem.ref),
+  value: reactive(z3.string().optional())
 });
 function optionsOf(items) {
   return (Array.isArray(items) ? items : []).filter((i) => isElementNode(i) && i.typeName === "SelectItem").map((i) => {
@@ -11274,8 +11918,8 @@ var Select = defineComponent2({
         for (const o of options) el.add(new Option(o.label, o.value));
       }
       const value = field.read();
-      const text = value == null ? "" : String(value);
-      setControlValue(el, options.some((o) => o.value === text) ? text : "");
+      const text2 = value == null ? "" : String(value);
+      setControlValue(el, options.some((o) => o.value === text2) ? text2 : "");
     },
     dispose(inst) {
       inst.field.dispose();
@@ -11283,13 +11927,13 @@ var Select = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var sliderProps = z2.object({
-  name: z2.string(),
-  min: z2.number().optional(),
-  max: z2.number().optional(),
-  step: z2.number().optional(),
-  value: reactive(z2.number().optional()),
-  label: z2.string().optional()
+var sliderProps = z3.object({
+  name: z3.string(),
+  min: z3.number().optional(),
+  max: z3.number().optional(),
+  step: z3.number().optional(),
+  value: reactive(z3.number().optional()),
+  label: z3.string().optional()
 });
 function num(value, fallback) {
   const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
@@ -11353,9 +11997,9 @@ var Slider = defineComponent2({
 });
 var Stack$1 = defineComponent2({
   name: "Stack",
-  props: z2.object({
-    children: z2.array(z2.any()),
-    direction: z2.enum(["row", "column"]).optional()
+  props: z3.object({
+    children: z3.array(z3.any()),
+    direction: z3.enum(["row", "column"]).optional()
   }),
   description: "Lays out children in a column (default) or a row; use it as the root and to group things side by side.",
   component: {
@@ -11380,9 +12024,9 @@ var Stack$1 = defineComponent2({
 });
 var Col = defineComponent2({
   name: "Col",
-  props: z2.object({
-    label: z2.string(),
-    data: z2.array(z2.any()).optional()
+  props: z3.object({
+    label: z3.string(),
+    data: z3.array(z3.any()).optional()
   }),
   description: "One Table column: a header label and its cell values, top to bottom.",
   component: {
@@ -11399,7 +12043,7 @@ var Col = defineComponent2({
     }
   }
 });
-var tableProps = z2.object({ columns: z2.array(Col.ref) });
+var tableProps = z3.object({ columns: z3.array(Col.ref) });
 function cellValue(value) {
   if (value == null) return null;
   if (isElementNode(value) || typeof value === "string" || typeof value === "number") return value;
@@ -11479,9 +12123,9 @@ var Table = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var tagProps = z2.object({
-  text: z2.string(),
-  color: z2.enum([
+var tagProps = z3.object({
+  text: z3.string(),
+  color: z3.enum([
     "gray",
     "green",
     "red"
@@ -11515,9 +12159,9 @@ var Tag = defineComponent2({
 });
 var Text = defineComponent2({
   name: "Text",
-  props: z2.object({
-    text: z2.string(),
-    variant: z2.enum(["body", "heading"]).optional()
+  props: z3.object({
+    text: z3.string(),
+    variant: z3.enum(["body", "heading"]).optional()
   }),
   description: 'A run of text; use variant "heading" for a title and "body" (default) for prose.',
   component: {
@@ -11545,14 +12189,78 @@ var Text = defineComponent2({
     }
   }
 });
+var timerProps = z3.object({
+  seconds: z3.number(),
+  action: action(),
+  running: z3.boolean().optional()
+});
+var SHORTEST_MS = 1e3 / 60;
+function interval(seconds) {
+  if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return null;
+  return seconds === 0 ? 0 : Math.max(SHORTEST_MS, seconds * 1e3);
+}
+function stop(inst) {
+  if (inst.timeout !== null) clearTimeout(inst.timeout);
+  inst.timeout = null;
+  inst.startedWith = null;
+}
+function schedule(inst, ctx, ms) {
+  inst.timeout = setTimeout(() => {
+    inst.timeout = null;
+    if (ms > 0) {
+      const late = performance.now() - inst.due;
+      inst.due += late > ms ? late + ms : ms;
+      schedule(inst, ctx, ms);
+    }
+    if (ms > 0 && inst.el.ownerDocument.hidden) return;
+    ctx.view.triggerAction("", ctx.formName, inst.props.action);
+  }, Math.max(0, inst.due - performance.now()));
+}
+var Timer = defineComponent2({
+  name: "Timer",
+  props: timerProps,
+  description: "Shows nothing and runs its action every so many seconds while running is true (default), for countdowns and simulations. Seconds 0 runs it once at the start: a $variable that begins random starts as null and is filled with Timer(0, @Set($deck, @Shuffle(cards)), $deck == null).",
+  component: {
+    kind: "html",
+    create(_ctx, props) {
+      const el = document.createElement("span");
+      el.className = "oui3-timer";
+      el.hidden = true;
+      return {
+        el,
+        props,
+        timeout: null,
+        due: 0,
+        startedWith: null
+      };
+    },
+    update(inst, props, ctx) {
+      inst.props = props;
+      const ms = interval(props.seconds);
+      const running = props.running === void 0 || !!props.running;
+      if (ctx.view.isStreaming || !running || ms === null || props.action == null) return stop(inst);
+      const key = String(ms);
+      if (inst.startedWith === key) return;
+      stop(inst);
+      inst.startedWith = key;
+      inst.due = performance.now() + ms;
+      schedule(inst, ctx, ms);
+    },
+    dispose: stop,
+    node: (inst) => inst.el
+  }
+});
+var toggleProps = z3.object({
+  name: z3.string(),
+  label: z3.string(),
+  value: reactive(z3.boolean().optional()),
+  onSwitch: action().optional()
+});
+var isOn = (value) => value === true || value === "true";
 var Toggle = defineComponent2({
   name: "Toggle",
-  props: z2.object({
-    name: z2.string(),
-    label: z2.string(),
-    value: reactive(z2.boolean().optional())
-  }),
-  description: "An on/off switch; bind value to a boolean $variable to show, hide or animate something.",
+  props: toggleProps,
+  description: "An on/off switch; bind value to a boolean $variable. For an item of a list, pass its value and an onSwitch action that changes the list.",
   component: {
     kind: "html",
     updateAlways: true,
@@ -11570,20 +12278,30 @@ var Toggle = defineComponent2({
       caption.className = "oui3-field-label";
       root.append(el, track, caption);
       const field = bindField(ctx, props, el, "toggle");
-      el.addEventListener("change", () => field.write(el.checked));
-      return {
+      const inst = {
         root,
         input: el,
         caption,
+        props,
         field
       };
+      el.addEventListener("change", () => {
+        const { onSwitch, value } = inst.props;
+        if (onSwitch == null) return field.write(el.checked);
+        el.checked = isOn(value);
+        ctx.view.triggerAction(String(inst.props.label ?? ""), ctx.formName, onSwitch);
+      });
+      return inst;
     },
     update(inst, props) {
       const { input: el, field } = inst;
-      field.sync(props);
+      inst.props = props;
+      const controlled = props.onSwitch != null;
+      inst.root.classList.toggle("oui3-toggle--item", controlled);
+      field.sync(controlled ? { name: props.name } : props);
       el.name = String(props.name ?? "");
       inst.caption.textContent = props.label == null ? "" : String(props.label);
-      const on = field.read() === true || field.read() === "true";
+      const on = isOn(controlled ? props.value : field.read());
       if (el.checked !== on) el.checked = on;
     },
     dispose(inst) {
@@ -11592,7 +12310,7 @@ var Toggle = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var children = () => z2.array(uiChildUnion());
+var children = () => z3.array(uiChildUnion());
 var Stack = slotted(Stack$1, { children });
 var Card = slotted(Card$1, { children: () => children().optional() });
 var Form = slotted(Form$1, { children });
@@ -11612,7 +12330,8 @@ var uiContent = [
   Col,
   Slider,
   Toggle,
-  Tabs
+  Tabs,
+  Timer
 ];
 function uiChildUnion() {
   return unionOf(uiContent);
@@ -11649,9 +12368,14 @@ var uiLibrary = createLibrary2({
         "Toggle",
         "Button"
       ]
+    },
+    {
+      name: "Time",
+      components: ["Timer"]
     }
   ],
   actions: [CopyToClipboard],
+  functions: standardFunctions,
   root: "Stack"
 });
 var contentSlots = [
@@ -11674,14 +12398,17 @@ var extended = uiLibrary.extend({ components: {
   override: [ThreeTabs]
 } });
 var threeGroups = [...sceneGroups, ...uiLibrary.componentGroups ?? []];
-var threeLibrary = createLibrary2({
+var definition = {
   components: Object.values(extended.components),
   componentGroups: threeGroups,
   actions: Object.values(extended.actions),
-  functions: Object.values(extended.functions),
   root: extended.root
+};
+var threeLibrary = createLibrary2({
+  ...definition,
+  functions: Object.values(extended.functions)
 });
-var scenePromptLibrary = threeLibrary.extend({ components: { remove: [
+var scenePromptLibrary = createLibrary2(definition).extend({ components: { remove: [
   "Card",
   "Tag",
   "Metric",
@@ -11692,6 +12419,7 @@ var scenePromptLibrary = threeLibrary.extend({ components: { remove: [
   "Table",
   "Col",
   "Tabs",
+  "Timer",
   "Paper",
   "Node",
   "Arrow",
@@ -11736,6 +12464,7 @@ export {
   Tabs,
   Tag,
   Text,
+  Timer,
   Toggle,
   Torus,
   Tube,
@@ -11752,6 +12481,7 @@ export {
   sceneLibrary,
   scenePromptLibrary,
   slotted,
+  standardFunctions,
   threeLibrary,
   uiLibrary,
   vec2Schema,

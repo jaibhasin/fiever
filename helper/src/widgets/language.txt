@@ -1,0 +1,39 @@
+Form(name: string, children: any[]) — Groups inputs under a form name so a Button submits their values together, after validating their rules.
+Input(name: string, placeholder?: string, value?: $binding<string>, rules?: {required?: boolean, email?: boolean, url?: boolean, numeric?: boolean, min?: number, max?: number, minLength?: number, maxLength?: number, pattern?: string}) — A one-line text field; bind value to a $variable for live use, or put it in a Form with rules to collect and validate input.
+Select(name: string, items: SelectItem[], value?: $binding<string>) — A dropdown of SelectItem options; bind value to a $variable, or put it in a Form to submit the choice.
+SelectItem(value: string, label: string) — One option of a Select: the stored value and the label shown.
+Slider(name: string, min?: number, max?: number, step?: number, value?: $binding<number>, label?: string) — A range slider for a number (min 0, max 1, step 0.01 by default); bind value to a $variable to drive a 3D prop such as explode.
+Toggle(name: string, label: string, value?: $binding<boolean>, onSwitch?: ActionExpression) — An on/off switch; bind value to a boolean $variable. For an item of a list, pass its value and an onSwitch action that changes the list.
+Button(label: string, action?: ActionExpression, variant?: "primary" | "secondary", share?: @CopyToClipboard | @OpenUrl) — A clickable button that runs an action (default: sends its label to the assistant); share adds a small copy/open-link button.
+Timer(seconds: number, action: ActionExpression, running?: boolean) — Shows nothing and runs its action every so many seconds while running is true (default), for countdowns and simulations. Seconds 0 runs it once at the start: a $variable that begins random starts as null and is filled with Timer(0, @Set($deck, @Shuffle(cards)), $deck == null).
+
+@Count(array: any[]) → number — Returns array length
+@First(array: any[]) → any — Returns first element of array
+@Last(array: any[]) → any — Returns last element of array
+@Sum(numbers: number[]) → number — Sum of numeric array
+@Avg(numbers: number[]) → number — Average of numeric array
+@Min(numbers: number[]) → number — Minimum value in array
+@Max(numbers: number[]) → number — Maximum value in array
+@Sort(array: any[], field: string, direction?: "asc" | "desc") → any[] — Sort array by field. Direction: "asc" (default) or "desc"
+@Filter(array: any[], field: string, operator: "==" | "!=" | ">" | "<" | ">=" | "<=" | "contains", value: any) → any[] — Filter array by field value
+@Round(number: number | number[], decimals?: number) → number | number[] — Round to N decimal places (default 0)
+@Abs(number: number | number[]) → number | number[] — Absolute value
+@Floor(number: number | number[]) → number | number[] — Round down to nearest integer
+@Ceil(number: number | number[]) → number | number[] — Round up to nearest integer
+@Each(array: any[], varName: string, template: any) — Evaluate template for each element. varName is the loop variable — use it ONLY inside the template expression (inline). Do NOT create a separate statement for the template.
+@Range(count: number) → any[] — The numbers 0, 1, … up to count - 1; use it with @Each to get an index
+@Concat(first?: any, second?: any) → any[] — One list after the other; a single item counts as a list of one, so it also adds an item
+@Replace(list?: any[], index: number, value?: any) → any[] — The list with the item at index (from 0) replaced by value
+@Slice(value?: any, start: number, end?: number) → any — The part of a list or text from start (from 0) up to, not including, end; negative counts from the end
+@Includes(value?: any, item?: any) → boolean — Whether a list has the item, or a text contains the words
+@Shuffle(list?: any[]) → any[] — The list in random order; only inside @Set
+@Merge(object?: any, changes?: any) → any — The object with some fields changed or added, such as @Merge(task, {done: true})
+@Split(text?: any, separator: string) → any[] — Text cut into a list at every separator; "" gives its letters
+@Join(list?: any[], separator: string) → string — A list as one text, with the separator between the items
+@Lower(text?: any) → string — Text in small letters without spaces around it, to compare what someone typed
+@Random(min: number, max: number) → number — A random whole number from min to max, both included; only inside @Set
+@Now() → any — The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time
+@Pow(base: number, exponent: number) → number — base to the power of exponent
+@Sqrt(number: number) → number — Square root
+@Sin(degrees: number) → number — Sine of an angle in degrees
+@Cos(degrees: number) → number — Cosine of an angle in degrees
