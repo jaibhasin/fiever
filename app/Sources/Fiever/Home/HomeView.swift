@@ -6,6 +6,8 @@
 //   │ ┌ Fiever asks ───────────────────────────┐   │   only while a question is open
 //   │ Subagents                                     │
 //   │ (o o) Mochi  Toothbrush page   Desktop › … ⌄ │   a click opens its card (JobViews.swift)
+//   │ Your widgets                                  │   only when there are any: what the AI wrote and Fiever kept
+//   │ (Shopping list) (Noughts and crosses)         │   a click shows it again (KeptWidgets.swift)
 //   │ RECENT                                  Clear │
 //   │ 14:05  Make a landing page on my desktop      │   what the user said,
 //   │        Mochi is building it on your desktop.  │   and the words Fiever really spoke
@@ -38,6 +40,7 @@ struct HomeView: View {
         hello
         if let question = model.question { ask(question) }
         robots
+        if !model.widgets.isEmpty { widgets }
         conversation
       }
       .padding(.horizontal, 20)
@@ -197,6 +200,20 @@ struct HomeView: View {
     .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 
+  // ---- the user's own widgets ----
+
+  private var widgets: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SectionTitle("Your widgets")
+      ScrollView(.horizontal) {
+        HStack(spacing: 6) {
+          ForEach(model.widgets) { widget in WidgetChip(name: widget.name) { actions.openWidget(widget.id) } }
+        }
+      }
+      .scrollIndicators(.never)
+    }
+  }
+
   // ---- what was said ----
 
   /// Fewer while a robot's card or a question needs the room.
@@ -318,6 +335,25 @@ private struct EntryRow: View {
     if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
     if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
     return date.formatted(.dateTime.day().month(.abbreviated))
+  }
+}
+
+private struct WidgetChip: View {
+  let name: String
+  let open: () -> Void
+  @State private var hovering = false
+
+  var body: some View {
+    Button(action: open) {
+      Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.88))
+        .lineLimit(1).frame(maxWidth: 200).fixedSize()
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(.white.opacity(hovering ? 0.14 : 0.075), in: Capsule())
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .onHover { hovering = $0 }
+    .accessibilityLabel("Show \(name)")
   }
 }
 

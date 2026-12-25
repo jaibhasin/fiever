@@ -15,7 +15,7 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
-  /// The user is playing in the drawing. note: how it stands now. did: what Fiever should answer, if anything.
+  /// The user tapped a part of the drawing. note: which one. did: what Fiever should answer, once they ask.
   var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
@@ -204,11 +204,6 @@ final class DrawingPanel {
     turnStarted = false
   }
 
-  /// Fiever is quiet again. A game in which it still owes a move then makes one by itself.
-  func settled() {
-    for slot in activeSlots { windows[slot].settled() }
-  }
-
   func showPhoto(number: Int, mime: String, data: Data) {
     turnPhotos.append((number: number, mime: mime, data: data))
     for slot in activeSlots {
@@ -359,8 +354,6 @@ private final class WidgetWindow: NSPanel {
   private var movedByVoice = false
   private var compact = false
   private var lastLoneFigure = false
-  /// How often this page has asked Fiever to answer a tap.
-  private var tapsHeard = 0
   private var lastMeasuredHeight: CGFloat = initialCardHeight
   private var preferredScreen: NSScreen?
   private var anchor: CGRect?
@@ -519,11 +512,6 @@ private final class WidgetWindow: NSPanel {
 
   func finishDrawing() {
     call("window.fiever.finish()")
-  }
-
-  /// Says how many taps have arrived here, so the page knows whether one is still on its way.
-  func settled() {
-    call("window.fiever.settled(heard)", ["heard": tapsHeard])
   }
 
   func showPhoto(number: Int, mime: String, data: Data) {
@@ -686,7 +674,6 @@ extension WidgetWindow: WKScriptMessageHandler {
       }
       if let play = note["play"] as? [String: Any], let now = play["note"] as? String {
         let did = (play["did"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        if did != nil { tapsHeard += 1 }
         // A last word of a drawing the user has just closed: nobody can see it any more.
         if isVisible { onPlay(now, did) }
         return
@@ -736,7 +723,6 @@ extension WidgetWindow: WKNavigationDelegate {
   func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
     calls = []
     crashed = true
-    tapsHeard = 0
     let wasShowing = isVisible
     orderOut(nil)
     loadPage()

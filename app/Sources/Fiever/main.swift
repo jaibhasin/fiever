@@ -20,6 +20,13 @@ if let folder = ProcessInfo.processInfo.environment["FIEVER_CLIP"] {
   NSApplication.shared.run()
 }
 
+// FIEVER_WIDGET=folder runs a kept widget in its real window, then quits. Only for the GitHub build too.
+if let folder = ProcessInfo.processInfo.environment["FIEVER_WIDGET"] {
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in exit(await WidgetSample.run(to: URL(filePath: folder)) ? 0 : 1) }
+  NSApplication.shared.run()
+}
+
 // Before anything reads a setting: bring over what the app saved when it was called Fievur.
 OldName.moveOver()
 

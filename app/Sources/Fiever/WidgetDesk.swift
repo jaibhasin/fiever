@@ -1,10 +1,11 @@
 // Everything Fiever has on the screen, as one list.
 //
-// Where it fits: drawings, the video and build cards are three classes, because they work very
-// differently inside. To the user they are all just "widgets". This class is the one place that treats
-// them the same, so nothing else has to know that there are three kinds.
+// Where it fits: drawings, the user's own widgets, the video and build cards are four classes, because they
+// work very differently inside. To the user they are all just "widgets". This class is the one place that
+// treats them the same, so nothing else has to know that there are four kinds.
 //
-//   DrawingPanel ─┐                ┌─▶ windowNumbers   they may be in the AI's snapshots
+//   DrawingPanel ─┐
+//   KeptWidgets  ─┤                ┌─▶ windowNumbers   they may be in the AI's snapshots
 //   VideoPanel   ─┼── WidgetDesk ──┼─▶ list(on:)       ids, titles and places, sent with each question
 //   WidgetPanel  ─┘                └── change(_:)  ◀── "close that", "make it bigger", by voice
 //
@@ -24,23 +25,26 @@ protocol VoiceMovable: NSWindow {
 @MainActor
 final class WidgetDesk {
   private let drawing: DrawingPanel
+  private let kept: KeptWidgets
   private let video: VideoPanel
   private let live: WidgetPanel
 
-  init(drawing: DrawingPanel, video: VideoPanel, live: WidgetPanel) {
+  init(drawing: DrawingPanel, kept: KeptWidgets, video: VideoPanel, live: WidgetPanel) {
     self.drawing = drawing
+    self.kept = kept
     self.video = video
     self.live = live
   }
 
   /// The windows of every open widget, as macOS numbers them.
   var windowNumbers: [Int] {
-    drawing.visibleWindowNumbers + [video, live].filter(\.isVisible).map(\.windowNumber)
+    drawing.visibleWindowNumbers + kept.windowNumbers + [video, live].filter(\.isVisible).map(\.windowNumber)
   }
 
   /// Every open widget, with its place on `display` (a screen's frame) if it is there.
   func list(on display: CGRect?) -> [OpenWidget] {
     var all = drawing.openParts.map { ($0.widget, $0.frame) }
+    all += kept.open.map { ($0.widget, $0.window.frame) }
     if let open = video.open { all.append((open, video.frame)) }
     all += live.open.map { ($0, live.frame) }  // the cards share one window
     return all.map { widget, frame in
@@ -81,6 +85,7 @@ final class WidgetDesk {
   private func close(_ id: String) {
     if id == "video" { return video.closeVideo() }
     if let slot = slot(of: id) { return drawing.close(slot: slot) }
+    if let own = keptWindow(id) { return kept.close(own.widget.id) }
     live.close(id)
   }
 
@@ -110,13 +115,15 @@ final class WidgetDesk {
     var liveDone = false
     for widget in chosen {
       let size = change.applied(to: widget.size)
-      let isCard = widget.id != "video" && slot(of: widget.id) == nil
+      let isCard = isBuildCard(widget.id)
       if size == widget.size || (isCard && liveDone) { continue }
       changed = true
       if widget.id == "video" {
         video.resize(to: size)
       } else if let slot = slot(of: widget.id) {
         drawing.resize(slot: slot, to: size)
+      } else if let own = keptWindow(widget.id) {
+        own.resize(to: size)
       } else {
         live.resize(to: size)
         liveDone = true
@@ -128,10 +135,16 @@ final class WidgetDesk {
   /// The windows these widgets are in, each once.
   private func windows(of chosen: [OpenWidget]) -> [any VoiceMovable] {
     var all: [any VoiceMovable] = chosen.compactMap { slot(of: $0.id) }.map { drawing.window(slot: $0) }
+    all += chosen.compactMap { keptWindow($0.id) }
     if chosen.contains(where: { $0.id == "video" }) { all.append(video) }
-    if chosen.contains(where: { $0.id != "video" && slot(of: $0.id) == nil }) { all.append(live) }
+    if chosen.contains(where: { isBuildCard($0.id) }) { all.append(live) }
     return all
   }
+
+  private func isBuildCard(_ id: String) -> Bool { id != "video" && slot(of: id) == nil && keptWindow(id) == nil }
+
+  /// The window of one of the user's own widgets. Nil for the other kinds.
+  private func keptWindow(_ id: String) -> KeptWindow? { kept.open.first { $0.widget.id == id }?.window }
 
   /// "drawing:2" is the drawing's second window, slot 1. Nil for the other kinds.
   private func slot(of id: String) -> Int? {
