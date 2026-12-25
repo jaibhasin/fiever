@@ -121,6 +121,7 @@ jobs:
       # A list written by hand in the AI's place: shown, typed into, put away, and brought back.
       - name: Use a widget in its real window
         run: |
+          npm ci --prefix ../helper --no-audit --no-fund --loglevel=error
           node ../helper/dev/print-widget.ts todo > "$RUNNER_TEMP/todo.txt"
           FIEVER_WIDGET="$RUNNER_TEMP/widget" FIEVER_PANEL=../panel/dist FIEVER_PROGRAM="$RUNNER_TEMP/todo.txt" swift run Fiever
         timeout-minutes: 3

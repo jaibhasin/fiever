@@ -219,11 +219,12 @@ and fills in missing parts as they arrive. What has to be added:
 - the position on screen of each part, so the cursor can point at it
 - a **new prompt** for this project (the existing one was written for a demo and is not a guide here)
 
-### Playing in it (added 24 December 2026)
+### Asking about a part, and widgets to use (added 26 December 2026)
 
-A 3D answer can react to taps and sliders. The page answers each touch at once and keeps the true state of a game.
-Fiever hears about the touches that deserve an answer, and changes the same scene in its reply. Ideas, rules, cost and
-limits are in [playable 3D](playable-3d.md).
+A tap on a part of a 3D answer lights it up and offers **Ask about the turbine**.
+
+Things to use, such as a to-do list, a game or a calculator, are widgets of their own. The AI writes each one when it
+is asked for, and Fiever keeps it with what is in it. How that works, and its limits, are in [widgets](widgets.md).
 
 ### What it shows, and when
 
@@ -382,7 +383,7 @@ With every question it sees the tools that are used most:
 | Subagents: `start_job`, `check_jobs`, `stop_job`, `answer_subagent` | Start, check, stop and answer background subagents |
 | `open_tools` | Opens the groups below |
 
-`open_tools` lists seven **groups** with one line each, and the agent opens the ones a request needs, with their tools
+`open_tools` lists eight **groups** with one line each, and the agent opens the ones a request needs, with their tools
 and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 
 | Group | What is in it |
@@ -394,6 +395,7 @@ and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 | `video` | Find and play YouTube videos |
 | `widgets` | Close, move and resize Fiever's own drawings, video and build cards, and pause the video |
 | `memory` | Remember something when you ask |
+| `make_widget` | How to write a widget that can be used and kept. A guide, with no tools |
 
 ```
 "did Priya reply?" ──▶ open_tools(["mail"]) ──▶ search_mail("from:priya") ──▶ the answer

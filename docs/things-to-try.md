@@ -13,16 +13,21 @@ New to Fiever? Hold **Control + Option**, say one of these, then let go.
 After a 3D answer, point at the notch. The answer is in the list with a small picture: the arrow beside it saves a
 video of it, with the voice and captions, to Downloads.
 
-## Play in the 3D
+On any 3D answer, tap a part and press **Ask about** to hear about it.
 
-Touch it and it answers. How it works is in [playable 3D](playable-3d.md), and there are
-[many more ideas](playable-3d-ideas.md).
+## Have it make you a widget
 
-- "Let's play noughts and crosses, hard mode." Tap a square, or say "put mine in the middle." Connect four works too.
-- "Help me learn the parts of the heart." Tap the part it asks for. What you miss comes back.
-- "Let me control the throttle of a jet engine." Guess the thrust first, then slide.
-- "Compare a 50 lakh loan at 8.5 and 9.5 percent, with sliders."
-- On any 3D answer, tap a part and press **Ask about** to hear about it.
+Ask for something you want to use, and Fiever writes it on the spot. Nothing is ready-made. How it works is in
+[widgets](widgets.md).
+
+- "Make me a to-do list." Type into it, or say, "Add milk and eggs."
+- "Let's play noughts and crosses."
+- "Quiz me on the French Revolution."
+- "Make something where I can play with gravity and see how a ball bounces."
+- "Hide it." Later: "Show me my to-do list." Everything is still in it.
+- "Make the text bigger, and sort it by date." It changes, and keeps what is in it.
+
+They all wait in the notch's home, under **Your widgets**.
 
 ## Show it what you mean
 
@@ -33,7 +38,7 @@ Keep holding the keys, then press and drag on the trackpad to circle something o
 
 ## Move things around by voice
 
-Drawings, the video and build cards are all widgets. You can drag them, or just say it.
+Drawings, your own widgets, the video and build cards can all move. You can drag them, or just say it.
 
 - "Play a video about knots." Then: "Put it on the right", "Make it bigger", "Pause", "Close it."
 - Circle an empty part of the screen and say, "Move the map here."

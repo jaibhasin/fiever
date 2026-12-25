@@ -8,12 +8,15 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
   During a guided walkthrough it also looks once after each step. To place the circle, your Mac
   itself reads the screen for the button's words. That picture is never sent or saved. At no other time.
 - Your question goes to OpenAI or Anthropic with at most five snapshots. They are never saved on your Mac.
-- Fiever's own windows are left out too, except its widgets: drawings, the video and build cards. So you can ask
+- Fiever's own windows are left out too, except its widgets: drawings, your own widgets, the video and build cards. So you can ask
   about them. A short list of the open ones (a video's title, a repository's name, where they are) goes with each
   spoken question, also when snapshots are off, because Fiever opened them itself.
-- When you play in a drawing, a move ("played b2"), the result of a quiz, or a press on **Ask** goes to OpenAI or
-  Anthropic with how the drawing stands, as words and with no snapshot. They are never saved. Quiz answers, sliders and
-  switches by themselves send nothing.
+- Widgets that Fiever wrote for you are files on your Mac, with what you put in them, in `~/Library/Application
+  Support/Fiever/widgets/`. Using one sends nothing. With a spoken question, OpenAI or Anthropic gets the names of
+  your widgets, and everything in those that are open or that you name, so that "add milk" can work. So don't keep
+  a password in one. A deleted widget's file is removed after 7 days.
+- A press on **Ask about** in a drawing, or on a button in a widget that asks Fiever, goes to OpenAI or Anthropic
+  with the drawing or the widget, as words and with no snapshot. It is never saved.
 - Apps under **Never show these apps** in Settings are left out of every snapshot. Password managers
   are on that list from the start.
 - The menu bar is never in a snapshot, because it names the app in front. While an app on that list

@@ -73,6 +73,21 @@
         listening: (name, on) => windows.get(name).lastChild.classList.toggle("on", on),
         frame: (name) => windows.get(name).firstChild,
       };
+
+      // widget-desk.html?tried: the widgets that the real model wrote last (helper/dev/try-widgets.ts), all at once.
+      if (location.search === "?tried") {
+        document.body.style.overflow = "auto";
+        fetch("/tried.json").then((r) => r.json()).then(async (tried) => {
+          const columns = Math.max(1, Math.floor(innerWidth / 416));
+          const bottoms = Array(columns).fill(0);
+          for (const { name, program, state } of tried) {
+            const column = bottoms.indexOf(Math.min(...bottoms));
+            await desk.show({ name, program, state: JSON.stringify(state), x: column * 416, y: bottoms[column] });
+            await later(400);
+            bottoms[column] += desk.frame(name).offsetHeight;
+          }
+        });
+      }
     </script>
   </body>
 </html>
