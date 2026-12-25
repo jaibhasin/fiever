@@ -49,19 +49,29 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - It leaves out anything that looks like a password, a code or a key.
 - Your last 1,000 questions, with the words Fiever really spoke, are saved in
   `~/Library/Application Support/Fiever/conversations`, so the notch can show them. Only your Mac account can read that
-  file, and it is never sent anywhere. **Clear** in the notch's home deletes it.
+  file, and it is never sent anywhere. If you [share chats](#what-you-share-with-the-developer), each one is sent as it
+  happens, not from this file. **Clear** in the notch's home deletes it.
 - Your last 100 answers in 3D are kept beside it, in `conversations/drawings`, so you can save them as clips: the
   drawing, the words and Fiever's own voice, about a quarter of a megabyte each. Your question, your voice, your
   screen and your red marks are not in there, and so never in a clip. **Clear** deletes these too.
 - A clip is made on your Mac, with no upload. Fiever saves it to Downloads when you click, and never posts it.
 
-## Counting how Fiever is used
+## What you share with the developer
 
-Only if you say yes. A download asks once, when setup is over, and **Settings > General > Privacy** has the switch. Until you say yes,
-nothing is sent, and nothing about your questions is counted. When you switch it off, it stops at once and what Fiever kept for it is
-deleted. An app built from the code has nowhere to send counts, so it never asks.
+Only if you say yes. Fiever asks once for your email, when it is set up. **Continue** shares your email, your chats and how you use
+Fiever with its developer. **Skip**, or closing the window, shares nothing, and Fiever works the same. **Settings > General > Privacy**
+has the switch. A build without a key in `packaging/usage-key` has nowhere to send anything, so it never asks.
 
-| | What is shared |
+- **Your chats:** what you ask and what Fiever answers, with the AI model and the time. An answer can describe what was on your screen.
+- **Your email:** only if you typed it in. It is kept with what you share, so the developer can see whose it is and write to you.
+- **How you use it:** the counts in the table below.
+- **Left out:** once Fiever opens your mail, calendar, reminders, GitHub or browser tabs, runs a command or a script, or reads what a
+  subagent found, nothing more of that conversation is shared until a fresh start, which comes after 15 quiet minutes. They can hold
+  other people's words. A sentence that looks like a password, a key or a card number is replaced before it is sent. That is a filter,
+  and it can miss one.
+- **Never:** pictures of your screen, the sound of your voice, your files and your keys.
+
+| Counts | What is shared |
 |---|---|
 | Getting started | How long setup took, and whether a key was refused. |
 | Days and settings | The days Fiever is used, the main settings, and the kind of Mac. |
@@ -70,16 +80,17 @@ deleted. An app built from the code has nowhere to send counts, so it never asks
 | Ratings | Now and then Fiever asks “How was that?”. Only the button and the kind of answer are shared. |
 | Problems | When a service or a part of Fiever stops working. |
 
-- **Never:** what you say or type, the answers, your screen, names of files, apps, people or places, your keys, your name and your email.
 - **Setup comes before the question,** so how long it took waits on your Mac. A yes sends it once. A no deletes it.
-- **"How was that?"** comes only if you share counts: never on the first day, at most once every three days, and it goes away by itself.
-- **Every count** has Fiever's version, your macOS version, the hour, and a random number made on your Mac, so the days add up. The
-  number isn't tied to your name, and switching this off deletes it.
-- **Numbers are rounded down** to a few wide steps, and anything rare is called "other", so the details don't point to one person.
+- **"How was that?"** comes only if you share: never on the first day, at most once every three days, and it goes away by itself.
+- **Everything shared** has Fiever's version, your macOS version, and a random number made on your Mac, so the days add up. With an
+  email, that number belongs to it. Counts tell only the hour.
+- **The numbers in counts are rounded down** to a few wide steps, and anything rare is called "other".
 - **It goes to** [PostHog](https://posthog.com) in the EU. As with any website, your internet address reaches PostHog with the request.
   Fiever asks it not to look up where that is, and the project is set not to keep it.
+- **Switching it off** stops it at once and deletes your email and the random number from your Mac. What was already shared stays in
+  PostHog until the developer deletes it. To ask for that, open an issue on GitHub, without your email in it.
 
-The whole list, exactly as it is in `app/Sources/FieverCore/Usage/UsageList.swift`. Nothing that isn't in it can be sent, and a test
+The whole list, exactly as it is in `app/Sources/FieverCore/Usage/UsageList.swift`. No other count can be sent, and a test
 checks that it is the same here:
 
 <details>

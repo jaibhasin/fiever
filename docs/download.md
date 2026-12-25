@@ -78,16 +78,18 @@ Then `packaging/make-dmg.sh` makes the real **Fiever**, sends it to Apple, waits
 GitHub's own build stays a trial copy. Signing there would mean keeping the certificate in GitHub's secrets, which isn't worth it
 while one person makes the releases.
 
-## Counting how it is used
+## What people share
 
-The download can ask people whether it may count how they use it ([what is counted](privacy.md#counting-how-fiever-is-used)). It asks
-only if it was built with a key:
+Fiever can ask people for their email, and then shares their chats and how they use it
+([what exactly](privacy.md#what-you-share-with-the-developer)). It asks only if it was built with a key:
 
-1. Make a free account at [eu.posthog.com](https://eu.posthog.com), so the counts stay in the EU, and one project called Fiever.
+1. Make a free account at [eu.posthog.com](https://eu.posthog.com), so everything stays in the EU, and one project called Fiever.
 2. In **Settings > Project > Privacy**, check that **IP data capture** is off. `docs/privacy.md` promises that.
-3. Copy the project key, which starts with `phc_`, into your `.env` as `FIEVER_USAGE_KEY=phc_…`. It never goes into Git.
+3. Put the project key, which starts with `phc_`, on a line of its own in `packaging/usage-key`, and commit it. This kind of key can
+   only add data, so it may be public. Never put a `phx_` key there: it can read everything.
 
-`packaging/make-dmg.sh` puts it in the app. GitHub's own build has no key, so trial copies from there count nothing.
+`packaging/make-dmg.sh` and `scripts/make-app.sh` put it in the app, so people who clone the repository are asked too. To try things
+without mixing them into the real data, put the key of another project in your `.env` as `FIEVER_USAGE_KEY`. It goes first.
 
 [usage.md](usage.md) lists the dashboards to make, and the question each one answers.
 

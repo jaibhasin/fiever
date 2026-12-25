@@ -90,7 +90,8 @@ scripts/make-app.sh
 open build/Fiever.app
 ```
 
-Allow Microphone, Accessibility and Screen Recording when macOS asks, then reopen the app.
+Allow Microphone, Accessibility and Screen Recording when macOS asks, then reopen the app. It also asks once for your email. You can
+skip that; [here is what it shares](docs/privacy.md#what-you-share-with-the-developer).
 
 That app runs only on the Mac that built it. `packaging/make-dmg.sh` makes `build/Fiever.dmg` for any Mac with Apple silicon
 and macOS 26, with nothing else to install ([how it works](docs/download.md)).
