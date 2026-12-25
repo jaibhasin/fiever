@@ -114,6 +114,7 @@
       "type": "turn.stats", "turnId": "t1", "heardMs": 410, "read": 12400, "saved": 9000, "written": 820, "pictures": 1,
       "lookups": 2, "language": "Hindi and English"
     },
+    { "type": "turn.said", "turnId": "t1", "question": "How does a jet engine work?", "reply": "It squeezes air and burns fuel in it." },
     { "type": "turn.stats", "turnId": "t1", "read": 0, "saved": 0, "written": 0, "pictures": 0, "lookups": 0 },
     { "type": "turn.transcribed", "turnId": "t1" },
     { "type": "turn.speech", "turnId": "t1", "line": 0, "pcm": "AAEC/w==" },

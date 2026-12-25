@@ -146,6 +146,7 @@ private enum Field: String, CodingKey {
   case options, entries
   case item, windows, widgets
   case service, key, result
+  case question, reply
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
 
@@ -468,6 +469,8 @@ public enum HelperMessage: Equatable, Sendable {
   case usage(UsageNote)
   /// What one answer took to make. It comes just before the turn's last message.
   case turnStats(turnId: String, TurnStats)
+  /// A question and its answer, to share only if the user said yes. Private ones never come (turn.ts).
+  case turnSaid(turnId: String, question: String, reply: String)
   case turnDone(turnId: String)
   /// Nothing was said.
   case turnEmpty(turnId: String)
@@ -505,6 +508,7 @@ extension HelperMessage: Codable {
     case notice
     case usage
     case turnStats = "turn.stats"
+    case turnSaid = "turn.said"
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
     case turnFailed = "turn.failed"
@@ -573,6 +577,9 @@ extension HelperMessage: Codable {
     case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .usage, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
     case .turnStats: self = .turnStats(turnId: turnId, try TurnStats(from: decoder))
+    case .turnSaid:
+      self = .turnSaid(
+        turnId: turnId, question: try box.decode(String.self, forKey: .question), reply: try box.decode(String.self, forKey: .reply))
     case .turnQuestion:
       self = .turnQuestion(
         turnId: turnId, text: try box.decode(String.self, forKey: .text),
@@ -654,6 +661,10 @@ extension HelperMessage: Codable {
     case .usage(let note):
       try start(.usage, nil)
       try note.encode(to: encoder)
+    case .turnSaid(let turnId, let question, let reply):
+      try start(.turnSaid, turnId)
+      try box.encode(question, forKey: .question)
+      try box.encode(reply, forKey: .reply)
     case .turnStats(let turnId, let stats):
       try start(.turnStats, turnId)
       try stats.encode(to: encoder)

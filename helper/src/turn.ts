@@ -55,6 +55,7 @@ import { isCanvas, readCanvas } from "./drawing/canvas.ts";
 import type { Box } from "./drawing/canvas.ts";
 import { CardTiming } from "./drawing/timing.ts";
 import type { Placed } from "./drawing/timing.ts";
+import { looksSecret } from "./memory/secrets.ts";
 import { plain } from "./note.ts";
 import { languageOf, outcomeOf } from "./measure.ts";
 import type { Outcome, TurnStats } from "./measure.ts";
@@ -65,7 +66,7 @@ import type { ScreenInfo } from "./screen.ts";
 import { mayNeedOpening, NOTE_FOR_THE_ANSWER, Opening } from "./opening.ts";
 import type { OpeningAsk } from "./opening.ts";
 import { ReplySplitter } from "./reply.ts";
-import { guardAfterReading, heldKey, READS_OUTSIDE } from "./abilities/outside.ts";
+import { guardAfterReading, heldKey, READS_OUTSIDE, READS_PRIVATE } from "./abilities/outside.ts";
 import type { ReplyPart } from "./reply.ts";
 import { readAhead, unlessAborted, withTimeLimit } from "./streams.ts";
 import type { DownloadPhoto, FindSightPhoto } from "./photos.ts";
@@ -149,6 +150,8 @@ export interface TurnDeps {
   used?(what: { tool: string; went: Outcome; ms: number } | { service: Service; problem: Problem }): void;
   /** What a question's answer took to make, just before its last message. For the same counts. */
   measured?(turnId: string, stats: TurnStats): void;
+  /** A question and its answer that may be shared: nothing private in it. The app asks the user first. */
+  shared?(chat: { turnId: string; question: string; reply: string }): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
   /** Timings only, in milliseconds since turn.end. Never pass text or sound here. */
@@ -214,6 +217,8 @@ interface Turn {
   /** The spoken line of every pen stroke sent this turn. */
   penLines: number[];
   stats: TurnStats;
+  /** It opened private things itself. A fresh start in the middle of it doesn't change that. */
+  isPrivate?: boolean;
   /** Set for a walkthrough step: what the user did. Such a turn has no words and no sound to hear. */
   walk?: WalkReport;
 }
@@ -231,6 +236,8 @@ export class TurnRunner {
   private photos = new AbortController();
   /** The last turn read outside words, and what it held for the user's yes. See abilities/outside.ts. */
   private lastReadOutside = false;
+  /** Private things were opened in this conversation, so none of it is shared until a fresh start. */
+  private isPrivate = false;
   private lastHeld: string[] = [];
   /** The tool groups the last answer used, because the next question is often about the same thing. */
   private lastUsed = new Set<GroupName>();
@@ -369,6 +376,7 @@ export class TurnRunner {
     this.drawing.clear();
     this.results.forget();
     this.lastReadOutside = false;
+    this.isPrivate = false;
     this.lastHeld = [];
     this.lastUsed.clear();
   }
@@ -493,6 +501,7 @@ export class TurnRunner {
     turn.stop.abort();
     // A walkthrough step is not a conversation: its goal and steps live in walk/guide.ts instead.
     if (turn.walk) return;
+    this.share(turn, heard);
     this.remember({
       turnId: turn.id,
       question: turn.question,
@@ -502,6 +511,20 @@ export class TurnRunner {
       readOutside: turn.readOutside === true,
       ...(turn.card ? { card: true } : {}),
       ...(turn.opening?.text ? { opened: true } : {}),
+    });
+  }
+
+  /**
+   * Hand the app this question and answer. It sends them on only if the user said yes to that. Private
+   * conversations stop here, and so do answers to a card, which can hold what a command printed.
+   */
+  private share(turn: Turn, heard: number): void {
+    if (this.isPrivate || turn.isPrivate || turn.card || turn.jobId || !turn.question) return;
+    const safe = (text: string) => (looksSecret(text) ? "[left out: looks private]" : text);
+    this.deps.shared?.({
+      turnId: turn.id,
+      question: safe(turn.question).slice(0, 2000),
+      reply: turn.lines.slice(0, heard).map(safe).join(" ").slice(0, 4000),
     });
   }
 
@@ -848,6 +871,8 @@ export class TurnRunner {
           this.deps.log(`held ${name} after reading outside text`, 0);
           return { id, text: held };
         }
+        // Before it runs, so an answer that is cut off meanwhile isn't shared either.
+        if (READS_PRIVATE.has(name)) this.isPrivate = turn.isPrivate = true;
         const startedAt = performance.now();
         const text = await runAbility(this.deps.abilities, { name, input }, context, ({ service, problem }) =>
           this.deps.used?.({ service, problem }),

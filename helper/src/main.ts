@@ -319,6 +319,7 @@ const runner = new TurnRunner({
   noteAboutNow: () => noteAboutNow(new Date(), region, city),
   send,
   used: (what) => send({ type: "usage", ...what }),
+  shared: (chat) => send({ type: "turn.said", ...chat }),
   measured: (turnId, stats) => send({ type: "turn.stats", turnId, ...stats }),
   log: (event, ms) => log(`${event} ${Math.round(ms)} ms`),
 });

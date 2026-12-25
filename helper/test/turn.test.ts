@@ -1263,6 +1263,45 @@ describe("looking things up in the middle of an answer", () => {
     ]);
   });
 
+  it("shares a question and its answer, without anything that looks like a password", async () => {
+    const shared: unknown[] = [];
+    const t = setup({ shared: (chat) => void shared.push(chat) });
+    const first = await t.ask("a", "What is an engine?");
+    first.call.reply.push("It turns fuel into motion.").end();
+    await first.over;
+    const second = await t.ask("b", "My password is hunter2024");
+    second.call.reply.push("Got it.").end();
+    await second.over;
+    expect(shared).toEqual([
+      { turnId: "a", question: "What is an engine?", reply: "It turns fuel into motion." },
+      { turnId: "b", question: "[left out: looks private]", reply: "Got it." },
+    ]);
+  });
+
+  it("shares nothing once private things were opened, until a fresh start", async () => {
+    const shared: { turnId: string }[] = [];
+    const t = setup({ shared: (chat) => void shared.push(chat) });
+    const { ability, runs } = finder();
+    t.abilities.push({ ...ability, name: "read_mail" });
+    const first = await t.ask("a", "What did Priya write?");
+    first.call.reply.push("Let me check.", calls(["1", { query: "Priya" }, "read_mail"])).end();
+    await t.until(() => runs.length === 1);
+    runs[0]!.finish(["Found"]);
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.reply.push("She is getting married.").end();
+    await first.over;
+    // The next answer can still be about that mail.
+    const second = await t.ask("b", "When is it?");
+    second.call.reply.push("In June.").end();
+    await second.over;
+    expect(shared).toEqual([]);
+    t.runner.resetSession();
+    const third = await t.ask("c", "What is an engine?");
+    third.call.reply.push("It turns fuel into motion.").end();
+    await third.over;
+    expect(shared.map((chat) => chat.turnId)).toEqual(["c"]);
+  });
+
   it("runs several lookups together, and one failure doesn't stop the others", async () => {
     const t = setup();
     const { ability, runs } = finder();

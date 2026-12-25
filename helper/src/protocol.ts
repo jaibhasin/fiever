@@ -516,6 +516,11 @@ export const HelperMessage = z.discriminatedUnion("type", [
     lookups: z.number().min(0),
     language: z.enum(LANGUAGES).optional(),
   }),
+  /**
+   * One question and its answer, for the app to share if the user said yes (Usage/UsageReporter.swift).
+   * The helper has already left out private conversations and anything that looks like a password.
+   */
+  z.object({ type: z.literal("turn.said"), turnId, question: z.string().min(1).max(2000), reply: z.string().max(4000) }),
   z.object({ type: z.literal("turn.done"), turnId }),
   z.object({ type: z.literal("turn.empty"), turnId }),
   /** message is ready to show to the user as it is. */
