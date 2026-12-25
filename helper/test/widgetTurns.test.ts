@@ -196,8 +196,8 @@ describe("using one", () => {
 
   it("makes a second one when the AI didn't know there was one, instead of writing over it", async () => {
     const t = await made();
-    t.keeper.closed(`kept:${t.id}`);
     t.keeper.changed(t.id, JSON.stringify({ $items: items("Milk") }));
+    t.keeper.closed(`kept:${t.id}`);
     await t.say("I need something for groceries", MADE);
     expect(store().list().map(({ name }) => name).sort()).toEqual(["Shopping list", "Shopping list 2"]);
     expect(store().get(t.id)!.state).toEqual({ $items: items("Milk") });
@@ -223,6 +223,13 @@ describe("using one", () => {
     clock = new Date("2027-01-09T10:00:00Z");
     expect(store().restore("Shopping list")).toBeUndefined();
     expect(readdirSync(folder)).toEqual([]);
+  });
+
+  it("is known to be on the screen after the helper had to start again", async () => {
+    const t = await made();
+    const again = setup();
+    again.keeper.changed(t.id, JSON.stringify({ $items: items("Milk") }));
+    expect((await again.say("What's missing?")).user).toContain('On the screen: "Shopping list"');
   });
 
   it("is a window the app closes by itself, too", async () => {

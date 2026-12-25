@@ -56,9 +56,9 @@
 //   walk.look    -> lookForWalk(turnId)              one picture, sent back as turn.screen
 //   walk.end     -> walkEnded                        at any time, because it can come after its turn
 //
-// Playing in a drawing: the page answers a tap by itself at once, and tells of those Fiever should answer too.
+// Asking with a tap: on a part of a drawing, or on a button in one of the user's own widgets that asks Fiever.
 //   .played(did) -> a new turn with no microphone, straight to thinking, that says what the user did
-//   It cuts off Fiever's words about the tap before, because the game has moved on. But it waits for an
+//   It cuts off Fiever's words about the tap before, because the user has moved on. But it waits for an
 //   answer to the user's own question, which may still be drawing. While the user is talking it is
 //   dropped: how things stand goes to the helper anyway, and comes with their words.
 //
@@ -116,7 +116,7 @@ public enum TurnEvent: Equatable, Sendable {
   case walk(WalkReport)
   /// The user clicked a card and what it does is over. Fiever tells them what came of it.
   case cardFinished
-  /// The user did something in a drawing they can play with, such as "played b2".
+  /// The user touched something and wants an answer, such as "tapped the turbine and wants to know about it".
   case played(String)
 }
 
@@ -521,7 +521,7 @@ public struct TurnMachine: Sendable {
     case .widgetPlace(let id, let anchor, let besideVideo, let size):
       guard id == turnId, !panelClosed else { return [] }
       return [.placeWidgets(anchor, besideVideo: besideVideo, size)]
-    case .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
+    case .notice, .placesFind, .placesCancel, .widgetUpdate, .widgetShow, .widgetHide, .widgets, .jobs, .history, .appDo, .appCancel:
       return []  // AppController handles these itself. They don't change the turn.
     case .keyChecked, .voiceSample, .voiceSampleEnd:
       return []  // for the Settings window

@@ -67,6 +67,15 @@ describe("the page of a widget", () => {
     expect(states().at(-1)).toMatchObject({ $n: 20 });
   });
 
+  it("doesn't lose the last thing when the window closes right after it", async () => {
+    api.show(LIST, '{"$items": [], "$draft": "Rice"}', false);
+    await drawn();
+    click("Add");
+    expect(states()).toEqual([]);
+    api.leave();
+    expect(states()).toMatchObject([{ $items: [{ text: "Rice" }], $draft: "" }]);
+  });
+
   it("changes how it looks and keeps what is in it", () => {
     api.show(LIST, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
     api.show(LIST.replace("Text(t.text)", 'Text("• " + t.text)'), null, false);

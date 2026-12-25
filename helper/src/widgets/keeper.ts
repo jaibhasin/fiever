@@ -50,7 +50,9 @@ export class WidgetKeeper {
   changed(id: string, state: string): void {
     const widget = this.store.get(id);
     const now: unknown = JSON.parse(state);
-    if (widget && typeof now === "object" && now !== null && !Array.isArray(now)) this.store.save({ ...widget, state: now as State });
+    if (!widget || typeof now !== "object" || now === null || Array.isArray(now)) return;
+    this.open.add(id); // after a restart, this is how we hear what is on the screen
+    this.store.save({ ...widget, state: now as State });
   }
 
   /** A click on its name in the notch. */
@@ -70,7 +72,7 @@ export class WidgetKeeper {
     return id;
   }
 
-  /** Its window closed, whoever closed it. True if it was one of ours. */
+  /** Its window closed, whoever closed it. It comes after the last `changed`. True if it was one of ours. */
   closed(window: string): boolean {
     if (!window.startsWith(WINDOW)) return false;
     this.open.delete(window.slice(WINDOW.length));

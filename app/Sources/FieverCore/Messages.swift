@@ -145,7 +145,7 @@ private enum Field: String, CodingKey {
   case jobId, textBox, summary
   case options, entries
   case item, windows, widgets
-  case did, note
+  case did, note, name, program, writing
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
@@ -166,10 +166,17 @@ public enum AppMessage: Equatable, Sendable {
   case turnText(turnId: String, text: String)
   /// A clicked card has finished: Fiever says what came of it, without being asked.
   case turnCard(turnId: String)
-  /// The user touched a drawing they can play with, and Fiever should answer. did: such as "played b2".
+  /// The user touched a drawing or a widget and wants an answer. did: such as "tapped the turbine and wants to
+  /// know about it". A whole turn without a microphone.
   case turnPlay(turnId: String, did: String)
-  /// How such a drawing stands now, in words for the AI. Starts nothing.
+  /// The part of a drawing that the user tapped, in words for the AI. Starts nothing.
   case playChanged(note: String)
+  /// What is in a kept widget now, as JSON. The helper saves it.
+  case widgetChanged(id: String, state: String)
+  /// Show this kept widget again: the user picked it from the list in the notch.
+  case widgetOpen(id: String)
+  /// The microphone on this kept widget was pressed, so the turn that starts next is about it.
+  case widgetSpeak(id: String)
   /// Delete the saved conversation.
   case historyClear
   /// Start a fresh session: drop active context while keeping memory files and the Recent list.
@@ -186,8 +193,8 @@ public enum AppMessage: Equatable, Sendable {
   case keyCheck(id: String, service: KeyService, key: String? = nil)
   /// Settings: say one short sentence in this voice. Answered by voiceSample and voiceSampleEnd.
   case voiceTry(id: String, voiceId: String)
-  /// A widget left the screen: a build card (the helper stops updating it), or "drawing" once the
-  /// last window of the drawing closed (the AI stops talking about it).
+  /// A widget left the screen: a build card (the helper stops updating it), "kept:<id>" for one of the user's own,
+  /// or "drawing" once the last window of the drawing closed (the AI stops talking about it).
   case widgetClosed(id: String)
   /// The user pressed a button on a robot in the dock.
   case jobDo(id: String, button: JobButton)
@@ -213,6 +220,9 @@ extension AppMessage: Codable {
     case turnCard = "turn.card"
     case turnPlay = "turn.play"
     case playChanged = "play.changed"
+    case widgetChanged = "widget.changed"
+    case widgetOpen = "widget.open"
+    case widgetSpeak = "widget.speak"
     case historyClear = "history.clear"
     case sessionReset = "session.reset"
     case turnScreen = "turn.screen"
@@ -292,6 +302,12 @@ extension AppMessage: Codable {
       self = .turnPlay(turnId: try box.decode(String.self, forKey: .turnId), did: try box.decode(String.self, forKey: .did))
     case .playChanged:
       self = .playChanged(note: try box.decode(String.self, forKey: .note))
+    case .widgetChanged:
+      self = .widgetChanged(id: try box.decode(String.self, forKey: .id), state: try box.decode(String.self, forKey: .state))
+    case .widgetOpen:
+      self = .widgetOpen(id: try box.decode(String.self, forKey: .id))
+    case .widgetSpeak:
+      self = .widgetSpeak(id: try box.decode(String.self, forKey: .id))
     case .historyClear:
       self = .historyClear
     case .sessionReset:
@@ -354,6 +370,16 @@ extension AppMessage: Codable {
     case .playChanged(let note):
       try box.encode(Kind.playChanged, forKey: .type)
       try box.encode(note, forKey: .note)
+    case .widgetChanged(let id, let state):
+      try box.encode(Kind.widgetChanged, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(state, forKey: .state)
+    case .widgetOpen(let id):
+      try box.encode(Kind.widgetOpen, forKey: .type)
+      try box.encode(id, forKey: .id)
+    case .widgetSpeak(let id):
+      try box.encode(Kind.widgetSpeak, forKey: .type)
+      try box.encode(id, forKey: .id)
     case .turnCard(let turnId):
       try box.encode(Kind.turnCard, forKey: .type)
       try box.encode(turnId, forKey: .turnId)
@@ -462,6 +488,12 @@ public enum HelperMessage: Equatable, Sendable {
   case widgetPlace(turnId: String, anchor: ScreenAnchor?, besideVideo: Bool = false, size: WidgetSize)
   /// A live widget, such as a build, that keeps changing after the answer. It belongs to no turn.
   case widgetUpdate(LiveWidget)
+  /// Show one of the user's own widgets, or change the one that is open. It comes many times while the AI writes.
+  case widgetShow(KeptWidget)
+  /// Put it away. It stays saved.
+  case widgetHide(id: String)
+  /// The names of all of them, newest first, for the notch.
+  case widgets([WidgetName])
   /// Every background robot, after each change.
   case jobs([JobView])
   /// What was said so far, newest first.
@@ -507,6 +539,9 @@ extension HelperMessage: Codable {
     case canvasDraw = "canvas.draw"
     case widgetPlace = "widget.place"
     case widgetUpdate = "widget.update"
+    case widgetShow = "widget.show"
+    case widgetHide = "widget.hide"
+    case widgets
     case jobs
     case history
     case turnQuestion = "turn.question"
@@ -561,6 +596,19 @@ extension HelperMessage: Codable {
           finishedAt: try box.decodeIfPresent(String.self, forKey: .finishedAt),
           updatedAt: try box.decode(String.self, forKey: .updatedAt)))
       return
+    case .widgetShow:
+      self = .widgetShow(
+        KeptWidget(
+          id: try box.decode(String.self, forKey: .id), name: try box.decode(String.self, forKey: .name),
+          program: try box.decode(String.self, forKey: .program), state: try box.decodeIfPresent(String.self, forKey: .state),
+          writing: try box.decode(Bool.self, forKey: .writing)))
+      return
+    case .widgetHide:
+      self = .widgetHide(id: try box.decode(String.self, forKey: .id))
+      return
+    case .widgets:
+      self = .widgets(try box.decode([WidgetName].self, forKey: .widgets))
+      return
     case .jobs:
       self = .jobs(try box.decode([JobView].self, forKey: .jobs))
       return
@@ -578,7 +626,8 @@ extension HelperMessage: Codable {
     }
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
-    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appCancel, .walkEnd:
+    case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .widgetShow,
+      .widgetHide, .widgets, .jobs, .history, .appCancel, .walkEnd:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -703,6 +752,19 @@ extension HelperMessage: Codable {
       try box.encodeIfPresent(widget.startedAt, forKey: .startedAt)
       try box.encodeIfPresent(widget.finishedAt, forKey: .finishedAt)
       try box.encode(widget.updatedAt, forKey: .updatedAt)
+    case .widgetShow(let widget):
+      try start(.widgetShow, nil)
+      try box.encode(widget.id, forKey: .id)
+      try box.encode(widget.name, forKey: .name)
+      try box.encode(widget.program, forKey: .program)
+      try box.encodeIfPresent(widget.state, forKey: .state)
+      try box.encode(widget.writing, forKey: .writing)
+    case .widgetHide(let id):
+      try start(.widgetHide, nil)
+      try box.encode(id, forKey: .id)
+    case .widgets(let names):
+      try start(.widgets, nil)
+      try box.encode(names, forKey: .widgets)
     case .jobs(let jobs):
       try start(.jobs, nil)
       try box.encode(jobs, forKey: .jobs)

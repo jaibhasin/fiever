@@ -26,6 +26,8 @@ export interface WidgetApi {
    * `writing`, the program may be half finished, and nothing in it can be used yet.
    */
   show(program: string, state: string | null, writing: boolean): void;
+  /** The window is closing: tell the last change now. */
+  leave(): void;
   /** Where the pointer is on the page, or -1, -1 when it left. macOS tells only the app, not the page. */
   hover(x: number, y: number): void;
 }
@@ -116,11 +118,6 @@ function reportSoon(): void {
   timer ??= setTimeout(report, REPORT_MS);
 }
 
-// The window is closing: the last change may not wait.
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) report();
-});
-
 new ResizeObserver(() => {
   const root = stage.querySelector(".openui-three-root");
   if (root) post({ height: Math.ceil(stage.getBoundingClientRect().height) });
@@ -151,6 +148,7 @@ const api: WidgetApi = {
     if (timer === undefined) reported = JSON.stringify(state); // the app knows this already
     draw(given);
   },
+  leave: report,
   hover(x, y) {
     hover(Number(x), Number(y));
   },
