@@ -64,6 +64,6 @@ lPath = Label(path, "<what moves>", {tone: "peach", side: "left"})
  * Goes right before the language list, after all our guides. That list is written for a general screen builder (forms, charts, buttons)
  * and asks for root first. Here, our rules take priority.
  */
-export const PRIORITY = `The list below comes from the renderer. Show, Map, Day, Fact, Place, Choices and the pen's verbs are not in it, but they work as described above. Where it disagrees with these guides, these guides win: you speak before you write root, and you write buttons, sliders or actions only when a note teaches you how.`;
+export const PRIORITY = `The list below comes from the renderer. Show, Map, Day, Fact, Place, Choices and the pen's verbs are not in it, but they work as described above. Where it disagrees with these guides, these guides win: you speak before you write root, and you never write buttons, forms or actions.`;
 
 export const DRAWING_GUIDE = [ORDER, SCENE_RULES, EXAMPLE, CHANGES].join("\n\n");

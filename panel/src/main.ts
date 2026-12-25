@@ -1,22 +1,22 @@
-// main.ts: the page's entry point. It creates `window.fiever`, the functions the Mac app calls,
-// and connects the pieces: Pacer (when parts may appear) -> Play (what can be played with, src/play/) -> renderer
-// (draws them) -> guide cursor.
+// main.ts: the page's entry point. It creates `window.fiever`, the four functions the Mac app calls,
+// and connects the pieces: Pacer (when parts may appear) -> renderer (draws them) -> guide cursor.
 // Fits in: runs inside the WKWebView of the floating panel. The app calls
 //   start() / draw(line, code) / lineStarted(line, seconds) / finish()
 // and the page posts "ready" back once these exist. Text from the AI only ever goes to the renderer,
 // never into the page as HTML or script.
 
-import { createRenderer, type Renderer, type RendererOptions } from "../vendor/threejs-lang.mjs";
+import { createRenderer, type Renderer } from "../vendor/threejs-lang.mjs";
 import { tagAnchors, watchAnchors, type Box } from "./anchors.ts";
+import { AskChip } from "./askChip.ts";
+import { Asking, type Report } from "./asking.ts";
 import { forgetOldPhotos, setPhoto, startAnswer, watchNewestCard } from "./cards.ts";
+import { watchGpu } from "./gpu.ts";
 import { createGuide } from "./guide.ts";
 import { keepLabelsInside } from "./labelFit.ts";
 import { library } from "./library.ts";
 import { Pacer } from "./pacer.ts";
-import { Bar } from "./play/bar.ts";
-import { Play, type Report } from "./play/play.ts";
-import { flash, glint, hover, keepLit, land, listen, makeTouchable, tapOn, valuesChanged } from "./play/touch.ts";
 import { cleanStatement } from "./sanitize.ts";
+import { hover, keepLit, listen, makeTouchable, tapOn } from "./touch.ts";
 import { watchZoom } from "./zoom.ts";
 
 /** The functions the app calls (see Tasks 3 and 5 of the plans). */
@@ -35,11 +35,6 @@ export interface FieverApi {
    * else is ignored.
    */
   photo(number: number, dataUrl: string): void;
-  /**
-   * Fiever has nothing more to say or draw. Unlike finish(), it also comes after an answer without a drawing.
-   * `heard` is how many times this page has asked for an answer, as far as the app has heard.
-   */
-  settled(heard?: number): void;
   /** Where the pointer is on the page, or -1, -1 when it left. macOS tells only the app, not the page. */
   hover(x: number, y: number): void;
 }
@@ -66,7 +61,7 @@ keepLabelsInside(stage); // no label is ever cut off by the panel's edge
 watchZoom(stage); // scroll or pinch over a 3D figure zooms it, by a sensible amount
 watchNewestCard(stage); // on pages without a 3D figure, the newest card scrolls into view
 tagAnchors(library); // every HTML part carries the name of its statement, for the pen
-makeTouchable(library); // every 3D part can be tapped
+makeTouchable(library); // every 3D part can be tapped, to ask about it
 watchAnchors(stage, (anchors) => {
   try {
     window.webkit?.messageHandlers?.fiever?.postMessage({ anchors });
@@ -75,68 +70,40 @@ watchAnchors(stage, (anchors) => {
   }
 });
 
-/** What a slider, switch or button is on the page, or a row of them. */
-const CONTROLS = ".oui3-field, .oui3-button-group, .oui3-metric, .oui3-stack:not(:has(> :not(.oui3-field, .oui3-button-group, .oui3-metric)))";
-
-/** A figure with nothing but controls under it fills the window, as a figure alone does (style.css). */
-function markControls(): void {
-  const root = stage.querySelector<HTMLElement>(".openui-three-root");
-  const [figure, ...rest] = root?.querySelector(":scope > .oui3-stack")?.children ?? [];
-  const controls = rest.length > 0 && !!figure?.classList.contains("oui3-figure") && rest.every((part) => part.matches(CONTROLS));
-  root?.classList.toggle("fv-controls", controls);
-}
-
 /** Where the last tap was, for the button that offers to ask about it. */
 let tappedAt: { x: number; y: number } | undefined;
-
-const play = new Play({
+const asking = new Asking({
   post(report) {
     try {
       window.webkit?.messageHandlers?.fiever?.postMessage({ play: report });
     } catch {
-      // The app is not listening: the drawing itself still works.
+      // The app is not listening: nothing to do.
     }
   },
-  redraw: () => {
-    if (lastProgram !== null) show(lastProgram, streaming);
-  },
-  status(status) {
-    bar.show(status);
-    bar.list(play.targets());
-  },
-  flash,
-  land,
-  select(about) {
+  offer(about) {
     keepLit(about?.id ?? null);
-    bar.offer(about?.words ?? null, tappedAt);
+    chip.offer(about?.words ?? null, tappedAt);
   },
   later(ms, run) {
     const timer = setTimeout(run, ms);
     return () => clearTimeout(timer);
   },
 });
-const bar = new Bar(stage, {
-  press: (button) => play.press(button),
-  ask: () => play.askAbout(),
-  target(id) {
-    const tap = tapOn(id);
-    if (tap) play.tap(tap);
-  },
+const chip = new AskChip(stage, () => asking.ask(), (id) => {
+  tappedAt = undefined;
+  const tap = tapOn(id);
+  if (tap) asking.tap(tap.ids);
 });
 listen({
-  tap(tap, at) {
+  tap({ ids }, at) {
     tappedAt = at;
-    play.tap(tap);
+    asking.tap(ids);
   },
-  invites: (tap) => play.invites(tap),
+  invites: ({ ids }) => asking.find(ids) !== undefined,
 });
 
 let renderer: Renderer | null = null;
-/** The renderer reads these again before every drawing. */
-let options: RendererOptions | undefined;
-let streaming = true;
-/** The drawing on the page has something to play with, and all of it is there: it works from now on. */
-let open = false;
+let streaming = true; // only used to decide when problems are worth a log line
 let lastResize = "";
 let resizeFrame = 0;
 
@@ -145,8 +112,7 @@ function reportSize(): void {
   const root = stage.querySelector<HTMLElement>(".openui-three-root");
   if (!root) return;
   const stack = root.querySelector<HTMLElement>(":scope > .oui3-stack");
-  const alone = !!stack && stack.children.length === 1 && stack.children[0]!.classList.contains("oui3-figure");
-  const loneFigure = alone || root.classList.contains("fv-controls");
+  const loneFigure = !!stack && stack.children.length === 1 && stack.children[0]!.classList.contains("oui3-figure");
   const height = Math.ceil(root.scrollHeight);
   if (!loneFigure && height <= 0) return;
   const key = `${loneFigure ? 1 : 0}:${height}`;
@@ -184,7 +150,7 @@ function show(program: string, isStreaming: boolean): void {
   lastProgram = program;
   try {
     // Made on first use, so the page costs nothing until there is something to draw.
-    options ??= {
+    renderer ??= createRenderer(stage, {
       library, // the renderer's components plus our cards (src/library.ts)
       fontUrl: null, // no web fonts: the panel has no internet. Our CSS uses the system font.
       // Broken statements are skipped by the renderer and the rest still draws. While the answer is
@@ -193,24 +159,10 @@ function show(program: string, isStreaming: boolean): void {
       onError: (errors) => {
         if (!streaming && errors.length > 0) console.warn(`[fiever] ${errors.length} statement(s) skipped`);
       },
-      onAction: (event) => play.action(event),
-      onStateUpdate: (values) => {
-        valuesChanged();
-        play.state(values);
-      },
-    };
-    const drawn = play.program(program, !isStreaming);
-    // The renderer locks sliders and the camera while an answer is still coming. But an answer is spoken for
-    // half a minute, and what can be played with has to work as soon as it can be seen.
-    open ||= play.isPlayable && !pacer.isWaiting;
-    // A fresh renderer starts with the values as they are. Otherwise only Fiever's newest ones go in: the
-    // rest belongs to the user, who may have moved a slider since.
-    options.initialState = renderer ? play.takeForced() : play.allValues();
-    renderer ??= createRenderer(stage, options);
-    renderer.update(drawn, isStreaming && !open);
-    options.initialState = undefined;
-    markControls();
-    play.drawn();
+    });
+    renderer.update(program, isStreaming);
+    asking.drawn(program);
+    chip.list(asking.parts);
     scheduleResize();
   } catch {
     console.error("[fiever] could not draw the scene");
@@ -219,8 +171,7 @@ function show(program: string, isStreaming: boolean): void {
 
 /** Remove the old scene completely, just before a new drawing takes its place. */
 function clear(): void {
-  play.forget();
-  open = false;
+  asking.forget();
   forgetOldPhotos(); // photos of the old cards must not show up on the new ones
   lastResize = "";
   try {
@@ -232,45 +183,21 @@ function clear(): void {
   stage.replaceChildren();
 }
 
-const pacer = new Pacer(show, undefined, clear, (code, isNewDrawing) => play.reveal(code, isNewDrawing));
+const pacer = new Pacer(show, undefined, clear);
 
-// If macOS resets the GPU, the 3D canvas loses its context and goes blank while its labels keep
-// floating. The events don't bubble, so they are caught on their way down. Saying we will handle a
-// lost context lets the browser restore it; then the scene is built again from the same program,
-// keeping this answer's photos.
-document.addEventListener("webglcontextlost", (event) => event.preventDefault(), true);
-document.addEventListener(
-  "webglcontextrestored",
-  () => {
-    if (lastProgram === null) return;
-    try {
-      renderer?.dispose();
-    } catch {
-      // The old renderer is gone with its context: nothing more to clean up.
-    }
-    renderer = null;
-    stage.replaceChildren();
-    lastResize = "";
-    show(lastProgram, streaming);
-  },
-  true,
-);
-
-// Dragged to a display with another pixel density, a still figure would stay blurry until something
-// moved, because the renderer reads the density only when it draws a frame. A resize makes it draw.
-function watchPixelDensity(): void {
-  if (typeof matchMedia !== "function") return;
-  const query = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
-  query.addEventListener?.(
-    "change",
-    () => {
-      window.dispatchEvent(new Event("resize"));
-      watchPixelDensity(); // the new density needs a query of its own
-    },
-    { once: true },
-  );
-}
-watchPixelDensity();
+// After the GPU was reset: the same program again, keeping this answer's photos.
+watchGpu(() => {
+  if (lastProgram === null) return;
+  try {
+    renderer?.dispose();
+  } catch {
+    // The old renderer is gone with its context: nothing more to clean up.
+  }
+  renderer = null;
+  stage.replaceChildren();
+  lastResize = "";
+  show(lastProgram, streaming);
+});
 
 window.fiever = {
   start() {
@@ -292,10 +219,6 @@ window.fiever = {
   },
   photo(number, dataUrl) {
     setPhoto(number, dataUrl); // checks everything itself and ignores what it does not accept
-  },
-  settled(heard) {
-    play.settled(heard);
-    glint(play.inviting());
   },
   hover(x, y) {
     hover(Number(x), Number(y));

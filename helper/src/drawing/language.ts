@@ -19,7 +19,7 @@ Solid = ${SOLID}.`;
 /** The list with the repeated parts named once. */
 export function compact(list: string): string {
   const short = list
-    // Most answers have nothing to tap. When one should, drawing/play.ts tells the AI how.
+    // Clicks on shapes do nothing in Fiever, and our guide says never to write actions.
     .replaceAll(", onClick?: ActionExpression", "")
     .replaceAll(`{${PART_OPTIONS}}`, "PartOptions")
     .replaceAll(`{${PART_OPTIONS}, `, "PartOptions & {")

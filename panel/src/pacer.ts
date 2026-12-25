@@ -12,8 +12,6 @@
 //     old ones, other statements are added, and everything else stays.
 //   - The old drawing stays on screen until the first new part appears, so it never goes blank.
 //   - Parts of a sentence are spread evenly over the sentence's length, the first one at once.
-//   - Some statements are events: `Move("b2")` plays a piece once, when its sentence is spoken. `reveal`
-//     hears of every statement as it appears, and says which are events. They are not in the program.
 
 /** The two clock functions we need. Tests give us a fake one they can move by hand. */
 export interface Clock {
@@ -35,20 +33,12 @@ interface Statement {
 interface Part extends Statement {
   line: number;
   shown: boolean;
-  /** Set once reveal() has heard of it. */
-  told?: boolean;
-  /** It did something once, so it is no part of the drawing. */
-  event?: boolean;
   timer?: unknown;
 }
 
-/** `root = Stack(...)`, `fig = Figure(...)`, values and sums can't be seen: they take no time in the pacing. */
-const FREE = /^\$|^\w+\s*=\s*(?:(?:Stack|Figure)\(|[@$(])/;
+/** `root = Stack(...)` and `fig = Figure(...)` are scaffolding: they take no time in the pacing. */
+const FREE = /^\$?\w+\s*=\s*(?:Stack|Figure)\(/;
 const NAME = /^(\$?\w+)\s*=/;
-/** Neither a value nor an event says whether an answer makes a new drawing: `root` may still follow. */
-const UNDECIDED = /^\$|^\w+\s*=\s*(?:[@$(]|(?:Move|Quiz)\()/;
-/** The questions about a drawing can be read, so they come also when the voice was cut off before them. */
-const WRITTEN = /^\w+\s*=\s*Quiz\(/;
 
 /** Put `changes` into `base`: the same name replaces the old statement, a new name goes at the end. */
 function merge(base: Statement[], changes: Statement[]): Statement[] {
@@ -61,7 +51,6 @@ export class Pacer {
   private base: Statement[] = []; // what is already on screen, underneath this answer's parts
   private first = true; // has this answer not drawn anything yet?
   private replaces = false; // does this answer's drawing replace the old one, instead of changing it?
-  private isNew = false; // the same, but it stays true for the rest of the answer
   private parts: Part[] = []; // in the order they arrived: this is also the program order
   private startedUpTo = -1; // the highest sentence the voice has started
   private active = true; // false after finish(), until start() is called again
@@ -69,35 +58,24 @@ export class Pacer {
   private show: (program: string, isStreaming: boolean) => void;
   private clock: Clock;
   private clear: () => void;
-  private reveal: (code: string, isNewDrawing: boolean) => boolean;
 
-  /**
-   * `clear` is called just before a new drawing replaces the old one. `reveal` hears of each statement
-   * once, just before it is shown, and answers true if it was an event.
-   */
+  /** `clear` is called just before a new drawing replaces the old one. */
   constructor(
     show: (program: string, isStreaming: boolean) => void,
     clock: Clock = realClock,
     clear: () => void = () => {},
-    reveal: (code: string, isNewDrawing: boolean) => boolean = () => false,
   ) {
     this.show = show;
     this.clock = clock;
     this.clear = clear;
-    this.reveal = reveal;
-  }
-
-  /** Is a part written but not shown yet? */
-  get isWaiting(): boolean {
-    return this.parts.some((p) => !p.shown);
   }
 
   /** A new answer begins. The old drawing stays until we know whether this answer replaces it. */
   start(): void {
     this.clearTimers();
-    this.base = merge(this.base, this.parts.filter((p) => p.shown && !p.event));
+    this.base = merge(this.base, this.parts.filter((p) => p.shown));
     this.first = true;
-    this.replaces = this.isNew = false;
+    this.replaces = false;
     this.parts = [];
     this.startedUpTo = -1;
     this.active = true;
@@ -108,17 +86,15 @@ export class Pacer {
   draw(line: number, code: string): void {
     if (!this.active) return;
     const name = NAME.exec(code)?.[1] ?? code;
-    if (this.first && !UNDECIDED.test(code)) {
-      this.replaces = this.isNew = name === "root";
-      this.first = false;
-    }
+    if (this.first) this.replaces = name === "root";
+    this.first = false;
     // The same name defined twice: the newest replaces the old one. If the old one is on screen, it
     // stays there until the new one appears, so the part never blinks out.
     const old = this.parts.findIndex((p) => p.name === name);
     if (old >= 0) {
       const part = this.parts[old]!;
       this.clearTimer(part);
-      if (part.shown && !part.event) this.base = merge(this.base, [part]);
+      if (part.shown) this.base = merge(this.base, [part]);
       this.parts.splice(old, 1);
     }
     this.parts.push({ name, code, line, shown: false });
@@ -166,7 +142,7 @@ export class Pacer {
     this.active = false;
     this.clearTimers();
     // Parts of sentences that never started are dropped: the voice never said anything about them.
-    this.parts = this.parts.filter((p) => p.line <= this.startedUpTo || p.shown || WRITTEN.test(p.code));
+    this.parts = this.parts.filter((p) => p.line <= this.startedUpTo || p.shown);
     for (const p of this.parts) p.shown = true;
     if (this.parts.length > 0) this.emit(false);
   }
@@ -189,17 +165,9 @@ export class Pacer {
       if (this.base.length > 0) this.clear();
       this.base = [];
     }
-    let happened = false;
-    for (const p of shown) {
-      if (p.told) continue;
-      p.told = true;
-      p.event = this.reveal(p.code, this.isNew);
-      happened ||= p.event;
-    }
-    const program = merge(this.base, shown.filter((p) => !p.event)).map((s) => s.code).join("\n");
-    if (!program) return; // only events, and no drawing they could belong to
+    const program = merge(this.base, shown).map((s) => s.code).join("\n");
     const key = `${isStreaming ? "s" : "f"}${program}`;
-    if (key === this.last && !happened) return; // nothing new to draw
+    if (key === this.last) return; // nothing new to draw
     this.last = key;
     this.show(program, isStreaming);
   }

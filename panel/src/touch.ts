@@ -1,15 +1,15 @@
 // touch.ts: finds out which 3D part was tapped, and makes parts feel like something you can touch.
 //
-//   pointer ──▶ aim() shoots a ray into the scene     ──▶ the names of the part it hits ──▶ play.ts
-//   play.ts ──▶ flash(), glint(), land(), keepLit()   ──▶ light and movement on the parts
+//   pointer ──▶ aim() shoots a ray into the scene ──▶ the names of the part it hits, and its action ──▶ the page
+//   the page ──▶ keepLit(), valuesChanged()        ──▶ light on a part, and a calm camera
 //
+// Fits in: main.ts (drawings, where a tap asks about a part) and widget/page.ts (widgets, where it does something).
 // The renderer (vendor/) can tell taps by itself, but only once the voice has stopped, without any sign of
 // what can be tapped, and it also "hits" parts that are hidden or cut away. We never edit vendor/, so each
 // kind of part is wrapped once: it takes its onClick out before the renderer sees it, and keeps it for us.
 
 import * as THREE from "three";
-import type { Library } from "../../vendor/threejs-lang.mjs";
-import type { Tap } from "./play.ts";
+import type { Library } from "../vendor/threejs-lang.mjs";
 
 /** The parts of the renderer's own objects that we use. */
 interface FrameLoop {
@@ -47,7 +47,15 @@ interface PartInfo {
 }
 const infoOf = (object: THREE.Object3D): PartInfo | undefined => object.userData.fvPart as PartInfo | undefined;
 
-/** Who listens. Set by main.ts; the clip page sets nobody. */
+/** One tap. */
+export interface Tap {
+  /** The names of the tapped part and of everything it sits in, from the inside out. */
+  ids: string[];
+  /** Runs the part's own action, if the AI gave it one. */
+  act?: () => void;
+}
+
+/** Who listens to the taps on this page. */
 export interface TouchHost {
   tap(tap: Tap, at: { x: number; y: number }): void;
   invites(tap: Tap): boolean;
@@ -94,7 +102,8 @@ function wrapPart(component: AnyComponent): void {
     const action = props.onClick;
     const info: PartInfo = { id };
     // The context is read when the tap comes, because the renderer keeps it up to date.
-    if (action != null) info.act = () => void ctx.view.triggerAction(id, ctx.formName, action);
+    // Action([]) is a part with nothing to do just now, such as a square that is taken.
+    if (action != null && (action as { steps?: unknown[] }).steps?.length !== 0) info.act = () => void ctx.view.triggerAction(id, ctx.formName, action);
     object.userData.fvPart = info;
   };
 }
@@ -316,11 +325,9 @@ export function hover(x: number, y: number): void {
 // ---- light and movement ----
 
 const WHITE = 0xffffff;
-const TONES = { right: 0x2fbf71, wrong: 0xff5a4f } as const;
-const calm = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 
 /** Lay a coat of light over a part. Gives back a way to take it off. */
-function shine(figure: FigureHandle, object: THREE.Object3D, strength: number, color = WHITE): (() => void) & { set(strength: number): void } {
+function shine(figure: FigureHandle, object: THREE.Object3D, strength: number): (() => void) & { set(strength: number): void } {
   const coats: THREE.Mesh[] = [];
   const made: THREE.MeshBasicMaterial[] = [];
   const meshes: THREE.Mesh[] = [];
@@ -333,7 +340,7 @@ function shine(figure: FigureHandle, object: THREE.Object3D, strength: number, c
   for (const mesh of meshes) {
     const own = mesh.material as THREE.Material;
     const material = new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity: strength, depthWrite: false, toneMapped: false, side: own.side, clippingPlanes: own.clippingPlanes,
+      color: WHITE, transparent: true, opacity: strength, depthWrite: false, toneMapped: false, side: own.side, clippingPlanes: own.clippingPlanes,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, // just in front of the part itself
     });
     let coat: THREE.Mesh;
@@ -362,15 +369,14 @@ function shine(figure: FigureHandle, object: THREE.Object3D, strength: number, c
 }
 
 /** Light a part up and let it fade. */
-function light(figure: FigureHandle, object: THREE.Object3D, strength: number, ms: number, color = WHITE, wait = 0): void {
+function light(figure: FigureHandle, object: THREE.Object3D, strength: number, ms: number): void {
   const loop = figures.get(figure);
   if (!loop) return;
   let coat: ReturnType<typeof shine> | undefined;
-  let past = -wait;
+  let past = 0;
   loop.animate((dt) => {
     past += dt;
-    if (past < 0) return true;
-    coat ??= shine(figure, object, 0, color);
+    coat ??= shine(figure, object, 0);
     const done = past / ms;
     // Up fast, down slowly.
     coat.set(strength * (done < 0.2 ? done / 0.2 : Math.max(0, 1 - (done - 0.2) / 0.8)));
@@ -380,24 +386,14 @@ function light(figure: FigureHandle, object: THREE.Object3D, strength: number, m
   });
 }
 
-function* partsNamed(...ids: string[]): Generator<[FigureHandle, THREE.Object3D]> {
-  const wanted = new Set(ids);
+function* partsNamed(id: string): Generator<[FigureHandle, THREE.Object3D]> {
   for (const figure of figures.keys()) {
     const found: THREE.Object3D[] = [];
     figure.root.traverse((o) => {
-      const id = infoOf(o)?.id;
       // A part written inside another shares its name: the outermost one is the whole.
-      if (id !== undefined && wanted.has(id) && infoOf(o.parent ?? o)?.id !== id) found.push(o);
+      if (infoOf(o)?.id === id && infoOf(o.parent ?? o)?.id !== id) found.push(o);
     });
     for (const object of found) yield [figure, object];
-  }
-}
-
-/** Right or wrong, for a moment. A wrong one also shakes its head. */
-export function flash(id: string, tone: "right" | "wrong"): void {
-  for (const [figure, object] of partsNamed(id)) {
-    light(figure, object, 0.7, tone === "right" ? 1300 : 700, TONES[tone]);
-    if (tone === "wrong") move(figure, object, 380, (t) => [Math.sin(t * Math.PI * 5) * 0.05 * (1 - t), 0]);
   }
 }
 
@@ -406,48 +402,4 @@ let lit: (() => void)[] = [];
 export function keepLit(id: string | null): void {
   lit.splice(0).forEach((off) => off());
   if (id !== null) lit = [...partsNamed(id)].map(([figure, object]) => shine(figure, object, 0.3));
-}
-
-/** A wave of light over the parts that can be tapped, so nobody has to be told. */
-export function glint(ids: string[]): void {
-  if (calm()) return;
-  [...partsNamed(...ids)].forEach(([figure, object], i) => light(figure, object, 0.4, 560, WHITE, 250 + i * 45));
-}
-
-/** Let a part fall `height` down to its place, with two small bounces. */
-export function land(id: string, height: number): void {
-  for (const [figure, object] of partsNamed(id)) move(figure, object, 260 + 150 * Math.sqrt(height), (t) => [0, height * fall(t)]);
-}
-
-/** How high something still is, from 1 to 0: a fall and two bounces, each half as long as the one before. */
-export function fall(t: number): number {
-  for (const [from, to, high] of [[-0.57, 0.57, 1], [0.57, 0.85, 0.09], [0.85, 1, 0.02]] as const) {
-    if (t > to) continue;
-    const middle = (from + to) / 2;
-    const half = (to - from) / 2;
-    return high * (1 - ((t - middle) / half) ** 2);
-  }
-  return 0;
-}
-
-/** Move a part away from its place for a while. `where` gives [x, y] for a time from 0 to 1. */
-function move(figure: FigureHandle, object: THREE.Object3D, ms: number, where: (t: number) => [number, number]): void {
-  const loop = figures.get(figure);
-  if (!loop || calm()) return;
-  // Where the renderer wants the part. It may write the position again at any time.
-  if (!object.userData.oui3Rest) return;
-  const home = () => {
-    const { oui3Rest, oui3Offset } = object.userData as { oui3Rest: THREE.Vector3; oui3Offset?: THREE.Vector3 };
-    return oui3Offset ? oui3Rest.clone().add(oui3Offset) : oui3Rest;
-  };
-  // The first step waits for the next frame: the renderer is about to measure the scene for its camera,
-  // and must find the part in its place.
-  let past = 0;
-  loop.animate((dt) => {
-    past += dt;
-    const t = Math.min(1, past / ms);
-    const [dx, dy] = t < 1 ? where(t) : [0, 0];
-    object.position.copy(home()).add(new THREE.Vector3(dx, dy, 0));
-    return t < 1 && object.parent !== null;
-  });
 }

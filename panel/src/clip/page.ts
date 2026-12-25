@@ -14,7 +14,6 @@ import { approach, createGuide } from "../guide.ts";
 import { keepLabelsInside } from "../labelFit.ts";
 import { library } from "../library.ts";
 import { Pacer } from "../pacer.ts";
-import { Play } from "../play/play.ts";
 import { cleanStatement } from "../sanitize.ts";
 import { ClipClock, installClock } from "./clock.ts";
 import { closeUp, DARK, DENSITY, LIGHT, paintBackground, paintCaption, paintGuide, paintLabels, paintModel, paintTitle, SIZE, STAGE, type Frame } from "./paint.ts";
@@ -72,10 +71,7 @@ let renderer: Renderer | null = null;
 let take: Take = { before: [], draws: [], lines: [] };
 let time: Timeline = plan(take);
 let title = "";
-/** Turns a game's one line into its board, as in the panel. Nobody can tap here. */
-const play = new Play({ post() {}, redraw() {}, status() {}, flash() {}, land() {}, select() {}, later: () => () => {} });
-const newPacer = () => new Pacer(show, clock, clear, (code, isNewDrawing) => play.reveal(code, isNewDrawing));
-let pacer = newPacer();
+let pacer = new Pacer(show, clock, clear);
 let next = 0; // the frame that comes next
 let spoken = 0; // how many sentences have started
 let built = false; // has the building up begun?
@@ -89,14 +85,13 @@ let lowered = LOWER;
 function show(program: string, isStreaming: boolean): void {
   try {
     renderer ??= createRenderer(stage, { library, fontUrl: null, onError: () => {} });
-    renderer.update(play.program(program, !isStreaming), isStreaming);
+    renderer.update(program, isStreaming);
   } catch {
     console.error("[fiever] could not draw this part of the clip");
   }
 }
 
 function clear(): void {
-  play.forget();
   try {
     renderer?.dispose();
   } catch {
@@ -198,7 +193,7 @@ async function beginBuilding(): Promise<void> {
   built = true;
   turned = 0;
   clear();
-  pacer = newPacer();
+  pacer = new Pacer(show, clock, clear);
   if (take.before.length > 0) {
     // This answer changed a drawing, so that drawing is there from the start.
     pacer.start();

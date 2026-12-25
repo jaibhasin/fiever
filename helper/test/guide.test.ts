@@ -45,7 +45,7 @@ describe("the list of shapes", () => {
     expect(names(DRAWING_LANGUAGE)).toEqual(names(language));
     const options = (text: string) => new Set([...text.matchAll(/(\w+)\?:/g)].map((match) => match[1]));
     const gone = [...options(language)].filter((option) => !options(DRAWING_LANGUAGE).has(option));
-    expect(gone).toEqual(["onClick"]); // taps are taught by drawing/play.ts, only when needed
+    expect(gone).toEqual(["onClick"]); // clicks on shapes do nothing in Fiever
     expect(DRAWING_LANGUAGE.split("hidden?: boolean")).toHaveLength(2);
     expect(DRAWING_LANGUAGE.length).toBeLessThan(language.length * 0.8);
   });
