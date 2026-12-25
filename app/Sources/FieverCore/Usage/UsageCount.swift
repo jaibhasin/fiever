@@ -57,17 +57,72 @@ public struct UsageCount: Equatable, Sendable {
   }
 }
 
-/// A count waiting to be sent.
+/// One question and its answer, as words. The helper has already left out private ones (turn.ts, `share`).
+public struct UsageChat: Equatable, Sendable {
+  public let question: String
+  public let reply: String
+  public let model: String
+
+  public init(question: String, reply: String, model: String) {
+    (self.question, self.reply, self.model) = (question, reply, model)
+  }
+}
+
+/// The email as typed, without spaces around it. Nil if it can't be one, such as "jai@" or "none".
+public func cleanEmail(_ typed: String) -> String? {
+  let email = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+  let looksRight = email.wholeMatch(of: /[^@\s]+@[^@\s.]+(\.[^@\s.]+)+/) != nil
+  return looksRight && email.count <= 254 ? email : nil
+}
+
+/// Something waiting to be sent. There are three kinds:
+///
+///   count   "used a feature", with words and steps from the list only
+///   chat    "chatted", with the question and the answer
+///   email   "$set", PostHog's own name for "remember this about the person"
 public struct UsageEntry: Sendable {
-  let count: UsageCount
-  /// The hour, and no closer: which minute someone asked something is nobody's business.
-  let hour: Date
-  /// So a count that is sent twice, after a bad connection, can be told from two counts.
+  enum What: Sendable {
+    case count(UsageCount)
+    case chat(UsageChat)
+    case email(String)
+  }
+  let what: What
+  let time: Date
+  /// So one that is sent twice, after a bad connection, can be told from two.
   let id = UUID()
 
+  /// Only the hour of a count is told. Which minute it was adds nothing.
   public init(_ count: UsageCount, at time: Date) {
-    self.count = count
-    hour = Date(timeIntervalSince1970: (time.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
+    what = .count(count)
+    self.time = Date(timeIntervalSince1970: (time.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
+  }
+
+  /// A chat keeps its real time, or the questions of one hour couldn't be put in order.
+  public init(_ chat: UsageChat, at time: Date) { (what, self.time) = (.chat(chat), time) }
+
+  public init(email: String, at time: Date) { (what, self.time) = (.email(email), time) }
+
+  var name: String {
+    switch what {
+    case .count(let count): count.event.rawValue
+    case .chat: "chatted"
+    case .email: "$set"
+    }
+  }
+
+  var properties: [String: Any] {
+    switch what {
+    case .count(let count):
+      Dictionary(
+        uniqueKeysWithValues: count.facts.map { detail, fact in
+          switch fact {
+          case .word(let word): (detail.rawValue, word as Any)
+          case .step(let step): (detail.rawValue, step as Any)
+          }
+        })
+    case .chat(let chat): ["question": chat.question, "answer": chat.reply, "model": chat.model]
+    case .email(let email): ["$set": ["email": email]]
+    }
   }
 }
 
@@ -90,24 +145,19 @@ public struct UsageReport: Sendable {
 
   public var address: URL { host.appending(path: "batch/", directoryHint: .isDirectory) }
 
-  /// `id`: the random number made on this Mac.
-  public func body(_ entries: [UsageEntry], id: UUID) -> Data {
+  /// `id`: the random number made on this Mac. `isKnown`: the user gave an email, so PostHog may keep one
+  /// page about them, where everything they shared comes together.
+  public func body(_ entries: [UsageEntry], id: UUID, isKnown: Bool = false) -> Data {
     let batch = entries.map { entry in
-      var properties: [String: Any] = [:]
-      for (detail, fact) in entry.count.facts {
-        switch fact {
-        case .word(let word): properties[detail.rawValue] = word
-        case .step(let step): properties[detail.rawValue] = step
-        }
-      }
+      var properties = entry.properties
       properties["version"] = version
       properties["macos"] = system
-      // No profile of a person, and no guess from the internet address where the Mac is.
-      properties["$process_person_profile"] = false
+      // Without an email, no page about the person. And never a guess from the internet address where the Mac is.
+      properties["$process_person_profile"] = isKnown
       properties["$geoip_disable"] = true
       return [
-        "event": entry.count.event.rawValue, "distinct_id": id.uuidString, "uuid": entry.id.uuidString,
-        "timestamp": entry.hour.formatted(.iso8601), "properties": properties,
+        "event": entry.name, "distinct_id": id.uuidString, "uuid": entry.id.uuidString,
+        "timestamp": entry.time.formatted(.iso8601), "properties": properties,
       ] as [String: Any]
     }
     return try! JSONSerialization.data(withJSONObject: ["api_key": key, "batch": batch], options: .sortedKeys)

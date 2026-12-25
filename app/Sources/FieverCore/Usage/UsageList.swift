@@ -1,11 +1,12 @@
-// Everything Fiever can ever count about how it is used. This file is the whole list.
+// Everything Fiever can ever count about how it is used. This file is the whole list of counts. The two
+// things shared as words, the email and the chats, are apart from it (UsageEntry in UsageCount.swift).
 //
 //   what happens ──▶ UsageCounter ──▶ UsageCount ──▶ UsageReport ──▶ PostHog
 //                    (what to count)  (only what     (only after the user said yes)
 //                                      this list allows)
 //
 // A detail can hold only a word written here, yes or no, or a number rounded down to a step written
-// here. UsageCount drops anything else. So words, names, files and keys can't get in, even by mistake.
+// here. UsageCount drops anything else. So words, names, files and keys can't get into a count by mistake.
 //
 // The same list is what the user reads under "See exactly what's shared", and the table in
 // docs/privacy.md. UsageTests checks that they agree.
@@ -240,12 +241,15 @@ public struct UsageGroup: Identifiable, Sendable {
       symbol: "wrench.adjustable", events: [.failed, .broke]),
   ]
 
-  public static let never =
-    "What you say or type, the answers, your screen, names of files, apps, people or places, your keys, your name and your email."
+  public static let chats =
+    "What you ask and what Fiever answers. An answer can describe what was on your screen. Once Fiever opens your mail, calendar, reminders, GitHub or browser tabs, or runs a command, the rest of that conversation is left out. So is a sentence that looks like a password or a card number, though a filter can miss one."
+  public static let email =
+    "Only if you typed it in. It is kept with what you share, so the developer can see whose it is and write to you."
+  public static let never = "Pictures of your screen, the sound of your voice, your files and your keys."
   public static let roughly =
-    "Numbers are rounded down to a few wide steps, and anything rare is called “other”."
+    "Besides chats, Fiever shares only counts. Their numbers are rounded down to a few wide steps, and anything rare is called “other”."
   public static let always =
-    "Counts go to PostHog, a service in the EU that adds them up. Each one has Fiever's version, your macOS version, the hour, and a random number made on this Mac so that the days add up. The number isn't tied to your name. Switching this off deletes it."
+    "To PostHog, a service in the EU, where Fiever's developer reads it. Each part has Fiever's version, your macOS version, the time, and a random number made on this Mac so that the days add up. Switching this off stops it at once. What was already shared stays there until the developer deletes it."
 
   /// The same list for docs/privacy.md.
   public static var table: String {

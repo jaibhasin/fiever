@@ -1,9 +1,10 @@
-// Sends the counts of UsageList.swift, and only after the user said yes.
+// Sends what the user shares, and only after they said yes: their email, the counts of UsageList.swift,
+// and their chats.
 //
-//   said yes ──▶ count() ──▶ waits up to half a minute for more ──▶ one request to PostHog
-//   said no, or switched it off ──▶ everything about it is deleted, and requests under way are cancelled
+//   said yes ──▶ count() or share() ──▶ waits up to half a minute for more ──▶ one request to PostHog
+//   said no, or switched it off ──▶ everything kept for it is deleted, and requests under way are cancelled
 //
-// Counts wait only in memory. Without internet they are tried again later, until Fiever quits.
+// They wait only in memory. Without internet they are tried again later, until Fiever quits.
 
 import FieverCore
 import Foundation
@@ -43,17 +44,22 @@ final class UsageReporter {
   /// The user said yes.
   var isOn: Bool { settings.sharesUsage == true }
 
-  /// "Share counts", "No thanks", or the switch in Settings.
-  func allow(_ yes: Bool) {
+  /// "Continue" with an email, "Skip", or the switch in Settings, which has no email to give.
+  func allow(_ yes: Bool, email: String? = nil) {
     guard yes else {
       settings.sharesUsage = false
       return forget()
     }
     settings.sharesUsage = true
     changeBook { $0.isRunning = true }
+    if let email {
+      settings.email = email
+      wait(UsageEntry(email: email, at: .now))
+    }
   }
 
   private func forget() {
+    settings.email = nil
     for key in [Self.idKey, Self.bookKey, Self.setupKey] { store.removeObject(forKey: key) }
     sending?.cancel()
     (sending, waiting) = (nil, [])
@@ -70,8 +76,13 @@ final class UsageReporter {
       day = $0.newDay(UsageBook.day())
       if count.answeredKind != nil { $0.answered() }
     }
-    if let day { wait(UsageCount(.day, dayFacts().merging(day) { $1 })) }
-    wait(count)
+    if let day { wait(UsageEntry(UsageCount(.day, dayFacts().merging(day) { $1 }), at: .now)) }
+    wait(UsageEntry(count, at: .now))
+  }
+
+  /// One question and its answer.
+  func share(_ chat: UsageChat) {
+    if isOn { wait(UsageEntry(chat, at: .now)) }
   }
 
   /// For things that would otherwise be counted all day long.
@@ -129,8 +140,8 @@ final class UsageReporter {
 
   // ---- sending ----
 
-  private func wait(_ count: UsageCount) {
-    waiting.append(UsageEntry(count, at: .now))
+  private func wait(_ entry: UsageEntry) {
+    waiting.append(entry)
     if waiting.count > Self.most { waiting.removeFirst(waiting.count - Self.most) }
     guard sending == nil else { return }
     sending = Task { [weak self, pause] in
@@ -145,7 +156,7 @@ final class UsageReporter {
     var request = URLRequest(url: report.address, timeoutInterval: 20)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-    request.httpBody = report.body(entries, id: id)
+    request.httpBody = report.body(entries, id: id, isKnown: settings.email != nil)
     let answer = (try? await session.data(for: request))?.1 as? HTTPURLResponse
     guard !Task.isCancelled else { return }  // switched off meanwhile
     sending = nil

@@ -420,6 +420,10 @@ final class AppController {
     default:
       switch message {
       case .usage, .turnStats: return count { $0.hear(message) }
+      case .turnSaid(_, let question, let reply):
+        // Does nothing until the user said yes.
+        settingsModel.usage?.share(UsageChat(question: question, reply: reply, model: settings.model))
+        return
       default: break
       }
       // Before the machine hears it, because the last message of an answer can end it.

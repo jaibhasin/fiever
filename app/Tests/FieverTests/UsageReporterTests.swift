@@ -17,6 +17,14 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     lock.withLock { bodies.map { ($0["batch"] as? [[String: Any]] ?? []).compactMap { $0["event"] as? String } } }
   }
 
+  /// The details of every event with this name.
+  static func details(of event: String) -> [[String: Any]] {
+    lock.withLock {
+      bodies.flatMap { $0["batch"] as? [[String: Any]] ?? [] }.filter { $0["event"] as? String == event }
+        .compactMap { $0["properties"] as? [String: Any] }
+    }
+  }
+
   override class func canInit(with request: URLRequest) -> Bool { true }
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
   override func stopLoading() {}
@@ -65,9 +73,45 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     usage.started()
     usage.count(UsageCount(.opened))
     usage.countOnceToday("a fresh start")
+    usage.share(chat)
     await settle()
     #expect(Catcher.events.isEmpty)
     #expect(kept == ["usageSetup"])
+  }
+
+  private let chat = UsageChat(question: "Why is the sky blue?", reply: "Air scatters blue light.", model: "gpt-6-luna")
+
+  @Test func anEmailGoesFirstAndChatsBelongToIt() async {
+    usage.allow(true, email: "person@example.com")
+    usage.share(chat)
+    await settle()
+    #expect(Catcher.events == [["$set", "chatted"]])
+    #expect(Catcher.details(of: "$set").first?["$set"] as? [String: String] == ["email": "person@example.com"])
+    #expect(Catcher.details(of: "chatted").first?["question"] as? String == "Why is the sky blue?")
+    #expect(Catcher.details(of: "chatted").first?["$process_person_profile"] as? Bool == true)
+  }
+
+  @Test func skippingSharesNoChats() async {
+    let setup = SetupModel(settings: SettingsModel(store: settings, usage: usage), page: .ready, asksAboutUsage: true)
+    setup.answerAboutUsage(nil)
+    usage.share(chat)
+    await settle()
+    #expect(Catcher.events.isEmpty)
+    #expect(settings.sharesUsage == false)
+    #expect(settings.email == nil)
+  }
+
+  @Test func closingTheWindowIsASkipButNotAfterAYes() {
+    let model = SettingsModel(store: settings, usage: usage)
+    let yes = SetupModel(settings: model, page: .ready, asksAboutUsage: true)
+    yes.answerAboutUsage("person@example.com")
+    yes.closed()
+    #expect(settings.sharesUsage == true)
+    #expect(settings.email == "person@example.com")
+    settings.sharesUsage = nil
+    SetupModel(settings: model, page: .ready, asksAboutUsage: true).closed()
+    #expect(settings.sharesUsage == false)
+    #expect(settings.email == nil)
   }
 
   @Test func aNoDeletesWhatWasKept() async {

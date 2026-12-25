@@ -1,38 +1,49 @@
-// The one question about sharing counts, and the list of everything that is shared.
+// The prompt for an email, and the list of everything that is shared.
 //
-// The question comes last, when setup is over and Fiever already works. Both answers look the same and
-// both are fine: nothing is better or worse without the counts.
+// It comes last, when Fiever already works. "Continue" shares the email, chats and counts, and the small
+// print beside it says so, because nobody would expect that from an email box alone. "Skip" shares nothing.
 
 import FieverCore
 import SwiftUI
 
 struct UsageQuestion: View {
-  let answer: (Bool) -> Void
+  /// The email, or nil for "Skip".
+  let answer: (String?) -> Void
+  @State private var typed = ""
+  @FocusState private var isTyping: Bool
 
   var body: some View {
-    SetupPageLayout(
-      title: "Help make Fiever better?",
-      text: "Share simple counts, like which features get used\nand how fast answers come. They show what to improve next.", iconSize: 96
-    ) {
-      VStack(spacing: 24) {
-        Label("Never your words, your screen or your keys.", systemImage: "lock")
-          .font(.system(size: 14, weight: .medium))
-        HStack(spacing: 12) {
-          choice("No thanks", false)
-          choice("Share counts", true)
-        }
-        UsageDetailsButton()
+    SetupPageLayout(title: "Drop your email", text: "For news about Fiever.", iconSize: 96) {
+      VStack(spacing: 14) {
+        TextField("Email", text: $typed, prompt: Text("you@example.com"))
+          .labelsHidden()
+          .textFieldStyle(.roundedBorder)
+          .textContentType(.emailAddress)
+          .focused($isTyping)
+          .onSubmit(goOn)
+        Button(action: goOn) { Text("Continue").frame(maxWidth: .infinity) }
+          .buttonStyle(.borderedProminent)
+          .disabled(cleanEmail(typed) == nil)
+        Button("Skip") { answer(nil) }.buttonStyle(.plain).foregroundStyle(.secondary)
       }
+      .controlSize(.extraLarge)
+      .frame(width: 300)
       .padding(.top, 4)
     }
     .overlay(alignment: .bottom) {
-      Text("You can change this any time in Settings.").font(.callout).foregroundStyle(.secondary)
+      VStack(spacing: 6) {
+        Text("Continuing shares your chats and usage with Fiever's\ndeveloper. You can stop any time in Settings.")
+          .foregroundStyle(.secondary)
+          .multilineTextAlignment(.center)
+        UsageDetailsButton()
+      }
+      .font(.callout)
     }
+    .onAppear { isTyping = true }
   }
 
-  /// Neither is the default button, so Return doesn't answer for the user.
-  private func choice(_ title: String, _ yes: Bool) -> some View {
-    Button { answer(yes) } label: { Text(title).frame(width: 130) }.controlSize(.extraLarge)
+  private func goOn() {
+    if let email = cleanEmail(typed) { answer(email) }
   }
 }
 
@@ -58,13 +69,15 @@ struct UsageDetails: View {
       ScrollView {
         VStack(alignment: .leading, spacing: 18) {
           Text("What's shared").font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+          note("bubble.left.and.bubble.right", "Your chats", UsageGroup.chats)
+          note("envelope", "Your email", UsageGroup.email)
           note("lock", "Never", UsageGroup.never)
           SetupCard {
             ForEach(UsageGroup.all) { group in
               UsageGroupRow(group: group, isOpen: open == group.id) { open = open == group.id ? nil : group.id }
             }
           }
-          note("circle.grid.2x1", "Only roughly", UsageGroup.roughly)
+          note("circle.grid.2x1", "Counts are rough", UsageGroup.roughly)
           note("arrow.up.right", "Where it goes", UsageGroup.always)
         }
         .padding(24)

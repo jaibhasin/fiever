@@ -54,13 +54,13 @@ struct GeneralPane: View {
     }
   }
 
-  /// The switch for the counts, only in a build that can send them.
+  /// The switch for sharing, only in a build that can send them.
   @ViewBuilder private var usage: some View {
     if let usage = model.usage {
       Section("Privacy") {
         Toggle(isOn: Binding(get: { model.store.sharesUsage == true }, set: { usage.allow($0) })) {
           Text("Help make Fiever better")
-          Text("Shares simple counts, such as which features get used, and asks “How was that?” once in a while. Never your words or your screen.")
+          Text("Shares your chats and how you use Fiever with its developer, and asks “How was that?” once in a while. Never pictures of your screen.")
         }
         UsageDetailsButton()
       }

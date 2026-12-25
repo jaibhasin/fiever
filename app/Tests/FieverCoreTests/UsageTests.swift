@@ -56,6 +56,26 @@ private func sent(_ count: UsageCount, at time: Date = .now, id: UUID = UUID()) 
   #expect(entry["timestamp"] as? String == "1970-01-01T05:00:00Z")
 }
 
+@Test func aChatKeepsItsWordsAndItsTime() throws {
+  let chat = UsageEntry(UsageChat(question: "Why is the sky blue?", reply: "Air scatters blue light.", model: "gpt-6-luna"), at: Date(timeIntervalSince1970: 3600 * 5 + 1234))
+  let body = try #require(try JSONSerialization.jsonObject(with: report.body([chat], id: UUID(), isKnown: true)) as? [String: Any])
+  let entry = try #require((body["batch"] as? [[String: Any]])?.first)
+  #expect(entry["event"] as? String == "chatted")
+  #expect(entry["timestamp"] as? String == "1970-01-01T05:20:34Z")
+  let properties = try #require(entry["properties"] as? [String: Any])
+  #expect(properties["question"] as? String == "Why is the sky blue?")
+  #expect(properties["answer"] as? String == "Air scatters blue light.")
+  #expect(properties["$process_person_profile"] as? Bool == true)
+  #expect(properties["$geoip_disable"] as? Bool == true)
+}
+
+@Test func onlyARealEmailGoesOn() {
+  #expect(cleanEmail("  a.person@mail.example.com ") == "a.person@mail.example.com")
+  for typed in ["", "none", "jai@", "@example.com", "jai@example", "two words@example.com", "a@b@example.com", "jai@example..com"] {
+    #expect(cleanEmail(typed) == nil, "\(typed)")
+  }
+}
+
 @Test func everythingIsInTheListThatPeopleRead() throws {
   #expect(UsageGroup.all.flatMap(\.events).count == UsageEvent.allCases.count)
   #expect(Set(UsageGroup.all.flatMap(\.events)) == Set(UsageEvent.allCases))

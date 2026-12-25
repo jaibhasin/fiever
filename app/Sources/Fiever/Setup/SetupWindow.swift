@@ -4,6 +4,9 @@
 //
 // It uses the same key boxes, checks and permission looks as Settings, through SettingsModel. Closed
 // halfway, it comes back at the next launch until the last page was reached.
+//
+// After it comes one question, for an email (UsageQuestion). Someone who built Fiever from the code has
+// their keys in .env and never sees the pages, so for them the window opens with only that question.
 
 import AppKit
 import FieverCore
@@ -48,10 +51,10 @@ final class SetupModel {
     if settings.usage != nil, settings.store.sharesUsage == nil { asksAboutUsage = true } else { onFinished() }
   }
 
-  /// "Share counts" or "No thanks". It is asked once. Settings > General has the switch.
-  func answerAboutUsage(_ yes: Bool) {
-    settings.usage?.allow(yes)
-    if yes { settings.usage?.countSetup(service: settings.chosenModel.service, seesScreen: settings.permissions.screenRecording) }
+  /// An email and "Continue", or nil for "Skip". It is asked once. Settings > General has the switch.
+  func answerAboutUsage(_ email: String?) {
+    settings.usage?.allow(email != nil, email: email)
+    if email != nil { settings.usage?.countSetup(service: settings.chosenModel.service, seesScreen: settings.permissions.screenRecording) }
     onFinished()
   }
 
@@ -63,9 +66,10 @@ final class SetupModel {
   /// How long each page takes, kept on this Mac until the question at the end (UsageSetup).
   private func noteTime() { settings.usage?.changeSetup { $0.opened(page) } }
 
-  /// The window closed. Closed at the question, that is no answer, and so a no to what was kept.
+  /// The window closed. Closed at the question without an answer, that is a "Skip".
   func closed() {
-    if asksAboutUsage { settings.usage?.forgetSetup() } else { settings.usage?.changeSetup { $0.left() } }
+    guard asksAboutUsage else { settings.usage?.changeSetup { $0.left() }; return }
+    if settings.store.sharesUsage == nil { settings.usage?.allow(false) }
   }
 }
 
@@ -77,10 +81,11 @@ final class SetupWindow: NSObject, NSWindowDelegate {
 
   init(settings: SettingsModel) { self.settings = settings }
 
-  func show() {
+  /// `onlyEmail`: everything is set up already, so ask only for the email.
+  func show(onlyEmail: Bool = false) {
     if window == nil {
-      settings.startFirstRun()
-      let model = SetupModel(settings: settings)
+      if !onlyEmail { settings.startFirstRun() }
+      let model = SetupModel(settings: settings, page: onlyEmail ? .ready : nil, asksAboutUsage: onlyEmail)
       model.onFinished = { [weak self] in self?.finish() }
       self.model = model
       let new = Self.make(model)

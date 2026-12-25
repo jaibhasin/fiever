@@ -31,7 +31,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     controller.onSettings = { [weak self] in self?.openSettings() }
     let isFirstRun = settings.needsSetup || settings.setupIsOpen
     controller.start(asksPermissions: !isFirstRun)
-    if isFirstRun { setupWindow.show() }
+    if isFirstRun {
+      setupWindow.show()
+    } else if controller.settingsModel.usage != nil, settings.sharesUsage == nil {
+      setupWindow.show(onlyEmail: true)  // built from the code: the keys are in .env, so there is no first run
+    }
   }
 
   func applicationWillTerminate(_ notification: Notification) {
