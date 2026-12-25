@@ -1,0 +1,12 @@
+Let me sketch how a pull request gets merged.
+root = Stack([steps])
+steps = Paper("How it works", "From branch to main", [n1, n2, n3, a1, a2, b1, s1], {width: 480, height: 240})
+n1 = Node("Branch", [20, 60], [110, 44], "sky")
+First you branch off, then you open the request.
+n2 = Node("Review", [185, 60], [110, 44], "mint")
+a1 = Arrow(n1, n2, "ink")
+After a review it goes into main.
+n3 = Node("Merge", [350, 60], [110, 44], "lemon")
+a2 = Arrow(n2, n3, "ink")
+b1 = Badge(1, [20, 50])
+s1 = Sketch("small ones go faster!", [150, 170], 20)

@@ -1,0 +1,8 @@
+Three small things to remember for tomorrow.
+root = Stack([p, n1, n2, t1])
+p = Photo("sunrise", "Early start", 2)
+Bring the blue folder.
+n1 = Note("Blue folder!", [0, 0], "lemon")
+And charge the laptop tonight.
+n2 = Note("Charge the laptop", [0, 0], "sky")
+t1 = Tag("Tomorrow, 7:30", "blue")

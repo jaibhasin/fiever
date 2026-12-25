@@ -1,0 +1,15 @@
+Here is everything about the new office in one card.
+root = Stack([office])
+office = Card("The new office", [about, numbers, table, tag, cafe])
+about = Text("Two floors near the park, ready in March.")
+It has room for sixty people.
+numbers = Stack([m1, m2, m3], "row")
+m1 = Metric("Desks", 60)
+m2 = Metric("Rooms", 8)
+m3 = Metric("Floors", 2)
+This is how it compares with the old one.
+table = Table([Col("", ["Rent", "Commute", "Light"]), Col("Old", ["$9,000", "35 min", "poor"]), Col("New", ["$9,400", "20 min", "great"])])
+And a good café is right next door.
+tag = Tag("Lease signed", "green")
+cafe = Place(3, "Corner Café with a name long enough to wrap onto a second line", "12 Park Road", "40 m", 1, null, null)
+@photo 3 brown

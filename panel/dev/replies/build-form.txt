@@ -1,0 +1,10 @@
+A few quick choices and I can start.
+root = Stack([form])
+form = Form("trip", [name, days, food, hot, go])
+name = Input("city", "Where to?")
+Tell me how long you want to stay.
+days = Slider("days", 1, 14, 1, 4, "Days")
+food = Select("food", [SelectItem("veg", "Vegetarian"), SelectItem("all", "Anything")])
+And whether you like it warm.
+hot = Toggle("warm", "Somewhere warm", true)
+go = Button("Plan it", null, "primary")
