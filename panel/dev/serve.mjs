@@ -35,6 +35,7 @@ const routes = {
   "/clip.js": async () => ["text/javascript", await bundle(`${panel}src/clip/page.ts`)],
   // One widget, as in its own window. dev/widgets.mjs uses it.
   "/widget.html": async () => ["text/html", (await readFile(`${panel}widget.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
+  "/widget-desk.html": async () => ["text/html", await readFile(`${panel}dev/widget-desk.html`)],
   "/widget.css": async () => ["text/css", await readFile(`${panel}widget.css`)],
   "/widget.js": async () => ["text/javascript", await bundle(`${panel}src/widget/page.ts`)],
   "/desktop.html": async () => ["text/html", await readFile(`${panel}dev/desktop.html`)],

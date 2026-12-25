@@ -1,0 +1,78 @@
+<!doctype html>
+<!-- widget-desk.html: a pretend Mac screen for dev/widgets.mjs. It does what KeptWidgets.swift does: one small
+     window for each widget, with ✕ and a microphone, and it keeps what the page reports. Development only. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="light dark" />
+    <style>
+      html, body { height: 100%; margin: 0; overflow: hidden; font: 500 15px/1.4 -apple-system, "Inter", system-ui, sans-serif; }
+      body { background: linear-gradient(150deg, #e9d8c8, #b9c9e2 55%, #8fa6cc); }
+      @media (prefers-color-scheme: dark) { body { background: linear-gradient(150deg, #3a3346, #26324a 55%, #141c30); } }
+      #said { position: absolute; left: 50%; bottom: 26px; translate: -50% 0; padding: 9px 18px; border-radius: 20px; background: rgba(15, 16, 20, 0.86); color: #fff; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
+      #said.on { opacity: 1; }
+      #said b { margin-right: 8px; color: #ff9a62; font-weight: 600; }
+      .window { position: absolute; width: 416px; transition: opacity 0.18s, transform 0.18s; }
+      .window.away { opacity: 0; transform: translateY(-14px) scale(0.98); }
+      iframe { display: block; width: 100%; height: 180px; border: 0; background: transparent; color-scheme: light dark; }
+      .bar { position: absolute; top: 14px; left: 18px; right: 18px; height: 34px; pointer-events: none; }
+      .bar svg { position: absolute; top: 10px; width: 14px; height: 14px; stroke: #85858b; fill: none; stroke-width: 2; stroke-linecap: round; }
+      .bar svg:first-child { left: 13px; }
+      .bar svg:last-child { right: 13px; }
+      .bar.on svg:last-child { stroke: #ff3b30; }
+    </style>
+  </head>
+  <body>
+    <div id="said"></div>
+    <script>
+      const windows = new Map();
+      const later = (ms) => new Promise((done) => setTimeout(done, ms));
+
+      window.desk = {
+        /** What the pages told us: what is in each widget, and what they asked. */
+        saved: {}, asked: [], typing: false,
+
+        async say(who, words) {
+          const said = document.getElementById("said");
+          said.replaceChildren(Object.assign(document.createElement("b"), { textContent: who }), words);
+          said.classList.add("on");
+        },
+        quiet: () => document.getElementById("said").classList.remove("on"),
+
+        async show({ name, program, state = null, writing = false, x = 40, y = 40, width = 416 }) {
+          let own = windows.get(name);
+          if (!own) {
+            own = document.createElement("div");
+            own.className = "window away";
+            Object.assign(own.style, { left: `${x}px`, top: `${y}px`, width: `${width}px` });
+            own.innerHTML = '<iframe></iframe><div class="bar"><svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg><svg viewBox="0 0 14 14"><rect x="5" y="1" width="4" height="7" rx="2"/><path d="M2.5 6.5a4.5 4.5 0 0 0 9 0M7 11v2"/></svg></div>';
+            windows.set(name, own);
+            const frame = own.firstChild;
+            frame.src = "/widget.html";
+            document.body.append(own);
+            while (!frame.contentWindow.fiever) await later(20);
+            const postMessage = (note) => {
+              if (note.state) desk.saved[name] = note.state;
+              if (note.asked) desk.asked.push(note.asked);
+              if ("typing" in note) desk.typing = note.typing;
+              if (note.height) frame.style.height = `${note.height}px`;
+            };
+            frame.contentWindow.webkit = { messageHandlers: { fiever: { postMessage } } };
+            own.classList.remove("away");
+          }
+          own.firstChild.contentWindow.fiever.show(program, state, writing);
+        },
+        async hide(name) {
+          const own = windows.get(name);
+          windows.delete(name);
+          own.firstChild.contentWindow.fiever.leave();
+          own.classList.add("away");
+          await later(200);
+          own.remove();
+        },
+        listening: (name, on) => windows.get(name).lastChild.classList.toggle("on", on),
+        frame: (name) => windows.get(name).firstChild,
+      };
+    </script>
+  </body>
+</html>

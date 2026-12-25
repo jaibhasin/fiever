@@ -7,9 +7,9 @@ on:
   push:
     branches: [main]
     paths: ["panel/**", "helper/dev/screenhelp.jpg", ".github/workflows/screens.yml"]
-  # Playing the scenes is a real check, so it also runs before a change to the panel is merged.
+  # Using the widgets is a real check, so it also runs before a change to them is merged.
   pull_request:
-    paths: ["panel/**", "helper/dev/**", "helper/src/drawing/play.ts", ".github/workflows/screens.yml"]
+    paths: ["panel/**", "helper/dev/**", "helper/src/widgets/**", "helper/vendor/**", ".github/workflows/screens.yml"]
 
 concurrency:
   group: screens-${{ github.ref }}
@@ -48,9 +48,9 @@ jobs:
           path: panel/screens/
           retention-days: 7
 
-  # Taps, plays and slides, with a check of what the page tells the app (dev/play.mjs).
-  play:
-    name: Play the 3D scenes
+  # Makes widgets, uses them, puts them away and brings them back, with a check after every step (dev/widgets.mjs).
+  widgets:
+    name: Make and use widgets
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -66,61 +66,27 @@ jobs:
       - run: npm ci
       - run: npm i --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - name: Play, with pictures and then as a film
+      - name: Use every widget, with pictures
         run: |
           node dev/serve.mjs &
           sleep 2
-          PRINT_SCREENS=1 node dev/play.mjs screens
-          PRINT_SCREENS=1 VIDEO=1 node dev/play.mjs screens
+          PRINT_SCREENS=1 node dev/widgets.mjs widgets
+      - name: Film it
+        if: always()
+        run: |
+          node dev/serve.mjs &
+          sleep 2
+          VIDEO=1 node dev/widgets.mjs film
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          ffmpeg -v error -i film/widgets.webm -vf fps=30 -c:v libx264 -crf 24 -pix_fmt yuv420p -movflags +faststart film/widgets.mp4
+          echo "SCREEN-BEGIN widgets.mp4"
+          base64 -w 8000 film/widgets.mp4 | sed 's/^/SCREEN /'
+          echo "SCREEN-END"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: play
-          path: panel/screens/
-          retention-days: 7
-
-  # helper/dev/try-play.ts asks a real model for scenes to play with. This runs it with saved answers, so the
-  # checks and the pictures keep working. No key and no money.
-  album:
-    name: Try the play script without a key
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: |
-            panel/package-lock.json
-            helper/package-lock.json
-      - run: npm ci --prefix panel
-      - run: npm ci --prefix helper
-      - run: node helper/dev/try-play.ts --dry noughts connect heart jet circuit loan cannon
-      - name: Find what is wrong with three bad scenes
-        run: |
-          mkdir bad
-          cat > bad/scenes.json <<'JSON'
-          [{"name": "hidden", "ask": "", "kind": "quiz", "codes": ["root = Stack([fig])", "fig = Figure(\"\", [shell, seed])", "shell = Sphere(1)", "seed = Sphere(0.2)", "quiz = Quiz([[shell, \"Shell\", \"What is outside?\", \"\"], [seed, \"Seed\", \"What is inside?\", \"\"]])"]},
-           {"name": "endless", "ask": "", "kind": "values", "codes": ["root = Stack([fig, row], \"column\")", "$n = 2", "fig = Figure(\"\", [ball])", "ball = Sphere($n / 4)", "row = Stack([s, m], \"row\")", "s = Slider(\"n\", 0, 4, 1, $n, \"Shares\")", "m = Metric(\"Each\", \"NaN \" + $n)"]},
-           {"name": "unknown", "ask": "", "kind": "game", "codes": ["root = Stack([fig])", "fig = Figure(\"\", [ball, thing])", "ball = Sphere(1)", "thing = Spaceship(1)"]}]
-          JSON
-          node panel/dev/album.mjs bad
-          cat bad/seen.json
-          grep "Seed is hidden" bad/seen.json
-          grep "n at 4 shows" bad/seen.json
-          grep "skipped" bad/seen.json
-      - name: Print some pictures
-        if: always()
-        run: |
-          for file in helper/dev/play/album/jet.png helper/dev/play/album/jet-far.png; do
-            echo "SCREEN-BEGIN $(basename $file)"
-            base64 -w 8000 $file | sed 's/^/SCREEN /'
-            echo "SCREEN-END"
-          done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: album
-          path: helper/dev/play/album/
+          name: widgets
+          path: |
+            panel/widgets/
+            panel/film/
           retention-days: 7
