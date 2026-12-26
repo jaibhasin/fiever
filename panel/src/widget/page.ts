@@ -47,7 +47,8 @@ export interface WidgetApi {
 /** A game or a slider can change its state 60 times a second. The app hears of it this often at most. */
 const REPORT_MS = 400;
 const TEXT_FIELD = "input:not([type=checkbox], [type=range]), textarea";
-const LONGEST_ASK = 280;
+/** The program has to say all that Fiever needs to know, because it hears nothing else. */
+const LONGEST_ASK = 1000;
 /** A change on its way to the app when the app changes something too: they can cross within this time. */
 const CROSSING_MS = 300;
 

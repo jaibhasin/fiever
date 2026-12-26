@@ -148,7 +148,7 @@ export const AppMessage = z.discriminatedUnion("type", [
    * A widget's program asks Fiever for something, in its own words. The page takes no taps from then on, until a
    * widget.show without `waiting` comes. The app says it again to a helper that started anew.
    */
-  z.object({ type: z.literal("widget.asked"), id: z.uuid(), words: z.string().min(1).max(280) }),
+  z.object({ type: z.literal("widget.asked"), id: z.uuid(), words: z.string().min(1).max(1000) }),
   /** The user pressed "Try again" in a widget whose question to Fiever failed. */
   z.object({ type: z.literal("widget.retry"), id: z.uuid() }),
   /** The Clear button in the notch: delete the saved conversation. */
