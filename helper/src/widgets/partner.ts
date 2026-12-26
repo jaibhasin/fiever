@@ -112,7 +112,7 @@ export class Partner {
     if (this.busy.has(id) || !this.keeper.get(id)) return;
     const stop = new AbortController();
     this.busy.set(id, stop);
-    const said: string[] = [];
+    let said = ""; // only the last words count: "now I'll press it" is no news for anybody
     try {
       let asked: string | undefined = words;
       for (let n = 0; asked; n++) {
@@ -123,7 +123,7 @@ export class Partner {
         const startedAt = performance.now();
         const answer = await this.think(id, asked, stop.signal);
         this.options.log?.("widget answered", performance.now() - startedAt);
-        if (answer) said.push(answer);
+        said = answer;
         const widget = this.keeper.get(id);
         asked = widget && (await look(widget.program, widget.state)).waits;
       }
@@ -138,7 +138,7 @@ export class Partner {
       this.options.log?.("widget answer failed", 0);
     }
     const name = this.keeper.get(id)?.name;
-    if (name && said.length > 0) this.options.say(name, words, said.join(" "));
+    if (name && said) this.options.say(name, words, said);
   }
 
   /** Ask the AI, and do what it writes. Gives the words it wants spoken, often none. */

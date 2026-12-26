@@ -138,6 +138,14 @@ describe("Fiever's turn", () => {
     expect(t.saved().state).toEqual({ $taken: ["me", "Fiever", "", ""], $turn: "me" });
   });
 
+  it("only says the words that come with its last step", async () => {
+    const program = 'root = Card("x", [form, y])\n$l = []\n$d = ""\n$mine = true\nform = Stack([Input("d", "Write", $d), Button("Add", $d == "" ? Action([]) : Action([@Set($l, @Concat($l, $d)), @Reset($d), @Set($mine, false)]))], "row")\ny = Timer(0, @ToAssistant("Write one."), $mine)';
+    const t = setup(program, {}, { steps: [{ field: "$d", value: "Hi" }], say: "Now I'll add it." }, press("Add"));
+    await t.partner.asked(t.id, "Write one.");
+    expect(t.saved().state).toMatchObject({ $l: ["Hi"], $d: "", $mine: false });
+    expect(t.said).toEqual([]);
+  });
+
   it("goes on while the program still waits, but not for ever", async () => {
     const twice = PLACES.replace('$turn == "me" ? "Fiever" : "me"', '@Count(@Filter($taken, "", "==", "Fiever")) >= 2 ? "me" : "Fiever"');
     const t = setup(twice, HIS_TURN, press("Place 2"), press("Place 3"), press("Place 4"));
