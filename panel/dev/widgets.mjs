@@ -40,6 +40,15 @@ async function open({ width, height, dark = false }) {
   page.on("console", (message) => ["error", "warning"].includes(message.type()) && /\[fiever\]|Error/.test(message.text()) && problems.push(message.text()));
   await page.goto("http://127.0.0.1:5211/widget-desk.html");
   const programs = {};
+  /**
+   * Wait until the finished widget is on the page. A slow machine needs seconds for a 3D board, and a tap on a board
+   * that isn't drawn yet hits nothing. Two frames, because the second starts when the first has been drawn.
+   */
+  const drawn = async (name) => {
+    const frame = await (await page.evaluateHandle((n) => desk.frame(n), name)).asElement().contentFrame();
+    await frame.waitForSelector(".openui-three-root:not(.oui3-streaming)", { state: "attached" });
+    await frame.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  };
   const user = {
     page, problems,
     wait: (ms) => page.waitForTimeout(ms),
@@ -59,6 +68,7 @@ async function open({ width, height, dark = false }) {
       }
       await page.evaluate((w) => desk.show(w), { name, program: code.program, ...place });
       await page.evaluate(() => desk.quiet());
+      await drawn(name);
       await page.waitForTimeout(700);
       return user.widget(name, place);
     },
@@ -100,7 +110,8 @@ async function open({ width, height, dark = false }) {
           await page.waitForTimeout(film ? 800 : 400);
         },
         state: async () => {
-          await page.waitForTimeout(500); // it is reported a moment late
+          await page.waitForTimeout(500); // it is reported a moment late, and later still on a busy machine
+          await page.waitForFunction((n) => desk.saved[n], name, { timeout: 10_000 });
           return JSON.parse((await page.evaluate((n) => desk.saved[n], name)) ?? "{}");
         },
         /** What the helper does with a `do` block: works out the new values, and sends only those. */
