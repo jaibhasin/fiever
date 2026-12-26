@@ -83,6 +83,7 @@ enum SettingsSnapshots {
   private static var withUsage: SettingsModel {
     let name = "app.fiever.snapshots"
     let store = SettingsStore(defaults: UserDefaults(suiteName: name)!, sampleKeys: keys)
+    (store.sharesUsage, store.sharesChats) = (true, true)
     let model = SettingsModel(store: store, usage: UsageReporter(settings: store, info: ["FieverUsageKey": "phc_made_up"]))
     model.keys.showForSnapshot(fine)
     model.permissions.showForSnapshot()
@@ -97,6 +98,7 @@ enum SettingsSnapshots {
     return [
       ("general", model(keys, fine) { $0.showForSnapshot(pane: .general) }),
       ("general-usage-scrolled", withUsage),
+      ("general-chats-off-scrolled", { let model = withUsage; model.store.sharesChats = false; return model }()),
       ("voice", model(keys, fine) {
         $0.showForSnapshot(pane: .voice)
         $0.preview.showForSnapshot(playing: "ishita_en_social")
