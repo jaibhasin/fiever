@@ -12,11 +12,12 @@
  *
  * The wishes are fixed. Don't change one because it fails, and don't put words of them into the guide or the prompt.
  */
+import { execFile } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
+import { parseEnv, promisify } from "node:util";
 import type { HelperMessage } from "../src/protocol.ts";
 import { pretendAbilities, sourceOf } from "./pretend.ts";
 
@@ -43,7 +44,7 @@ const flag = (name: string) => args.find((arg) => arg.startsWith(`--${name}=`))?
 const [folder, ...chosen] = args.filter((arg) => !arg.startsWith("--"));
 if (!folder) throw new Error("Say which folder. See the top of this file.");
 const version = flag("version");
-const src = version ? sourceOf(version) : fileURLToPath(new URL("../src", import.meta.url));
+const src = flag("src") ?? (version ? sourceOf(version) : fileURLToPath(new URL("../src", import.meta.url)));
 const envFile = new URL("../../.env", import.meta.url);
 const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 const out = resolve(folder);
@@ -122,11 +123,24 @@ async function make(name: string, n: number): Promise<Outcome> {
   return got;
 }
 
+// Each wish is made in a process of its own (this same script, with --one), so that trying out one widget doesn't
+// make another one wait, and the times are real.
+const one = flag("one");
+if (one) {
+  const [name, n] = one.split(":");
+  writeFileSync(join(out, "raw", `${name}-${n}.json`), JSON.stringify({ ...(await make(name!, Number(n))), n: Number(n) }));
+  process.exit(0);
+}
+
 const names = chosen.length > 0 ? chosen : Object.keys(WISHES);
 const queue = Array.from({ length: Number(flag("times") ?? 1) }, (_, n) => names.map((name) => ({ name, n: n + 1 }))).flat();
 const results: (Outcome & { n: number })[] = [];
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
-  for (let next = queue.shift(); next; next = queue.shift()) results.push({ ...(await make(next.name, next.n)), n: next.n });
+  for (let next = queue.shift(); next; next = queue.shift()) {
+    const { name, n } = next;
+    await promisify(execFile)(process.execPath, [fileURLToPath(import.meta.url), out, `--one=${name}:${n}`, `--src=${src}`]);
+    results.push(JSON.parse(readFileSync(join(out, "raw", `${name}-${n}.json`), "utf8")));
+  }
 }));
 results.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name) || a.n - b.n);
 writeFileSync(join(out, "results.json"), JSON.stringify(results, null, 2));
@@ -149,7 +163,7 @@ await Promise.all(Array.from({ length: 4 }, async (_, k) => {
     const page = await browser.newPage({ viewport: { width: 500, height: 1000 }, deviceScaleFactor: 2 });
     try {
       await page.goto("http://127.0.0.1:5211/widget-desk.html");
-      if (got.widget) await page.evaluate(`desk.show(${JSON.stringify({ name: got.widget.name, program: got.widget.program, state: got.widget.state, y: 200 })})`);
+      if (got.widget) await page.evaluate(`desk.show(${JSON.stringify({ name: got.widget.name, program: got.widget.program, state: JSON.stringify(got.widget.state), y: 200 })})`);
       await page.waitForTimeout(700);
       // What was asked and said, above the widget. textContent, so code that was read aloud stays text.
       await page.evaluate(([ask, said, problem]: string[]) => {
