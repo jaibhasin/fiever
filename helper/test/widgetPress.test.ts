@@ -156,6 +156,11 @@ b = Box([1, 1, 1], [2, 0, 0], "steel", {name: "right"}, @Set($n, 2))`;
     expect((await use(two, { $n: 6 }, press("Reset"))).state.$n).toBe(0);
   });
 
+  it("goes on in a widget that was saved with a $name nothing sets", async () => {
+    const old = 'root = Card("x", [Text($over ? "over" : "on"), one])\n$n = 0\none = Button("One", @Set($n, $n + 1))';
+    for (const state of [{}, { $n: 0, $over: null }]) expect((await use(old, state, press("One"))).state.$n).toBe(1);
+  });
+
   it("stops at the end of Fiever's own turn, and at the end of the user's", async () => {
     const his = await seen(PLACES, now);
     await expect(his.live.use(his.view.controls.map(({ id }) => press(id)))).rejects.toThrow(/your turn is over/);

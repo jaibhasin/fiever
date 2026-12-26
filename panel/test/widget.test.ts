@@ -160,6 +160,16 @@ squares = Group(@Each(@Range(3), "i", Box([1, 0.1, 1], [(i - 1) * 1.1, 0, 0], "s
     expect(states()).toEqual([expect.objectContaining({ $items: [{ text: "Tea" }] })]);
   });
 
+  it("opens one that was saved with a $name nothing sets, and it goes on working", async () => {
+    // The renderer warns about these since 0.3.0. Widgets from before can have them.
+    api.show(`root = Card("Old", [Text($over ? "Over" : "On"), Button("More", @Set($n, $n + 1)), Text("Count " + $n)])\n$n = 0`, '{"$n": 4, "$over": null}', false);
+    await drawn();
+    expect(text()).toContain("On");
+    click("More");
+    await drawn();
+    expect(text()).toContain("Count 5");
+  });
+
   it("survives a program that makes no sense", () => {
     expect(() => api.show("nonsense (((", null, false)).not.toThrow();
     api.show(LIST, '{"$items": [{"text": "Still here"}]}', false);
