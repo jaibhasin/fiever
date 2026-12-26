@@ -2,7 +2,7 @@
 // things shared as words, the email and the chats, are apart from it (UsageEntry in UsageCount.swift).
 //
 //   what happens ──▶ UsageCounter ──▶ UsageCount ──▶ UsageReport ──▶ PostHog
-//                    (what to count)  (only what     (only after the user said yes)
+//                    (what to count)  (only what     (only after an email)
 //                                      this list allows)
 //
 // A detail can hold only a word written here, yes or no, or a number rounded down to a step written

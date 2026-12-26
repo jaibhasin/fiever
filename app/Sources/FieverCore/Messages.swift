@@ -469,7 +469,7 @@ public enum HelperMessage: Equatable, Sendable {
   case usage(UsageNote)
   /// What one answer took to make. It comes just before the turn's last message.
   case turnStats(turnId: String, TurnStats)
-  /// A question and its answer, to share only if the user said yes. Private ones never come (turn.ts).
+  /// A question and its answer, to share only while the user shares chats. Private ones never come (turn.ts).
   case turnSaid(turnId: String, question: String, reply: String)
   case turnDone(turnId: String)
   /// Nothing was said.

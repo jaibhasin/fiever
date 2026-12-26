@@ -1,8 +1,9 @@
-// Sends what the user shares, and only after they said yes: their email, the counts of UsageList.swift,
-// and their chats.
+// Sends what the user shares, and only after they gave their email: the email, the counts of
+// UsageList.swift, and their chats.
 //
-//   said yes ──▶ count() or share() ──▶ waits up to half a minute for more ──▶ one request to PostHog
-//   said no, or switched it off ──▶ everything kept for it is deleted, and requests under way are cancelled
+//   gave an email ──▶ count() or share() ──▶ waits up to half a minute for more ──▶ one request to PostHog
+//   closed the window instead ──▶ everything kept for it is deleted, and nothing is ever sent
+//   turned chats off in Settings ──▶ chats that haven't left are dropped, the counts go on
 //
 // They wait only in memory. Without internet they are tried again later, until Fiever quits.
 
@@ -22,10 +23,12 @@ final class UsageReporter {
   private var session: URLSession
   private var waiting: [UsageEntry] = []
   private var sending: Task<Void, Never>?
+  /// What the request under way holds.
+  private var leaving: [UsageEntry] = []
   /// A whole day of heavy use is far less. More than this means PostHog can't be reached for long.
   private static let most = 500
 
-  /// Nil in a build without a key, such as every build from the code (packaging/make-dmg.sh puts it in).
+  /// Nil in a build without a key (packaging/usage-key).
   /// `pause`: how long the first count waits for others to go with it.
   init?(
     settings: SettingsStore, store: UserDefaults = .standard, info: [String: Any] = Bundle.main.infoDictionary ?? [:],
@@ -41,28 +44,39 @@ final class UsageReporter {
     (self.network, self.pause, session) = (network, pause, URLSession(configuration: network))
   }
 
-  /// The user said yes.
+  /// The user gave their email.
   var isOn: Bool { settings.sharesUsage == true }
 
-  /// "Continue" with an email, the window closed without one, or the switch in Settings, which has no email to give.
-  func allow(_ yes: Bool, email: String? = nil) {
-    guard yes else {
-      settings.sharesUsage = false
-      return forget()
-    }
+  /// "Continue" with an email. It turns on everything: the counts and the chats.
+  func begin(email: String) {
     settings.sharesUsage = true
+    settings.email = email
     changeBook { $0.isRunning = true }
-    if let email {
-      settings.email = email
-      wait(UsageEntry(email: email, at: .now))
-    }
+    wait(UsageEntry(email: email, at: .now))
   }
 
-  private func forget() {
+  /// The window was closed without an email.
+  func decline() {
+    settings.sharesUsage = false
     settings.email = nil
     for key in [Self.idKey, Self.bookKey, Self.setupKey] { store.removeObject(forKey: key) }
+    stopSending()
+    waiting = []
+  }
+
+  /// The switch in Settings. Turning it off also takes back chats that are still waiting or on their way.
+  func shareChats(_ yes: Bool) {
+    settings.sharesChats = yes
+    guard !yes, (leaving + waiting).contains(where: \.isChat) else { return }
+    let rest = (leaving + waiting).filter { !$0.isChat }
+    stopSending()
+    waiting = []
+    rest.forEach { wait($0) }
+  }
+
+  private func stopSending() {
     sending?.cancel()
-    (sending, waiting) = (nil, [])
+    (sending, leaving) = (nil, [])
     session.invalidateAndCancel()
     session = URLSession(configuration: network)
   }
@@ -82,7 +96,7 @@ final class UsageReporter {
 
   /// One question and its answer.
   func share(_ chat: UsageChat) {
-    if isOn { wait(UsageEntry(chat, at: .now)) }
+    if isOn, settings.sharesChats { wait(UsageEntry(chat, at: .now)) }
   }
 
   /// For things that would otherwise be counted all day long.
@@ -122,7 +136,7 @@ final class UsageReporter {
 
   // ---- the first run, before there is an answer ----
 
-  /// Kept on this Mac only, until the question at the end of setup has its answer.
+  /// Kept on this Mac only, until the email page at the end of setup has its answer.
   func changeSetup(_ change: (inout UsageSetup) -> Void) {
     guard settings.sharesUsage == nil, settings.setupIsOpen else { return }
     var setup: UsageSetup = load(Self.setupKey) ?? UsageSetup()
@@ -130,7 +144,7 @@ final class UsageReporter {
     save(setup, Self.setupKey)
   }
 
-  /// After a yes: how setup went is sent once, and no longer kept.
+  /// After an email: how setup went is sent once, and no longer kept.
   func countSetup(service: KeyService, seesScreen: Bool) {
     if let setup: UsageSetup = load(Self.setupKey) { count(setup.count(service: service, seesScreen: seesScreen)) }
     forgetSetup()
@@ -152,16 +166,17 @@ final class UsageReporter {
 
   private func send() async {
     let entries = waiting
-    waiting = []
+    (leaving, waiting) = (entries, [])
     var request = URLRequest(url: report.address, timeoutInterval: 20)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = report.body(entries, id: id, isKnown: settings.email != nil)
     let answer = (try? await session.data(for: request))?.1 as? HTTPURLResponse
-    guard !Task.isCancelled else { return }  // switched off meanwhile
-    sending = nil
+    guard !Task.isCancelled else { return }  // stopSending() has taken care of them
+    (sending, leaving) = (nil, [])
+    let status = answer?.statusCode ?? 500
     // No answer, or trouble at PostHog: they go along with the next count. A refusal would only repeat.
-    if (answer?.statusCode ?? 500) >= 500 { waiting = Array((entries + waiting).suffix(Self.most)) }
+    if status >= 500 { waiting = Array((entries + waiting).suffix(Self.most)) }
   }
 
   // ---- what is kept on this Mac ----

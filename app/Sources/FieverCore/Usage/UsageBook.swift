@@ -1,10 +1,10 @@
 // The little that has to be remembered between counts. It stays on this Mac, and is deleted when the
-// user says no or switches the counts off.
+// user closes the email page without giving one.
 
 import Foundation
 
-/// How setup went. It is over before the question comes, so this waits on the Mac for the answer:
-/// a yes sends it once, a no deletes it.
+/// How setup went. It is over before the email page comes, so this waits on the Mac until then:
+/// an email sends it once, closing the page deletes it.
 public struct UsageSetup: Codable, Equatable, Sendable {
   private var seconds: [Int: Double] = [:]
   private var refusals: Set<String> = []
@@ -55,7 +55,7 @@ extension KeyService {
   }
 }
 
-/// Days and rhythms, once the user said yes. Days are plain numbers, counted in the Mac's own time zone.
+/// Days and rhythms, once the user gave their email. Days are plain numbers, counted in the Mac's own time zone.
 public struct UsageBook: Codable, Equatable, Sendable {
   private let firstDay: Int
   private var day: Int?

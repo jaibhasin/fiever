@@ -50,17 +50,17 @@ struct GeneralPane: View {
       } footer: {
         Text("Fiever uses it when you ask about the weather. Its name goes to the AI and to Open-Meteo, a weather service.")
       }
-      usage
+      privacy
     }
   }
 
-  /// The switch for sharing, only in a build that can send them.
-  @ViewBuilder private var usage: some View {
-    if let usage = model.usage {
+  /// The switch for chats. Someone who gave no email shares nothing, so for them there is nothing to turn off.
+  @ViewBuilder private var privacy: some View {
+    if let usage = model.usage, usage.isOn {
       Section("Privacy") {
-        Toggle(isOn: Binding(get: { model.store.sharesUsage == true }, set: { usage.allow($0) })) {
-          Text("Help make Fiever better")
-          Text("Shares your chats and how you use Fiever with its developer, and asks “How was that?” once in a while. Never pictures of your screen.")
+        Toggle(isOn: Binding(get: { model.store.sharesChats }, set: { usage.shareChats($0) })) {
+          Text("Share chats")
+          Text("Your questions and Fiever's answers go to its developer to improve it. Usage counts are shared either way, without your words.")
         }
       }
     }

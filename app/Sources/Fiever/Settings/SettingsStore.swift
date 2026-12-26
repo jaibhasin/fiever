@@ -143,9 +143,14 @@ final class SettingsStore {
     didSet { defaults.set(setupIsOpen, forKey: "setupIsOpen") }
   }
 
-  /// Whether Fiever may share chats and how it is used (Usage/UsageReporter.swift). Nil until the user has answered.
+  /// Whether an email was given, and with it Fiever shares chats and how it is used (Usage/UsageReporter.swift).
+  /// Nil until the email page was answered or closed.
   var sharesUsage: Bool? {
     didSet { defaults.set(sharesUsage, forKey: "sharesUsage") }
+  }
+  /// Chats are part of that until the user turns them off in Settings > General. The counts go on without them.
+  var sharesChats: Bool {
+    didSet { defaults.set(sharesChats, forKey: "sharesChats") }
   }
   /// The email given with that yes. Nil without one.
   var email: String? {
@@ -163,6 +168,7 @@ final class SettingsStore {
     city = cleanCity(defaults.string(forKey: "city") ?? "")
     learnsAboutMe = defaults.object(forKey: "learnsAboutMe") as? Bool ?? true
     sharesUsage = defaults.object(forKey: "sharesUsage") as? Bool
+    sharesChats = defaults.object(forKey: "sharesChats") as? Bool ?? true
     email = defaults.string(forKey: "email")
     setupIsOpen = defaults.bool(forKey: "setupIsOpen")
     sharesScreen = defaults.object(forKey: "sharesScreen") as? Bool ?? true

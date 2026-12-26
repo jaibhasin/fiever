@@ -421,7 +421,7 @@ final class AppController {
       switch message {
       case .usage, .turnStats: return count { $0.hear(message) }
       case .turnSaid(_, let question, let reply):
-        // Does nothing until the user said yes.
+        // Does nothing without an email, or with chats turned off in Settings.
         settingsModel.usage?.share(UsageChat(question: question, reply: reply, model: settings.model))
         return
       default: break
@@ -434,7 +434,7 @@ final class AppController {
 
   // ---- the counts ----
 
-  /// Lets the counter look at something. Until the user says yes it isn't even asked.
+  /// Lets the counter look at something. Until the user gives their email it isn't even asked.
   private func count(_ look: (inout UsageCounter) -> UsageCount?) {
     guard let usage = settingsModel.usage, usage.isOn else { return }
     if let count = look(&counter) { usage.count(count) }

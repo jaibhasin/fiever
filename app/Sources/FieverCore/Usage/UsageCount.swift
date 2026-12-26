@@ -102,6 +102,8 @@ public struct UsageEntry: Sendable {
 
   public init(email: String, at time: Date) { (what, self.time) = (.email(email), time) }
 
+  public var isChat: Bool { if case .chat = what { true } else { false } }
+
   var name: String {
     switch what {
     case .count(let count): count.event.rawValue
@@ -128,7 +130,7 @@ public struct UsageEntry: Sendable {
 
 /// Counts as PostHog wants them (posthog.com/docs/api/capture).
 public struct UsageReport: Sendable {
-  /// The project's key and address, put in when the download is built. A build from the code has none.
+  /// The project's key and address, put in when the download is built. See packaging/usage-key.
   public let key: String
   public let host: URL
   public let version: String

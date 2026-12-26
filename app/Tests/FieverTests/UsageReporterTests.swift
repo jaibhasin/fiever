@@ -55,19 +55,25 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     store = UserDefaults(suiteName: name)!
     store.removePersistentDomain(forName: name)
     settings = SettingsStore(defaults: store, sampleKeys: ApiKeys())
-    let network = URLSessionConfiguration.ephemeral
-    network.protocolClasses = [Catcher.self]
-    usage = try #require(
-      UsageReporter(
-        settings: settings, store: store, info: ["FieverUsageKey": "phc_made_up"], network: network, pause: .milliseconds(20)))
+    usage = try Self.reporter(settings, store, pause: .milliseconds(20))
     Catcher.reset()
   }
+
+  private static func reporter(_ settings: SettingsStore, _ store: UserDefaults, pause: Duration) throws -> UsageReporter {
+    let network = URLSessionConfiguration.ephemeral
+    network.protocolClasses = [Catcher.self]
+    return try #require(
+      UsageReporter(settings: settings, store: store, info: ["FieverUsageKey": "phc_made_up"], network: network, pause: pause))
+  }
+
+  /// Another one with the same settings, such as after a restart.
+  private func reporter(pause: Duration) throws -> UsageReporter { try Self.reporter(settings, store, pause: pause) }
 
   /// Long enough for everything that would be sent to be sent.
   private func settle() async { try? await Task.sleep(for: .milliseconds(400)) }
   private var kept: [String] { ["usageID", "usageBook", "usageSetup"].filter { store.object(forKey: $0) != nil } }
 
-  @Test func nothingLeavesTheMacBeforeAYes() async {
+  @Test func nothingLeavesTheMacBeforeAnEmail() async {
     settings.setupIsOpen = true
     usage.changeSetup { $0.opened(.welcome) }
     usage.started()
@@ -82,7 +88,7 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
   private let chat = UsageChat(question: "Why is the sky blue?", reply: "Air scatters blue light.", model: "gpt-6-luna")
 
   @Test func anEmailGoesFirstAndChatsBelongToIt() async {
-    usage.allow(true, email: "person@example.com")
+    usage.begin(email: "person@example.com")
     usage.share(chat)
     await settle()
     #expect(Catcher.events == [["$set", "chatted"]])
@@ -101,7 +107,7 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     #expect(settings.email == nil)
   }
 
-  @Test func closingTheWindowIsANoButNotAfterAYes() {
+  @Test func closingTheWindowSharesNothingButNotAfterAnEmail() {
     let model = SettingsModel(store: settings, usage: usage)
     let yes = SetupModel(settings: model, page: .ready, asksAboutUsage: true)
     yes.answerAboutUsage("person@example.com")
@@ -114,56 +120,67 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     #expect(settings.email == nil)
   }
 
-  @Test func aNoDeletesWhatWasKept() async {
+  @Test func closingTheWindowDeletesWhatWasKept() async {
     settings.setupIsOpen = true
     usage.changeSetup { $0.opened(.welcome) }
-    usage.allow(false)
+    usage.decline()
     usage.count(UsageCount(.opened))
     await settle()
     #expect(Catcher.events.isEmpty)
     #expect(kept.isEmpty)
   }
 
-  @Test func aYesSendsSetupOnceAndCountsTogether() async {
+  @Test func anEmailSendsSetupOnceAndCountsTogether() async {
     settings.setupIsOpen = true
     usage.changeSetup { $0.opened(.welcome) }
-    usage.allow(true)
+    usage.begin(email: "person@example.com")
     usage.countSetup(service: .openai, seesScreen: true)
     usage.count(UsageCount(.opened))
     await settle()
-    #expect(Catcher.events == [["new day", "finished setup", "opened"]])
+    #expect(Catcher.events == [["$set", "new day", "finished setup", "opened"]])
     #expect(kept == ["usageID", "usageBook"])
     usage.countSetup(service: .openai, seesScreen: true)  // there is nothing left to send
     await settle()
     #expect(Catcher.events.count == 1)
   }
 
-  @Test func switchingItOffStopsWhatWasAboutToGo() async {
-    usage.allow(true)
-    usage.count(UsageCount(.opened))
-    usage.allow(false)
+  @Test func anEmailTurnsChatsOnAndTheSwitchStopsOnlyChats() async {
+    usage.begin(email: "person@example.com")
+    #expect(settings.sharesChats)
     await settle()
-    #expect(Catcher.events.isEmpty)
-    #expect(kept.isEmpty)
+    Catcher.reset()
+    usage.share(chat)  // still waiting when the switch goes off
+    usage.count(UsageCount(.opened))
+    usage.shareChats(false)
+    usage.share(chat)
+    await settle()
+    #expect(Catcher.events == [["new day", "opened"]])
+    #expect(settings.email == "person@example.com")
+    #expect(SettingsStore(defaults: store, sampleKeys: ApiKeys()).sharesChats == false)  // also after a restart
+    Catcher.reset()
+    usage.shareChats(true)
+    usage.share(chat)
+    await settle()
+    #expect(Catcher.events == [["chatted"]])
   }
 
   @Test func countsWaitWhilePostHogIsDown() async {
     Catcher.answer(503)
-    usage.allow(true)
+    usage.begin(email: "person@example.com")
     usage.count(UsageCount(.opened))
     await settle()
     Catcher.reset()
     usage.count(UsageCount(.rating, [.rating: "Good", .kind: "3D"]))
     await settle()
-    #expect(Catcher.events == [["new day", "opened", "rated an answer"]])
+    #expect(Catcher.events == [["$set", "new day", "opened", "rated an answer"]])
   }
 
   @Test func aCrashIsNoticedAtTheNextStart() async {
-    usage.allow(true)
+    usage.begin(email: "person@example.com")
     usage.quitting()
     usage.started()
     await settle()
-    #expect(Catcher.events == [["new day", "opened"]])
+    #expect(Catcher.events == [["$set", "new day", "opened"]])
     Catcher.reset()
     usage.started()  // it never said it was quitting
     await settle()

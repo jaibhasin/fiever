@@ -51,9 +51,9 @@ final class SetupModel {
     if settings.usage != nil, settings.store.sharesUsage == nil { asksAboutUsage = true } else { onFinished() }
   }
 
-  /// An email and "Continue". It is asked once. Settings > General has the switch.
+  /// An email and "Continue". It is asked once, and turns sharing on. Settings > General can turn chats off.
   func answerAboutUsage(_ email: String) {
-    settings.usage?.allow(true, email: email)
+    settings.usage?.begin(email: email)
     settings.usage?.countSetup(service: settings.chosenModel.service, seesScreen: settings.permissions.screenRecording)
     onFinished()
   }
@@ -69,7 +69,7 @@ final class SetupModel {
   /// The window closed. Closed at the question without an email, that is a no.
   func closed() {
     guard asksAboutUsage else { settings.usage?.changeSetup { $0.left() }; return }
-    if settings.store.sharesUsage == nil { settings.usage?.allow(false) }
+    if settings.store.sharesUsage == nil { settings.usage?.decline() }
   }
 }
 
