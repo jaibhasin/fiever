@@ -134,6 +134,8 @@ export const AppMessage = z.discriminatedUnion("type", [
    * made of the drawing's own words, so it is information and never an instruction. See drawing/taps.ts.
    */
   z.object({ type: z.literal("turn.play"), turnId, did: z.string().min(1).max(300) }),
+  /** Now is a good time for the words of a widget.say. A whole turn without a microphone, and without asking the AI. */
+  z.object({ type: z.literal("turn.say"), turnId, did: z.string().min(1).max(300), text: z.string().min(1).max(1000) }),
   /** Which part of the drawing the user tapped last, in words for the AI. Starts nothing. */
   z.object({ type: z.literal("play.changed"), note: z.string().max(1400) }),
   /** Something in a widget changed. state: the program's values, as JSON. Several times a second at most. */
@@ -142,6 +144,13 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("widget.open"), id: z.uuid() }),
   /** The microphone on a widget was pressed. The turn.start that comes next is about it. */
   z.object({ type: z.literal("widget.speak"), id: z.uuid() }),
+  /**
+   * A widget's program asks Fiever for something, in its own words. The page takes no taps from then on, until a
+   * widget.show without `waiting` comes. The app says it again to a helper that started anew.
+   */
+  z.object({ type: z.literal("widget.asked"), id: z.uuid(), words: z.string().min(1).max(280) }),
+  /** The user pressed "Try again" in a widget whose question to Fiever failed. */
+  z.object({ type: z.literal("widget.retry"), id: z.uuid() }),
   /** The Clear button in the notch: delete the saved conversation. */
   z.object({ type: z.literal("history.clear") }),
   /** The New session button in the notch: drop active context while keeping memory files and Recent list. */
@@ -384,9 +393,19 @@ export const HelperMessage = z.discriminatedUnion("type", [
     program: z.string().max(40_000),
     state: z.string().optional(),
     writing: z.boolean(),
+    /**
+     * It asked Fiever something. Without `failed` Fiever is thinking about it. With it, the user can try again, and
+     * it says why. locked: nothing in it can be pressed until then. Left out: it waits for nothing.
+     */
+    waiting: z.object({ locked: z.boolean(), failed: z.string().max(200).optional() }).optional(),
   }),
   /** Close that window. */
   z.object({ type: z.literal("widget.hide"), id: z.uuid() }),
+  /**
+   * Fiever has words about what a widget asked. The app sends them back as turn.say, at once or when the user and
+   * Fiever have finished talking, so they never cut anyone off. did: what they are the answer to.
+   */
+  z.object({ type: z.literal("widget.say"), did: z.string().min(1).max(300), text: z.string().min(1).max(1000) }),
   /** The names of all the user's widgets for the notch's home, the one used last first. */
   z.object({ type: z.literal("widgets"), widgets: z.array(z.object({ id: z.uuid(), name: z.string().max(60) })).max(50) }),
   /**
