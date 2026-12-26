@@ -99,6 +99,16 @@ describe("acting in one", () => {
     expect(await act(program, { $n: 2 }, "@Reset($n)")).toEqual({ $n: 0 });
   });
 
+  it("asks its conditions after what the step before did, as the guide says", async () => {
+    // Written like widgets that were saved before: the other side only answers when the game isn't won by now.
+    const game = `root = Card("Row", [Text(won ? "You win" : "Go on")])
+$row = ["X", "", ""]
+won = $row[0] == "X" && $row[1] == "X"`;
+    const play = (at: number) => act(game, {}, `Action([@Set($row, @Replace($row, ${at}, "X")), won ? Action([]) : @Set($row, @Replace($row, 1, "O"))])`);
+    expect((await play(1)).$row).toEqual(["X", "X", ""]);
+    expect((await play(2)).$row).toEqual(["X", "O", "X"]);
+  });
+
   it("refuses anything else, in words the AI can use", async () => {
     const { program } = await tidy(COUNTER);
     await expect(act(program, {}, "@Set($n, nope)")).rejects.toThrow("nope");

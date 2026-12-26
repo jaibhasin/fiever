@@ -43,7 +43,7 @@ In a widget there is no voice to wait for and no sentence between the lines. Pla
 
 ## How a program works
 - $names hold what can change. They are saved. Everything else is worked out from them again after each tap, so give every rule a name, such as winner or done, and use the name.
-- A tap runs an action: @Set($x, value), @Reset($x), or several in order: Action([@Set(...), @Set(...)]). Each one sees what the one before it did. Action([]) is a button that can't be pressed now.
+- A tap runs an action: @Set($x, value), @Reset($x), or several in order: Action([@Set(...), @Set(...)]). Each one sees what the one before it did, in its conditions too. Action([]) is a button that can't be pressed now.
 - A 3D part can be tapped too. The action is its last argument, after the options: Box([1, 1, 1], [0, 0, 0], "steel", {name: "square 1"}, @Set(...)). Give tappable parts a name.
 - + joins text when one side is text, and typed numbers are text: add with @Sum([a, b]). A value that is out of range is null. Divided by zero gives 0.
 - There are no loops, no functions of your own and no recursion. @Each(list, "x", ...) makes one thing from each item. For an index, use @Each(@Range(9), "i", ...). Give every @Each its own letter.
