@@ -7,7 +7,7 @@
  *   a tap on "Help me", or the program waits for Fiever   ──▶ asked() / check()
  *      └─▶ saved as "waiting", so the widget shows that Fiever is thinking, also after a restart
  *            └─▶ the AI gets this one widget and what can be pressed in it now
- *                  └─▶ the tool act: press, change ──▶ keeper.use() runs it on what is saved ──▶ the widget goes on
+ *                  └─▶ the tool act: steps, change ──▶ keeper.use() runs it on what is saved ──▶ the widget goes on
  *                                                  └─ not allowed ──▶ the AI hears why, twice at most
  *
  * There are two ways to be asked, and the program says which:
@@ -35,7 +35,8 @@ const MOST_IN_A_ROW = 10;
 const LIMIT_MS = 45_000;
 
 /** What the AI gives the tool. Its words are for the voice, so they stay short. */
-const Act = z.object({ press: z.array(z.string()).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
+const Step = z.union([z.object({ field: z.string().regex(/^\$?\w+$/), value: z.union([z.string(), z.number(), z.boolean()]) }), z.object({ press: z.string().min(1) })]);
+const Act = z.object({ steps: z.array(Step).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
 
 class TooLate extends Error {}
 class NotAllowed extends Error {}
@@ -156,7 +157,7 @@ export class Partner {
       for (let n = 1; ; n++) {
         const { text, asked: calls } = await this.read(system, messages, tool, signal);
         const act = Act.safeParse(calls?.calls[0]?.input).data;
-        const problem = act ? await this.carryOut(id, isTurn, act, signal) : "Use the tool act, once.";
+        const problem = act ? await this.carryOut(id, isTurn, act, signal) : "Use the tool act, once. Each step is a press, or a field with its value.";
         if (problem === undefined) return act!.say;
         if (n === MOST_TRIES) throw new NotAllowed();
         const now = this.keeper.get(id)!;
@@ -184,9 +185,9 @@ export class Partner {
   }
 
   /** Gives what was wrong, for the AI, or nothing when it counts. */
-  private async carryOut(id: string, isTurn: boolean, { press, change, say }: z.infer<typeof Act>, signal: AbortSignal): Promise<string | undefined> {
+  private async carryOut(id: string, isTurn: boolean, { steps, change, say }: z.infer<typeof Act>, signal: AbortSignal): Promise<string | undefined> {
     const acts = [
-      ...(press.length > 0 ? [{ verb: "press" as const, text: press.join("\n") }] : []),
+      ...(steps.length > 0 ? [{ verb: "press" as const, text: steps.map(asLine).join("\n") }] : []),
       ...(change.length > 0 ? [{ verb: "do" as const, text: change.join("\n") }] : []),
     ];
     if (acts.length === 0) {
@@ -203,6 +204,9 @@ export class Partner {
     }
   }
 }
+
+/** As a line of a press block, which is what keeper.ts takes. */
+const asLine = (step: z.infer<typeof Step>) => ("press" in step ? step.press : `$${step.field.replace(/^\$/, "")} = ${JSON.stringify(step.value)}`);
 
 /** Short, because it stands in the widget beside "Try again". */
 function reason(error: unknown): string {

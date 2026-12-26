@@ -34,11 +34,11 @@ hint = Button("Tip", @ToAssistant("Give a tip in words."))`;
 const PACK_FIRST = '@Set($tasks, @Each([2, 0, 1], "i", $tasks[i]))';
 
 /** What the AI gives the tool, or only text. */
-type Act = { press?: string[]; change?: string[]; say?: string };
+type Act = { steps?: ({ press: string } | { field: string; value: unknown })[]; change?: string[]; say?: string };
 type Answer = string | Act;
 type Step = Answer | Error | Promise<Answer>;
 const call = (input: Act): ToolCalls => ({ calls: [{ id: "c1", name: "act", input }], replay: [] });
-const press = (...press: string[]): Act => ({ press });
+const press = (...names: string[]): Act => ({ steps: names.map((name) => ({ press: name })) });
 const change = (...change: string[]): Act => ({ change });
 const block = (verb: string, text: string, name = "W") => `\`\`\`${verb} ${name}\n${text}\n\`\`\`\n`;
 
@@ -273,15 +273,15 @@ describe("help from a button in the widget", () => {
 
   it("is all or nothing, so a second try doesn't do the first half twice", async () => {
     const add = '@Set($tasks, @Concat($tasks, {id: 9, text: "Rest"}))';
-    const t = setup(TASKS, {}, { change: [add], press: ["Nope"] }, change(add));
+    const t = setup(TASKS, {}, { change: [add], ...press("Nope") }, change(add));
     await t.partner.asked(t.id, "Add one.");
     expect((t.saved().state.$tasks as { id: number }[]).map(({ id }) => id)).toEqual([1, 2, 3, 9]);
   });
 
   it("can use the controls, and can answer in words", async () => {
-    const t = setup(TASKS, {}, press('$draft = "Rest"', "Add"), { say: "Do the shortest one first." });
+    const t = setup(TASKS, {}, { steps: [{ field: "$draft", value: 'Rest "well"' }, { press: "Add" }] }, { say: "Do the shortest one first." });
     await t.partner.asked(t.id, "Add what is missing.");
-    expect((t.saved().state.$tasks as { text: string }[]).at(-1)).toEqual({ id: 4, text: "Rest" });
+    expect((t.saved().state.$tasks as { text: string }[]).at(-1)).toEqual({ id: 4, text: 'Rest "well"' });
     await t.partner.asked(t.id, "Give a tip in words.");
     expect(t.said).toEqual(["W|Give a tip in words.|Do the shortest one first."]);
   });
@@ -352,6 +352,6 @@ describe("asked by voice", () => {
 
 it("knows the new messages", () => {
   const id = "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10";
-  expect(() => AppMessage.parse({ type: "widget.asked", id, words: "x".repeat(281) })).toThrow();
+  expect(() => AppMessage.parse({ type: "widget.asked", id, words: "x".repeat(1001) })).toThrow();
   expect(AppMessage.parse({ type: "widget.retry", id })).toEqual({ type: "widget.retry", id });
 });

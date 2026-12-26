@@ -72,8 +72,6 @@ ${LANGUAGE}`;
 /** All that the AI needs to bring one back. It comes with every question once there is a widget. */
 export const SHOW_GUIDE = `To bring one back, write one line: \`\`\`show <Name>. \`\`\`hide <Name> puts it away and keeps everything. \`\`\`delete <Name> only when the user says so.`;
 
-/** How to name things, for blocks and for partner.ts. */
-const NAMES = `the name of something that can be pressed now, or its number, such as #3, when several have the same name. $draft = "text" fills in a field. They happen in order, and if one isn't allowed, none of them count.`;
 const CHANGES = `Never write a list out again, or things get lost. For another order, give the places: @Set($list, @Each([2, 0, 1], "i", $list[i])). Add with @Concat, take out with @Filter, change one with @Replace($list, 0, ...).`;
 
 /** The two ways to act in a widget, as blocks in an answer. */
@@ -82,7 +80,7 @@ $draft = "text for a field"
 Add
 #3
 \`\`\`
-<Name> is the name of the widget. Each line is one thing: ${NAMES}`;
+<Name> is the name of the widget. Each line is one thing: the name of something that can be pressed now, or its number, such as #3, when several have the same name. $draft = "text" fills in a field. They happen in order, and if one isn't allowed, none of them count.`;
 const DO = `When nothing on the page can do it, such as another order or a result to put in, change the values with an action in the widget's own names:
 \`\`\`do <Name>
 @Set($n, $n + 1)
@@ -104,22 +102,34 @@ Say one short sentence with it. Never say that something is in a widget unless y
  */
 export const PARTNER_GUIDE = `You are Fiever, a helper on the user's Mac. You take part in a widget that you wrote for them, and it asks you now. Look at what is in it, think about what is best, and do your part with the tool act. The widget does the rest by its own rules. Do only what you are asked now, and write nothing besides.`;
 
-const press = { type: "array", items: { type: "string" }, description: `What to press and fill in, as the user would. Each is ${NAMES}` };
+const steps = {
+  type: "array",
+  description: "What you do in it, in order, as the user would. If one step isn't allowed, none of them count.",
+  items: {
+    type: "object",
+    properties: {
+      press: { type: "string", description: "Press this: the name of something that can be pressed now, or its number, such as #3, when several have the same name." },
+      field: { type: "string", description: "Or fill in this field, such as $draft." },
+      value: { type: ["string", "number", "boolean"], description: "What goes into the field." },
+    },
+    additionalProperties: false,
+  },
+};
 const say = { type: "string", description: "Only if they need an answer in words: at most two short sentences, spoken aloud, in the language of the widget. Normally left out, because you act in silence." };
 /** Its turn: only what is on the page, so there is no way round the rules. */
 export const TURN_TOOL: Tool = {
   name: "act",
   description: "Take your turn in the widget. You can only press and fill in, like the user.",
-  parameters: { type: "object", properties: { press, say }, required: ["press"], additionalProperties: false },
+  parameters: { type: "object", properties: { steps, say }, required: ["steps"], additionalProperties: false },
 };
 /** Help that the user asked for with a button. */
 export const HELP_TOOL: Tool = {
   name: "act",
-  description: "Help in the widget. Use press when something on the page can do it, and change only when nothing can, such as another order or a result to put in.",
+  description: "Help in the widget. Use steps when something on the page can do it, and change only when nothing can, such as another order or a result to put in.",
   parameters: {
     type: "object",
     properties: {
-      press,
+      steps,
       change: { type: "array", items: { type: "string" }, description: `Actions in the program's language and names, in order, such as @Set($n, $n + 1). ${CHANGES}` },
       say,
     },
