@@ -126,10 +126,6 @@ describe("drawing lines", () => {
     expect(splitter.push("\nb = ")).toEqual([{ draw: "a = Box([1])", line: 0 }]);
   });
 
-  it("speaks code-like text in the middle of a line", () => {
-    expect(run("Say a = Box([1]) out loud.\n")).toEqual([{ say: "Say a = Box([1]) out loud." }]);
-  });
-
   it("drops lines with no name, bare assignments and lines of only backticks", () => {
     const text = [
       "Hi.",
@@ -246,5 +242,75 @@ describe("pen lines", () => {
       "spot = Spot([462, 672, 28, 22])", "Circle(spot)", 'Callout(spot, "Lithium spike")',
     ]);
     expect(says(parts)).toEqual(["The lithium spike stalled the fall."]);
+  });
+});
+
+describe("code that is written wrong is never read aloud", () => {
+  const PROGRAM = `root = Card("To-do", [count, add])
+$tasks = [{id: 1, text: "Milk. And eggs", done: false}]
+$n = 0
+left = @Count(@Filter($tasks, "done", "==", false))
+isDone = $n >= 8
+count = Text(isDone ? "Done. Well done!" : left + " left", "heading")
+add = Button("Add", $n == 0 ? Action([]) : Action([
+  @Set($n, $n + 1),
+  @Reset($n)
+]))`;
+  const SIZES = [1, 7, 10_000];
+  const split = (text: string, size: number) => {
+    const splitter = new ReplySplitter();
+    const parts = [];
+    for (let i = 0; i < text.length; i += size) parts.push(...splitter.push(text.slice(i, i + size)));
+    const { lostCode } = splitter;
+    parts.push(...splitter.flush());
+    return {
+      said: parts.flatMap((part) => ("say" in part ? [part.say] : [])),
+      blocks: parts.flatMap((part) => ("block" in part && part.block.done ? [part.block] : [])),
+      lost: lostCode || splitter.lostCode,
+    };
+  };
+
+  // Each still holds a whole program, so it needs no second try.
+  it.each([
+    ["in the middle of a line", `Here it is.\`\`\`widget To-do\n${PROGRAM}\n\`\`\``],
+    ["without its marks", `Here it is.\nwidget To-do\n${PROGRAM}`],
+    ["without its first marks", `Here it is.\n\nwidget To-do\n${PROGRAM}\n\`\`\``],
+    ["without its end", `Here it is.\n\`\`\`widget To-do\n${PROGRAM}`],
+    ["with its end behind the last line", `Here it is.\n\`\`\`widget To-do\n${PROGRAM}\`\`\`\n`],
+    ["with a colon", `Here it is.\n\`\`\`widget: To-do\n${PROGRAM}\n\`\`\``],
+    ["inside a block of another kind", `Here it is.\n\`\`\`text\nwidget To-do\n${PROGRAM}\n\`\`\``],
+  ])("finds a block %s", (_, text) => {
+    for (const size of SIZES) {
+      expect(split(text, size)).toMatchObject({ said: ["Here it is."], blocks: [{ verb: "widget", name: "To-do" }], lost: false });
+      expect(split(text, size).blocks[0]!.text.trim()).toBe(PROGRAM);
+    }
+  });
+
+  it("goes on talking after a block whose end is missing", () => {
+    for (const size of SIZES) {
+      expect(split(`\`\`\`widget To-do\n${PROGRAM}\nThat should keep you busy today.`, size)).toMatchObject({ said: ["That should keep you busy today."], blocks: [{ name: "To-do" }] });
+      expect(split("press To-do\nAdd\nThat is on your list now.", size)).toMatchObject({ said: ["That is on your list now."], blocks: [{ verb: "press", text: "Add\n" }] });
+      expect(split(`\`\`\`widget A\n${PROGRAM}\n\`\`\`widget B\n${PROGRAM}\n\`\`\``, size).blocks.map(({ name }) => name)).toEqual(["A", "B"]);
+    }
+  });
+
+  it("drops a program that is in no block at all, and tells", () => {
+    for (const size of SIZES) {
+      const text = `Here it is. ${PROGRAM.split("\n").slice(1).join("\n")}\nTap the button when you have one.`;
+      expect(split(text, size)).toEqual({ said: ["Here it is.", "Tap the button when you have one."], blocks: [], lost: true });
+      expect(split(`Say a = Box([1]) out loud.\n`, size)).toEqual({ said: [], blocks: [], lost: true });
+    }
+  });
+
+  it("keeps a block without a name together, so the AI can hear that the name is missing", () => {
+    for (const size of SIZES) expect(split(`Here it is.\n\`\`\`widget\n${PROGRAM}\n\`\`\``, size)).toMatchObject({ said: ["Here it is."], blocks: [{ name: "" }] });
+  });
+
+  it.each([
+    "Add it to your $PATH.", "x = 5 means five.", "It costs $5 (about 400 rupees), so buy two!", 'She said "yes", then "no".', "Is it done? It is.",
+    "Press the big button.", "Widget is ready.", "Do it now.", "The ratio is 3:2, or 1.5.", "Use the `ls` command.", 'He wrote (in the mail) "see you".', "Terms and conditions: none [as far as I know].",
+  ])("still says %j", (text) => {
+    for (const size of SIZES) expect(split(text, size)).toMatchObject({ lost: false, blocks: [] });
+    expect(split(text, 1).said.join(" ")).toBe(text);
   });
 });
