@@ -18,13 +18,28 @@ public struct KeptWidget: Equatable, Sendable {
   public var state: String?
   /// The AI is still writing it, so it can be seen but not used.
   public var writing: Bool
+  /// It asked Fiever something, and that isn't over. Nil: it can be used.
+  public var waiting: Waiting?
 
-  public init(id: String, name: String, program: String, state: String? = nil, writing: Bool) {
+  public struct Waiting: Codable, Equatable, Sendable {
+    /// Nothing in it can be pressed.
+    public var locked: Bool
+    /// Why it didn't work. Nil while Fiever is thinking.
+    public var failed: String?
+
+    public init(locked: Bool, failed: String? = nil) {
+      self.locked = locked
+      self.failed = failed
+    }
+  }
+
+  public init(id: String, name: String, program: String, state: String? = nil, writing: Bool, waiting: Waiting? = nil) {
     self.id = id
     self.name = name
     self.program = program
     self.state = state
     self.writing = writing
+    self.waiting = waiting
   }
 
   /// This widget after another message about it. A change by voice brings only the values that changed.
@@ -82,8 +97,11 @@ public func keptWidgetFrame(
   return (widgetFrame(corner: corner, size: size, in: screen), corner)
 }
 
-/// What Fiever is told when a button in a widget asks for an answer. At most 300 long, as JavaScript counts,
-/// because the helper refuses anything longer.
-public func askedIn(_ name: String, _ words: String) -> String {
-  String(decoding: "asked this in the widget \"\(name)\": \(words)".utf16.prefix(300), as: UTF16.self)
+/// What a widget wants from Fiever. The window keeps it until the helper has it, so a helper that stops at that very
+/// moment hears it from the next one.
+public enum WidgetRequest: Equatable, Sendable {
+  /// The program asks, in its own words.
+  case asked(String)
+  /// The user pressed "Try again".
+  case retry
 }

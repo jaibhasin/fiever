@@ -37,7 +37,9 @@ private let size = CGSize(width: 416, height: 300)
   #expect(lost.corner == .topRight)
 }
 
-@Test func whatAWidgetAsksFitsTheHelpersLimit() {
-  #expect(askedIn("Quiz", "Give me a hint") == #"asked this in the widget "Quiz": Give me a hint"#)
-  #expect(askedIn("Quiz", String(repeating: "🎬", count: 280)).utf16.count == 300)
+@Test func aWidgetIsLockedUntilFieverIsDone() {
+  var thinking = list(state: #"{"$items":[]}"#)
+  thinking.waiting = KeptWidget.Waiting(locked: true)
+  #expect(thinking.updated(with: list(state: nil)).waiting == nil)  // done, with everything still in it
+  #expect(thinking.updated(with: list(state: nil)).state == thinking.state)
 }

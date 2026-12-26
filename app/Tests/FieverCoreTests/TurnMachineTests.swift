@@ -840,6 +840,44 @@ private func pen(_ item: CanvasItem, line: Int, turn: String = "t1") -> TurnEven
   #expect(m.handle(.playbackFinished) == [.send(.turnPlay(turnId: "t2", did: "played b2"))])
 }
 
+// ---- words about a widget ----
+
+private let tip = TurnEvent.toTell(did: "asked for a tip", text: "Start small.")
+private func say(_ id: String) -> TurnEffect { .send(.turnSay(turnId: id, did: "asked for a tip", text: "Start small.")) }
+
+@Test func wordsAboutAWidgetAreSaidAtOnceWhenNobodyTalks() {
+  var m = makeMachine()
+  #expect(m.handle(tip) == [say("t1")])
+  #expect(m.state == .thinking)
+}
+
+@Test func wordsAboutAWidgetNeverCutOffTheUserOrFiever() {
+  var m = listening()
+  #expect(m.handle(tip).isEmpty)
+  #expect(m.state == .listening)
+  _ = m.handle(.hotkey(.commit))
+  _ = m.handle(.helper(.turnSpeech(turnId: "t1", line: 0, pcm: pcm)))
+  _ = m.handle(.playbackStarted)
+  #expect(m.handle(tip).isEmpty)
+  #expect(m.state == .speaking)
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  #expect(m.handle(.playbackFinished) == [say("t2")])  // one after the other
+  #expect(m.handle(.helper(.turnDone(turnId: "t2"))) == [say("t3")])
+  #expect(m.handle(.helper(.turnDone(turnId: "t3"))).isEmpty)  // each only once
+  #expect(m.state == .idle)
+}
+
+@Test func anInterruptedQuestionStillLeavesTheWordsForLaterAndEscDropsThem() {
+  var m = listening()
+  _ = m.handle(tip)
+  _ = m.handle(.hotkey(.start))  // another question
+  #expect(m.state == .listening)
+  #expect(m.handle(.hotkey(.cancel)).last == say("t3"))
+  _ = m.handle(tip)
+  #expect(!m.handle(.escape).contains(say("t4")))
+  #expect(m.state == .idle)
+}
+
 @Test func aTapNeverCutsOffTheUser() {
   var m = listening()
   #expect(m.handle(.played("played b2")).isEmpty)
