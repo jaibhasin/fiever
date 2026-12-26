@@ -196,11 +196,14 @@ final class AppController {
     }
     kept.onChanged = { [weak self] id, state in _ = self?.helper.send(.widgetChanged(id: id, state: state)) }
     kept.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: KeptWidgets.windowId(id))) }
-    kept.onAsked = { [weak self] name, words in
+    // Not a turn: Fiever thinks about it beside the conversation, and the widget itself shows that.
+    kept.onRequest = { [weak self] id, request in
       guard let self else { return }
       self.helper.wakeIfStopped()
-      self.message = nil
-      self.handle(.played(askedIn(name, words)))
+      switch request {
+      case .asked(let words): _ = self.helper.send(.widgetAsked(id: id, words: words))
+      case .retry: _ = self.helper.send(.widgetRetry(id: id))
+      }
     }
     kept.onMicrophone = { [weak self] in self?.talk(to: $0) }
     video.onMessage = { [weak self] in self?.show($0) }
@@ -426,6 +429,7 @@ final class AppController {
     case .jobs(let jobs): robotsChanged(jobs)
     case .widgetShow(let widget): kept.show(widget)
     case .widgetHide(let id): kept.close(id)
+    case .widgetSay(let did, let text): handle(.toTell(did: did, text: text))
     case .widgets(let names):
       dock.model.widgets = names
       kept.know(names.map(\.id))

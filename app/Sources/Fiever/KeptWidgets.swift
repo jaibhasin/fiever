@@ -5,6 +5,8 @@
 //
 //   helper ── widget.show ──▶ KeptWidgets ──▶ KeptWindow ── show(program, state, writing) ──▶ the page
 //   helper ◀─ widget.changed ─────────────────────────────── { state } ◀── a tap, a typed word, a tick
+//   helper ◀─ widget.asked ───────────────────────────────── { asked } ◀── its program wants Fiever to think
+//   helper ── widget.show with `waiting` ──▶ the page says "Fiever is thinking", or "Try again"
 //
 // Drawings (DrawingPanel) come and go with an answer. These stay until the user puts them away, take typing, and
 // come back later where they were, with everything still in them.
@@ -16,8 +18,8 @@ import WebKit
 @MainActor
 final class KeptWidgets {
   var onChanged: (_ id: String, _ state: String) -> Void = { _, _ in }
-  /// A button in it asks Fiever for an answer.
-  var onAsked: (_ name: String, _ words: String) -> Void = { _, _ in }
+  /// Its program asks Fiever something, or the user wants that tried again.
+  var onRequest: (_ id: String, WidgetRequest) -> Void = { _, _ in }
   /// Its microphone was clicked: begin listening for it, or stop.
   var onMicrophone: (_ id: String) -> Void = { _ in }
   var onClosed: (_ id: String) -> Void = { _ in }
@@ -34,7 +36,7 @@ final class KeptWidgets {
     if let open = window(widget.id) { return open.show(widget) }
     let new = KeptWindow(widget)
     new.onChanged = { [weak self] in self?.onChanged(widget.id, $0) }
-    new.onAsked = { [weak self, weak new] in self?.onAsked(new?.title ?? widget.name, $0) }
+    new.onRequest = { [weak self] in self?.onRequest(widget.id, $0) }
     new.onMicrophone = { [weak self] in self?.onMicrophone(widget.id) }
     new.onMoved = { [weak self] in self?.places[widget.id] = $0 }
     new.onClosePressed = { [weak self] in self?.close(widget.id) }
@@ -57,6 +59,7 @@ final class KeptWidgets {
   func tellAgain() {
     for window in windows {
       if let state = window.widget.state { onChanged(window.widget.id, state) }
+      if let request = window.request { onRequest(window.widget.id, request) }
     }
   }
 
@@ -113,13 +116,15 @@ private final class WidgetPlaces {
 @MainActor
 final class KeptWindow: NSPanel {
   var onChanged: (String) -> Void = { _ in }
-  var onAsked: (String) -> Void = { _ in }
+  var onRequest: (WidgetRequest) -> Void = { _ in }
   var onMicrophone: () -> Void = {}
   var onMoved: (CGPoint) -> Void = { _ in }
   var onClosePressed: () -> Void = {}
 
   /// As it is now, with all that is in it. A page that has to load again starts from here.
   private(set) var widget: KeptWidget
+  /// What the page asked and the helper hasn't answered with a word yet.
+  private(set) var request: WidgetRequest?
   private(set) var widgetSize: WidgetSize = .medium
   var isListening = false {
     didSet { if isListening != oldValue { refreshMicrophone() } }
@@ -187,15 +192,28 @@ final class KeptWindow: NSPanel {
 
   func show(_ new: KeptWidget) {
     widget = widget.updated(with: new)
+    request = nil  // the helper knows it, and has saved it
     title = widget.name
     refreshMicrophone()
     if pageIsReady { draw(new) }
   }
 
   private func draw(_ widget: KeptWidget) {
+    var waiting: [String: Any]?
+    if let now = widget.waiting {
+      waiting = ["locked": now.locked]
+      waiting?["failed"] = now.failed
+    }
     call(
-      "window.fiever.show(program, state, writing)",
-      ["program": widget.program, "state": widget.state ?? NSNull(), "writing": widget.writing])
+      "window.fiever.show(program, state, writing, waiting)",
+      ["program": widget.program, "state": widget.state ?? NSNull(), "writing": widget.writing, "waiting": waiting ?? NSNull()])
+  }
+
+  /// The page has locked itself already. A page that has to load again must be locked too.
+  private func ask(_ new: WidgetRequest) {
+    widget.waiting = KeptWidget.Waiting(locked: true)
+    request = new
+    onRequest(new)
   }
 
   /// Take it off the screen, and hand over what is in it. `done` runs once the page has had its say.
@@ -333,7 +351,9 @@ final class KeptWindow: NSPanel {
       widget.state = state
       onChanged(state)
     } else if let words = note["asked"] as? String {
-      onAsked(words)
+      ask(.asked(words))
+    } else if note["retry"] as? Bool == true {
+      ask(.retry)
     } else if let typing = note["typing"] as? Bool {
       typing ? takeKeys() : giveKeysBack()
     } else if let tall = note["height"] as? NSNumber {
