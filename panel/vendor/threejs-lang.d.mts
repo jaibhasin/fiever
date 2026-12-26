@@ -9,6 +9,11 @@ export interface Renderer {
   update(program: string | null, isStreaming: boolean): void;
   /** The value of an expression in the program, such as "$count" or "winner". Throws when it is invalid. */
   read(expression: string): unknown;
+  /**
+   * Keep the user out: no pointer and no keyboard, while Timers go on. Gives the function that opens it again. Another
+   * program in `update`, or `dispose`, opens it too.
+   */
+  lock(): () => void;
   /** Release everything (WebGL, listeners, DOM). Safe to call twice. */
   dispose(): void;
 }
@@ -20,8 +25,8 @@ export interface RendererOptions {
   fontUrl: string | null;
   /** Called with the problems found in a program; broken statements are skipped, not fatal. */
   onError?: (errors: unknown[]) => void;
-  /** Called when a tapped part or a button asks the page to do something. */
-  onAction?: (event: { type?: unknown; humanFriendlyMessage?: unknown }) => void;
+  /** Called when a tapped part, a button or a Timer asks the page to do something. `origin` says who did it. */
+  onAction?: (event: { type?: unknown; humanFriendlyMessage?: unknown; origin?: "person" | "host" | "timer" }) => void;
   /** Called with every `$value` after one of them changed. */
   onStateUpdate?: (values: Record<string, unknown>) => void;
   /** Read before each drawing: these values replace the ones the program or the user set. */

@@ -167,6 +167,8 @@ count = Text("n is " + $n)
 help = Button("Help", @ToAssistant("Help with this"))
 yours = Timer(0, @ToAssistant("Your turn"), $n % 2 == 1)`;
   const asked = () => posted.flatMap((m) => (typeof m === "object" && m && "asked" in m ? [(m as { asked: string }).asked] : []));
+  /** The renderer's own lock: it makes what it drew `inert`. */
+  const isLocked = () => document.querySelector(".openui-three-root")!.hasAttribute("inert");
   const sign = () => document.getElementById("waiting")!.textContent;
   const later = () => vi.advanceTimersByTimeAsync(3000);
   beforeEach(async () => {
@@ -180,7 +182,7 @@ yours = Timer(0, @ToAssistant("Your turn"), $n % 2 == 1)`;
     await later();
     expect(posted).toEqual([{ state: expect.stringContaining('"$n":1') }, { asked: "Your turn" }]);
     expect(sign()).toBe("Fiever is thinking");
-    expect(document.getElementById("stage")!.hasAttribute("inert")).toBe(true);
+    expect(isLocked()).toBe(true);
     click("More");
     click("Help");
     await later();
@@ -192,6 +194,7 @@ yours = Timer(0, @ToAssistant("Your turn"), $n % 2 == 1)`;
     await later();
     expect(text()).toContain("n is 2");
     expect(sign()).toBe("");
+    expect(isLocked()).toBe(false);
     click("More");
     await later();
     expect(asked()).toEqual(["Your turn", "Your turn"]);
@@ -204,19 +207,39 @@ yours = Timer(0, @ToAssistant("Your turn"), $n % 2 == 1)`;
     expect(sign()).toBe("Fiever is thinking");
   });
 
-  it("offers to try again, and stays locked only when it can't go on without Fiever", async () => {
-    api.show(TURNS, null, false, { locked: false, failed: "That took too long." });
-    await drawn();
-    expect(sign()).toBe("That took too long.Try again");
-    click("More"); // still the user's own turn
-    api.show(TURNS, '{"$n": 1}', false, { locked: true, failed: "That took too long." });
+  it("opens again when it failed, also in Fiever's own turn, and offers to try again", async () => {
     click("More");
-    await drawn();
-    expect(text()).toContain("n is 1");
-    posted.length = 0;
+    await later();
+    expect(isLocked()).toBe(true);
+    api.show(TURNS, null, false, { locked: false, failed: "That took too long." });
+    await later();
+    expect(sign()).toBe("That took too long.Try again");
+    expect(isLocked()).toBe(false);
+    expect(asked()).toEqual(["Your turn"]); // and doesn't ask again by itself
     click("Try again");
     expect(posted).toContainEqual({ retry: true });
     expect(sign()).toBe("Fiever is thinking");
+    expect(isLocked()).toBe(true);
+    api.show(TURNS, null, false, { locked: false, failed: "That took too long." });
+    click("More"); // or the user goes on without Fiever
+    await later();
+    expect(text()).toContain("n is 2");
+  });
+
+  it("doesn't ask by itself when it comes back after a failure", async () => {
+    api.show(`${TURNS}\nother = null`, '{"$n": 7}', false, { locked: false, failed: "That took too long." });
+    await later();
+    expect(asked()).toEqual([]);
+    expect(isLocked()).toBe(false);
+  });
+
+  it("stays locked when the program is another one while Fiever thinks", async () => {
+    api.show(TURNS, null, false, { locked: true });
+    api.show(`${TURNS}\nanother = null`, null, false, { locked: true });
+    await drawn();
+    expect(isLocked()).toBe(true);
+    api.show(`${TURNS}\nanother = null`, null, false, null);
+    expect(isLocked()).toBe(false);
   });
 
   it("tells everything again when a change of its own crossed one of the app's", async () => {

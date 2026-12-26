@@ -8,8 +8,8 @@
 //   the app ◀── { typing }                        the user clicked into a text field, or left it
 //   the app ◀── { height }                        how tall it wants to be
 //
-// Once it has asked, nothing in it can be pressed until the app says that Fiever is done (`waiting`), so the user can't
-// do Fiever's part by mistake. Timers go on: a clock keeps running while Fiever thinks.
+// Once it has asked, the renderer's lock keeps the user out until the app says that Fiever is done, or that it didn't
+// work (`waiting`), so nobody does Fiever's part by mistake. Timers go on: a clock keeps running while Fiever thinks.
 //
 // This page knows nothing about any kind of widget. The rules, the look and the state are all in the program,
 // and the renderer runs it. Text from the AI only ever goes to the renderer, never into the page as HTML.
@@ -82,9 +82,11 @@ const options: RendererOptions = {
     // While it is being written, "problems" are normal. We never log the program itself.
     if (shown?.writing === false && errors.length > 0) console.warn(`[fiever] ${errors.length} problem(s) in this widget`);
   },
-  onAction: ({ type, humanFriendlyMessage: words }) => {
+  onAction: ({ type, humanFriendlyMessage: words, origin }) => {
     if (type !== "continue_conversation" || typeof words !== "string" || !words.trim()) return; // a link, say
     if (waiting?.locked) return; // it has asked already, and starts again here, say after it was put away
+    // The same turn that just failed: "Try again" is there for that. When the user has gone on, it is a new one.
+    if (waiting && origin === "timer" && JSON.stringify(state) === failedWith) return;
     report(); // the answer has to know how things stand
     wait({ locked: true });
     post({ asked: words.trim().slice(0, LONGEST_ASK) });
@@ -103,6 +105,7 @@ function draw(values?: Record<string, unknown>): void {
     options.initialState = values;
     renderer ??= createRenderer(stage, options);
     renderer.update(shown.program, shown.writing);
+    lock(); // another program, or a new renderer, starts open
   } catch {
     console.error("[fiever] could not draw the widget");
   } finally {
@@ -119,6 +122,10 @@ watchGpu(() => {
 // ---- waiting for Fiever ----
 
 let waiting: Waiting | null = null;
+/** What was in the widget when Fiever's part failed. */
+let failedWith = "";
+/** Opens the renderer's lock again. */
+let unlock: (() => void) | undefined;
 const sign = document.createElement("div");
 sign.id = "waiting";
 sign.setAttribute("role", "status");
@@ -128,10 +135,9 @@ document.body.append(sign);
 function wait(next: Waiting | null): void {
   if (JSON.stringify(next) === JSON.stringify(waiting)) return;
   waiting = next;
-  const locked = next?.locked === true;
-  if (locked) (document.activeElement as HTMLElement | null)?.blur(); // and the keyboard goes back
-  stage.toggleAttribute("inert", locked);
-  document.body.classList.toggle("locked", locked);
+  failedWith = JSON.stringify(state);
+  lock();
+  document.body.classList.toggle("locked", next?.locked === true);
   document.body.classList.toggle("failed", next?.failed !== undefined);
   if (!next) return sign.replaceChildren();
   if (next.failed === undefined) return sign.replaceChildren("Fiever is thinking", document.createElement("i"));
@@ -144,13 +150,11 @@ function wait(next: Waiting | null): void {
   sign.replaceChildren(next.failed, again);
 }
 
-// `inert` keeps the pointer and the keyboard out. A press that was already on its way ends here.
-for (const type of ["click", "keydown"]) {
-  stage.addEventListener(type, (event) => {
-    if (!waiting?.locked) return;
-    event.stopImmediatePropagation();
-    event.preventDefault();
-  }, true);
+/** Lock the renderer while Fiever thinks, and open it in every other case. The new lock comes first, so it is never open between two. */
+function lock(): void {
+  const before = unlock;
+  unlock = waiting?.locked ? renderer?.lock() : undefined;
+  before?.();
 }
 
 // ---- telling the app ----
@@ -207,6 +211,7 @@ const api: WidgetApi = {
     if (values === null) return draw();
     const given = JSON.parse(values) as Record<string, unknown>;
     state = { ...state, ...given };
+    failedWith = JSON.stringify(state);
     if (timer === undefined) reported = JSON.stringify(state); // the app knows this already
     // Unless we told it something just now: that has old values for what came here, and would undo it.
     if (performance.now() - reportedAt < CROSSING_MS) {
