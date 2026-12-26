@@ -38,7 +38,13 @@ export interface Library {
 }
 /** The renderer's parts, by name and arguments only, and its functions. */
 export const library: Library;
-export function createProgram(options: { library: Library; program: string; initialState?: Record<string, unknown> }): Program;
+export function createProgram(options: {
+  library: Library;
+  program: string;
+  initialState?: Record<string, unknown>;
+  /** A button or a timer asked for something that the program can't do itself. `@ToAssistant` is "continue_conversation". */
+  onAction?: (event: { type?: unknown; humanFriendlyMessage?: unknown }) => void;
+}): Program;
 /** Put changed statements into a program. `name = null` takes one out, and what nothing uses any more goes too. */
 export function mergeStatements(program: string, changes: string): string;
 export interface Token {
