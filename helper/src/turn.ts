@@ -748,7 +748,7 @@ export class TurnRunner {
     const effort = (round: number) =>
       turn.walk || turn.card || turn.play !== undefined
         ? "low"
-        : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 || ready.has("make_widget") });
+        : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0, writesWidget: turn.open.has("make_widget") });
     // After the last round the tools stay listed but are off, so the model has to answer.
     const ask = (round: number) =>
       withTimeLimit({

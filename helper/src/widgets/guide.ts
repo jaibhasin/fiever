@@ -1,8 +1,8 @@
 /**
  * What the AI is told about widgets: how to write one, and how to act in one.
  *
- * Where it fits: neither is in the system prompt. WRITE_GUIDE comes with a question that asks for a widget, as a
- * group of abilities/groups.ts. ACT_GUIDE is short and comes from keeper.ts, together with the program of a
+ * Where it fits: neither is in the system prompt, which has one line that says when a widget is right (prompt.ts).
+ * The AI decides, and then opens WRITE_GUIDE itself, as a group of abilities/groups.ts. ACT_GUIDE is short and comes from keeper.ts, together with the program of a
  * widget that is on the screen or that the user named. The PARTNER ones are for a widget that asks Fiever.
  *
  * There is no ready-made widget in here on purpose, not even as an example: the AI would copy it. The one example
@@ -27,7 +27,7 @@ To switch a widget that is there from one way to the other, change only these li
 
 export const WRITE_GUIDE = `# Widgets
 A widget is a small app that you write for the user: a list, a game, a calculator, a quiz, a timer, a simulation, whatever they ask for. It floats in its own window. They tap it, type in it and talk to it, and Fiever keeps it with everything in it until they delete it.
-Say one or two short sentences, then write the whole program in a block. This block is the one place where you write code like this:
+Say one or two short sentences, then write the whole program in a block. It starts with a line of its own, \`\`\`widget and the name, and ends with a line \`\`\`. Say everything before the block: what comes after it isn't heard. This block is the one place where you write code like this:
 \`\`\`widget <Short name>
 root = Card("<Title>", [count, more, note])
 $n = 0
@@ -136,17 +136,3 @@ export const HELP_TOOL: Tool = {
     additionalProperties: false,
   },
 };
-
-/** Questions that clearly ask for a widget, so the guide comes along without an extra call to the AI. */
-export const ASKS_FOR_A_WIDGET = new RegExp(
-  "\\b(?:" +
-    [
-      "widgets?", "to[- ]?do(?:s| list)?", "check ?lists?", "(?:shopping|grocery|packing|task) list", "calculator", "stopwatch", "countdown", "pomodoro",
-      "noughts", "tic[- ]?tac[- ]?toe", "x'?s and o'?s", "cross(?:es)? and (?:odds|knots|noughts|zeros?|o'?s)", "zero kat+a", "connect (?:four|4)", "sudoku", "wordle", "hangman", "puzzle", "flash ?cards?",
-      "(?:toss|flip) a coin", "coin (?:toss|flip)", "roll (?:a |the |two )?dic?e", "quiz", "test me",
-      "(?:play|start|have|make|build) (?:with )?(?:me )?(?:a |an |another |the |our |one more )?(?:new |quick |little |small |3d )*(?:game|round|match|app|tool|tracker)",
-      "interactive", "playable", "sliders?", "simulat(?:e|or|ion)", "(?:let me|can i|i want to|i'd like to) (?:tap|slide|drag|control|play|adjust)",
-    ].join("|") +
-    ")\\b",
-  "i",
-);

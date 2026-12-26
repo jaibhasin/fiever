@@ -8,7 +8,7 @@ import { SYSTEM_PROMPT } from "../src/prompt.ts";
 import type { HelperMessage } from "../src/protocol.ts";
 import { HelperMessage as Schema } from "../src/protocol.ts";
 import { MAX_REPAIRS } from "../src/turn.ts";
-import { ASKS_FOR_A_WIDGET, WRITE_GUIDE } from "../src/widgets/guide.ts";
+import { WRITE_GUIDE } from "../src/widgets/guide.ts";
 import { WidgetKeeper } from "../src/widgets/keeper.ts";
 import { WidgetStore } from "../src/widgets/store.ts";
 import { setupTurns } from "./setupTurns.ts";
@@ -34,15 +34,17 @@ items = Stack(@Each($items, "t", Text(t.text)))
 field = Stack([Input("draft", "Add", $draft), Button("Add", $draft == "" ? Action([]) : Action([@Set($items, @Concat($items, {text: $draft})), @Reset($draft)]))], "row")
 adds = Check("Add puts it on the list", {draft: "Milk"}, ["Add"], $items[0].text == "Milk")`;
 const block = (text: string, name = "Shopping list", verb = "widget") => `\`\`\`${verb} ${name}\n${text}\n\`\`\`\n`;
+/** The AI opens the guide. */
+const GUIDE = { calls: [{ id: "c", name: OPEN_TOOLS, input: { groups: ["make_widget"] } }], replay: "kept" };
 const MADE = `Your list is ready.\n${block(LIST)}`;
 
 describe("writing a widget", () => {
   it("shows it while it grows, then keeps it", async () => {
     const t = setup();
-    const { user, effort } = await t.say("Make me a shopping list", MADE);
-    expect(user).toContain(WRITE_GUIDE); // it came with the question, without an extra call
-    expect(effort).toBe("medium");
-    expect(t.calls).toHaveLength(1);
+    await t.say("Make me a shopping list", [GUIDE], MADE);
+    // The AI decides by itself, whatever the words were. It thinks little for that, and more once it writes.
+    expect(t.calls[0]!.user).not.toContain(WRITE_GUIDE);
+    expect(t.calls.map(({ effort }) => effort)).toEqual(["low", "medium"]);
     const all = shows(t.sent);
     expect(all.length).toBeGreaterThan(3);
     expect(all.slice(0, -1).every(({ writing }) => writing)).toBe(true);
@@ -94,11 +96,14 @@ describe("writing a widget", () => {
     expect(t.sent.some(({ type }) => type === "widgets")).toBe(true); // its name is in the notch
   });
 
-  it("can be opened by the AI, when the question didn't give it away", async () => {
+  it("gives the guide once, and says that it is no tool", async () => {
     const t = setup();
-    const asked = { calls: [{ id: "c", name: OPEN_TOOLS, input: { groups: ["make_widget"] } }], replay: "kept" };
-    await t.say("I keep forgetting how much water I drank", ["Let's count it.", asked], block(LIST, "Water"));
-    expect(t.calls[1]!.messages.at(-1)).toMatchObject({ role: "tools", results: [{ text: expect.stringContaining(WRITE_GUIDE) }] });
+    await t.say("I keep forgetting how much water I drank", ["Let's count it.", GUIDE], [GUIDE], block(LIST, "Water"));
+    const heard = t.calls.flatMap(({ messages }) => messages.slice(-1)).filter(({ role }) => role === "tools") as { results: { text: string }[] }[];
+    expect(heard[0]!.results[0]!.text).toContain(WRITE_GUIDE);
+    expect(heard[0]!.results[0]!.text).toContain("make_widget is no tool");
+    expect(heard[1]!.results[0]!.text).toMatch(/^Already open: make_widget/);
+    expect(heard[1]!.results[0]!.text).not.toContain(WRITE_GUIDE);
     expect(store().list()[0]!.name).toBe("Water");
   });
 
@@ -123,19 +128,11 @@ describe("writing a widget", () => {
     }
   });
 
-  it.each([
-    "Make me a to-do widget", "I need a to do list", "Let's play noughts and crosses", "play cross and odds with me", "Tic-tac-toe?", "toss a coin", "Flip a coin for me",
-    "quiz me on the solar system", "make a calculator", "build me a little app for my expenses", "add a slider for the speed", "simulate a loan", "Can I play a puzzle", "Start a pomodoro",
-  ])("knows that %j asks for one", (question) => expect(question).toMatch(ASKS_FOR_A_WIDGET));
-
-  it.each(["Play Levels by Avicii", "What's the weather?", "How does a lock work?", "Remind me about the match report", "Pause the video", "Who won the game last night?", "What should I do today?"])(
-    "knows that %j doesn't", (question) => expect(question).not.toMatch(ASKS_FOR_A_WIDGET),
-  );
-
   it("costs nothing until it is needed", async () => {
     const t = setup();
     expect((await t.say("Why is the sky blue?")).user).not.toMatch(/widget/i);
     expect(SYSTEM_PROMPT).not.toContain("Check(");
+    expect(SYSTEM_PROMPT).toContain("open make_widget first"); // the one line that is always there
     expect(WRITE_GUIDE.length).toBeLessThan(12_000); // about 3,000 tokens
   });
 });
