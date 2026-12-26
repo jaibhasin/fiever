@@ -55,7 +55,9 @@ final class KeptWidgets {
   /// The helper started again, and may have missed something.
   func tellAgain() {
     for window in windows {
-      if let state = window.widget.state { onChanged(window.widget.id, state) }
+      // Also when nothing has changed in it yet: this is how the helper hears that it is on the screen. Without that,
+      // one that waits for Fiever would stay locked.
+      onChanged(window.widget.id, window.widget.state ?? "{}")
       if let request = window.request { onRequest(window.widget.id, request) }
     }
   }

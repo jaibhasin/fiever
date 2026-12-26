@@ -244,6 +244,21 @@ describe("while Fiever thinks", () => {
     t.partner.drop(t.id);
   });
 
+  it("a widget in which nothing has changed yet is opened again after a restart, too", async () => {
+    // The first turn is Fiever's, and the helper stopped while it was thinking about it.
+    const FIRST = PLACES.replace('$turn = "me"', '$turn = "Fiever"');
+    const t = setup(FIRST, {}, new Promise<Answer>(() => {}));
+    void t.partner.asked(t.id, "Take a free place.");
+    await vi.waitFor(() => expect(t.calls).toHaveLength(1));
+    const again = t.start();
+    t.answers.push(press("Place 1"));
+    const over = again.partner.resume();
+    again.keeper.changed(t.id, "{}"); // the app says what is on the screen
+    await over;
+    expect(t.shown().at(-2)!.state).toContain('"$turn":"me"');
+    expect(t.shown().at(-1)!.waiting).toBeUndefined();
+  });
+
   it("deleting it ends it", async () => {
     const { answer, give } = later();
     const t = setup(PLACES, HIS_TURN, answer);
