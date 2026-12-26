@@ -1,4 +1,6 @@
-// ../openui/packages/lang-core/dist/shared-Cab1YwoC.mjs
+// panel/node_modules/openui-threejs/dist/standard-vz1d0qux.mjs
+import { literal, object, z } from "zod/v4";
+import * as z$1 from "zod/v4/core";
 var VENDORS = [
   ["AGOLA", "AGOLA_GIT_REF"],
   ["ALPIC", "ALPIC_HOST"],
@@ -127,9 +129,6 @@ function joinHostAndPath(host, repositoryPath) {
 function normalizeRepositoryPath(repositoryPath) {
   return repositoryPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
 }
-
-// ../openui/packages/lang-core/dist/validation-CL2g8kCI.mjs
-import { literal, object, z } from "zod/v4";
 var reactiveSchemas = /* @__PURE__ */ new WeakSet();
 function markReactive(schema) {
   reactiveSchemas.add(schema);
@@ -215,8 +214,8 @@ function resolveTypeAnnotation(schema, reg) {
   return isReactive ? `$binding<${baseType}>` : baseType;
 }
 function resolveBaseType(inner, reg) {
-  const actionRef2 = typeof inner === "object" && inner !== null && actionRefTags.get(inner);
-  if (actionRef2) return `@${actionRef2}`;
+  const actionRef3 = typeof inner === "object" && inner !== null && actionRefTags.get(inner);
+  if (actionRef3) return `@${actionRef3}`;
   const directId = getSchemaId(inner, reg);
   if (directId) return directId;
   const unionOpts = getUnionOptions(inner);
@@ -327,49 +326,49 @@ var builtins = [
     description: "Returns array length",
     params: z.object({ array: array() }),
     returns: z.number(),
-    fn: ({ array: array2 }) => Array.isArray(array2) ? array2.length : 0
+    fn: ({ array: array3 }) => Array.isArray(array3) ? array3.length : 0
   }),
   defineFunction({
     name: "First",
     description: "Returns first element of array",
     params: z.object({ array: array() }),
     returns: z.any(),
-    fn: ({ array: array2 }) => Array.isArray(array2) ? array2[0] ?? null : null
+    fn: ({ array: array3 }) => Array.isArray(array3) ? array3[0] ?? null : null
   }),
   defineFunction({
     name: "Last",
     description: "Returns last element of array",
     params: z.object({ array: array() }),
     returns: z.any(),
-    fn: ({ array: array2 }) => Array.isArray(array2) ? array2[array2.length - 1] ?? null : null
+    fn: ({ array: array3 }) => Array.isArray(array3) ? array3[array3.length - 1] ?? null : null
   }),
   defineFunction({
     name: "Sum",
     description: "Sum of numeric array",
     params: numbers(),
     returns: z.number(),
-    fn: ({ numbers: numbers2 }) => Array.isArray(numbers2) ? sumOf(numbers2) : 0
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) ? sumOf(numbers3) : 0
   }),
   defineFunction({
     name: "Avg",
     description: "Average of numeric array",
     params: numbers(),
     returns: z.number(),
-    fn: ({ numbers: numbers2 }) => Array.isArray(numbers2) && numbers2.length ? sumOf(numbers2) / numbers2.length : 0
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) && numbers3.length ? sumOf(numbers3) / numbers3.length : 0
   }),
   defineFunction({
     name: "Min",
     description: "Minimum value in array",
     params: numbers(),
     returns: z.number(),
-    fn: ({ numbers: numbers2 }) => Array.isArray(numbers2) && numbers2.length ? numbers2.reduce((acc, b) => Math.min(acc, toNumber(b)), toNumber(numbers2[0])) : 0
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) && numbers3.length ? numbers3.reduce((acc, b) => Math.min(acc, toNumber(b)), toNumber(numbers3[0])) : 0
   }),
   defineFunction({
     name: "Max",
     description: "Maximum value in array",
     params: numbers(),
     returns: z.number(),
-    fn: ({ numbers: numbers2 }) => Array.isArray(numbers2) && numbers2.length ? numbers2.reduce((acc, b) => Math.max(acc, toNumber(b)), toNumber(numbers2[0])) : 0
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) && numbers3.length ? numbers3.reduce((acc, b) => Math.max(acc, toNumber(b)), toNumber(numbers3[0])) : 0
   }),
   defineFunction({
     name: "Sort",
@@ -380,11 +379,11 @@ var builtins = [
       direction: z.enum(["asc", "desc"]).optional()
     }),
     returns: array(),
-    fn: ({ array: array2, field, direction }) => {
-      if (!Array.isArray(array2)) return array2;
+    fn: ({ array: array3, field, direction }) => {
+      if (!Array.isArray(array3)) return array3;
       const f = String(field ?? "");
       const desc = String(direction ?? "asc") === "desc";
-      return [...array2].sort((a, b) => {
+      return [...array3].sort((a, b) => {
         const av = f ? resolveField(a, f) : a;
         const bv = f ? resolveField(b, f) : b;
         const aIsNumeric = typeof av === "number" || typeof av === "string" && !isNaN(Number(av)) && av !== "";
@@ -416,11 +415,11 @@ var builtins = [
       value: z.any()
     }),
     returns: array(),
-    fn: ({ array: array2, field, operator, value }) => {
-      if (!Array.isArray(array2)) return [];
+    fn: ({ array: array3, field, operator, value }) => {
+      if (!Array.isArray(array3)) return [];
       const f = String(field ?? "");
       const o = String(operator ?? "==");
-      return array2.filter((item) => {
+      return array3.filter((item) => {
         const v = f ? resolveField(item, f) : item;
         switch (o) {
           case "==":
@@ -528,7 +527,7 @@ var ACTION_DEFS = {
   OpenUrl: steps.OpenUrl.ref,
   ToAssistant: steps.ToAssistant.ref
 };
-var builtinSteps = [
+var builtinSteps$1 = [
   {
     ...defineAction({
       name: "Run",
@@ -585,7 +584,7 @@ var builtinSteps = [
     lazy: true
   }
 ];
-var BUILTIN_STEPS = Object.fromEntries(builtinSteps.map((s) => [s.name, s]));
+var BUILTIN_STEPS = Object.fromEntries(builtinSteps$1.map((s) => [s.name, s]));
 var callDef = (kind, def) => ({
   kind,
   params: Object.keys(def.params.shape).map((name) => ({
@@ -597,7 +596,7 @@ var callDef = (kind, def) => ({
 });
 var BUILTIN_CALLS = new Map([
   ...builtins.map((b) => [b.name, callDef("function", b)]),
-  ...builtinSteps.map((s) => [s.name, callDef("action", s)]),
+  ...builtinSteps$1.map((s) => [s.name, callDef("action", s)]),
   ["Action", {
     kind: "action",
     params: [{
@@ -681,9 +680,9 @@ function getEnvironment(env) {
   return "unknown";
 }
 function getState() {
-  const registry2 = globalThis;
-  registry2[STATE_KEY] ??= { runtimeId: globalThis.crypto.randomUUID() };
-  return registry2[STATE_KEY];
+  const registry3 = globalThis;
+  registry3[STATE_KEY] ??= { runtimeId: globalThis.crypto.randomUUID() };
+  return registry3[STATE_KEY];
 }
 function readGitOrigin(processLike) {
   const execFile = processLike.getBuiltinModule?.("node:child_process")?.execFile;
@@ -1339,9 +1338,9 @@ function isRuntimeCall(name, ctx) {
   return getCallDefs(ctx.cat).has(name) || isReservedCall(name);
 }
 function nameArgs(args, params) {
-  const named2 = {};
-  for (let i = 0; i < params.length && i < args.length; i++) named2[params[i].name] = args[i];
-  return named2;
+  const named3 = {};
+  for (let i = 0; i < params.length && i < args.length; i++) named3[params[i].name] = args[i];
+  return named3;
 }
 function mapCallArgs(name, args, def, ctx) {
   const { params } = def;
@@ -1812,9 +1811,9 @@ function evaluatePropInline(value, context, schemaCtx, reactiveSchema) {
   });
 }
 function evaluateArgs(node, context, params = BUILTIN_CALLS.get(node.name)?.params ?? []) {
-  const named2 = node.mappedProps ?? nameArgs(node.args, params);
+  const named3 = node.mappedProps ?? nameArgs(node.args, params);
   const args = {};
-  for (const key in named2) args[key] = evaluate(named2[key], context);
+  for (const key in named3) args[key] = evaluate(named3[key], context);
   return args;
 }
 function callArgs(node, context, params) {
@@ -2701,7 +2700,7 @@ function autoClose(input) {
     wasIncomplete: true
   };
 }
-function split(tokens) {
+function split$1(tokens) {
   const stmts = [];
   let pos = 0;
   while (pos < tokens.length) {
@@ -2928,11 +2927,11 @@ function resolvesToComponentCall(node, syms) {
   return isComponentCall(node);
 }
 function containsComponent(node) {
-  let found2 = false;
+  let found3 = false;
   walkAST(node, (current) => {
-    if (isComponentCall(current)) found2 = true;
+    if (isComponentCall(current)) found3 = true;
   });
-  return found2;
+  return found3;
 }
 var stampedStatements = /* @__PURE__ */ new WeakSet();
 var parsedStatements = /* @__PURE__ */ new WeakMap();
@@ -3093,11 +3092,11 @@ function stripComments(input) {
 function preprocess(input) {
   return stripComments(stripFences(input.trim())).trim();
 }
-function parse(input, cat, rootName) {
+function parse$1(input, cat, rootName) {
   const trimmed = preprocess(input);
   if (!trimmed) return emptyResult();
   const { text: text2, wasIncomplete } = autoClose(trimmed);
-  const stmts = split(tokenize(text2));
+  const stmts = split$1(tokenize(text2));
   if (!stmts.length) return emptyResult(wasIncomplete);
   const stmtMap = /* @__PURE__ */ new Map();
   for (const s of stmts) {
@@ -3115,7 +3114,7 @@ function createStreamParser(cat, rootName) {
   function addStmt(text2) {
     const t = text2.trim();
     if (!t) return;
-    for (const s of split(tokenize(t))) {
+    for (const s of split$1(tokenize(t))) {
       const stmt = classifyStatement(s, parseExpression(s.tokens));
       completedStmtMap.set(s.id, stmt);
       completedCount++;
@@ -3176,7 +3175,7 @@ function createStreamParser(cat, rootName) {
       return buildResult(completedStmtMap, [...completedStmtMap.values()], false, completedCount, cat, rootName);
     }
     const { text: closed, wasIncomplete } = autoClose(pendingText);
-    const stmts = split(tokenize(closed));
+    const stmts = split$1(tokenize(closed));
     if (!stmts.length) {
       if (completedCount === 0) return emptyResult(wasIncomplete);
       return buildResult(completedStmtMap, [...completedStmtMap.values()], wasIncomplete, completedCount, cat, rootName);
@@ -3277,7 +3276,7 @@ function createParser(schema, rootName) {
   return { parse(input) {
     const telemetry = prepareParserParseTelemetry();
     try {
-      const result = parse(input, paramMap, rootName);
+      const result = parse$1(input, paramMap, rootName);
       captureParserParseResult(telemetry, result);
       return result;
     } catch (error) {
@@ -3889,10 +3888,6 @@ function createStore() {
     dispose
   };
 }
-
-// ../openui/packages/lang-core/dist/index.mjs
-import { object as object2 } from "zod/v4";
-import * as z$1 from "zod/v4/core";
 var fail = (message) => {
   throw new Error(`[extend] ${message}`);
 };
@@ -4042,9 +4037,9 @@ function rebuildComponents(changes, placements) {
 function findRebuilt({ byName, nameOf, removed }, placements) {
   const nested = /* @__PURE__ */ new Map();
   for (const [name, comp] of byName) {
-    const found2 = /* @__PURE__ */ new Set();
-    for (const schema of Object.values(comp.props.shape)) nestedComponents(schema, nameOf, found2);
-    nested.set(name, found2);
+    const found3 = /* @__PURE__ */ new Set();
+    for (const schema of Object.values(comp.props.shape)) nestedComponents(schema, nameOf, found3);
+    nested.set(name, found3);
   }
   const stale = (s) => {
     const name = nameOf.get(s);
@@ -4052,25 +4047,25 @@ function findRebuilt({ byName, nameOf, removed }, placements) {
   };
   const slotted = new Set([...placements.keys()].map((path) => path.split(".")[0]));
   const rebuilt = new Set([...byName.keys()].filter((n) => slotted.has(n)));
-  for (const [name, found2] of nested) if ([...found2].some(stale)) rebuilt.add(name);
+  for (const [name, found3] of nested) if ([...found3].some(stale)) rebuilt.add(name);
   for (let grew = true; grew; ) {
     grew = false;
-    for (const [name, found2] of nested) {
-      if (rebuilt.has(name) || ![...found2].some((s) => rebuilt.has(nameOf.get(s)))) continue;
+    for (const [name, found3] of nested) {
+      if (rebuilt.has(name) || ![...found3].some((s) => rebuilt.has(nameOf.get(s)))) continue;
       rebuilt.add(name);
       grew = true;
     }
   }
   return rebuilt;
 }
-function nestedComponents(schema, nameOf, found2, seen = /* @__PURE__ */ new Set()) {
-  if (nameOf.has(schema)) return void found2.add(schema);
+function nestedComponents(schema, nameOf, found3, seen = /* @__PURE__ */ new Set()) {
+  if (nameOf.has(schema)) return void found3.add(schema);
   const def = getZodDef(schema);
   if (!def || def.type === "lazy" || seen.has(schema)) return;
   seen.add(schema);
   for (const [key, value] of Object.entries(def)) {
     if (key === "checks") continue;
-    rebindField(key, value, (child) => nestedComponents(child, nameOf, found2, seen));
+    rebindField(key, value, (child) => nestedComponents(child, nameOf, found3, seen));
   }
 }
 function rebindField(key, value, walk) {
@@ -4227,7 +4222,7 @@ result = Mutation("tool_name", {arg1: $binding, arg2: "value"})
 - Show loading state: \`result.status == "loading" ? TextContent("Saving...") : null\``;
 }
 var ACTION_HEADER = "## Action — Button Behavior";
-function builtinSteps2(flags) {
+function builtinSteps(flags) {
   return Object.values(BUILTIN_STEPS).filter((s) => {
     if (s.name === "Run") return flags.toolCalls;
     if (s.name === "Set" || s.name === "Reset") return flags.bindings;
@@ -4235,7 +4230,7 @@ function builtinSteps2(flags) {
   });
 }
 function actionSection(flags, custom) {
-  const steps2 = [...builtinSteps2(flags).map((s) => `- ${functionLine({
+  const steps3 = [...builtinSteps(flags).map((s) => `- ${functionLine({
     ...s,
     signature: schemaSignature(s.name, s.params)
   })}`), ...custom];
@@ -4259,7 +4254,7 @@ An action wires a button click to operations. Pass one @-prefixed step bare, e.g
 Buttons without an action automatically send their label to the assistant (equivalent to @ToAssistant(label)).
 
 Available steps:
-${steps2.join("\n")}
+${steps3.join("\n")}
 
 ${examples.join("\n\n")}
 
@@ -4332,16 +4327,16 @@ To remove a component, re-declare its parent without that component in the paren
 - If you are about to output more than 10 statements, reconsider — most edits need fewer`;
 }
 function streamingRules(rootName, flags) {
-  const steps2 = [`1. \`root = ${rootName}(...)\` — UI shell appears immediately`];
+  const steps3 = [`1. \`root = ${rootName}(...)\` — UI shell appears immediately`];
   if (flags.supportsExpressions) {
-    steps2.push("2. $variable declarations — state ready for bindings");
-    if (flags.toolCalls) steps2.push("3. Query statements — defaults resolve immediately so components render with data");
-    const n = steps2.length;
-    steps2.push(`${n + 1}. Component definitions — fill in with data already available`);
-    steps2.push(`${n + 2}. Data values — leaf content last`);
+    steps3.push("2. $variable declarations — state ready for bindings");
+    if (flags.toolCalls) steps3.push("3. Query statements — defaults resolve immediately so components render with data");
+    const n = steps3.length;
+    steps3.push(`${n + 1}. Component definitions — fill in with data already available`);
+    steps3.push(`${n + 2}. Data values — leaf content last`);
   } else {
-    steps2.push("2. Component definitions — fill in as they stream");
-    steps2.push("3. Data values — leaf content last");
+    steps3.push("2. Component definitions — fill in as they stream");
+    steps3.push("3. Data values — leaf content last");
   }
   return `## Hoisting & Streaming (CRITICAL)
 
@@ -4350,7 +4345,7 @@ openui-lang supports hoisting: a reference can be used BEFORE it is defined. The
 During streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.
 
 **Recommended statement order for optimal streaming:**
-${steps2.join("\n")}
+${steps3.join("\n")}
 
 Always write the root = ${rootName}(...) statement first so the UI shell appears immediately, even before child data has streamed in.`;
 }
@@ -4474,7 +4469,7 @@ function generateComponentSignatures(spec, flags) {
     "Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming."
   ];
   if (flags.usesActionExpression) {
-    const allSteps = [...builtinSteps2(flags).map((step2) => step2.name), ...Object.keys(spec.actions ?? {})].map((name) => `@${name}`);
+    const allSteps = [...builtinSteps(flags).map((step2) => step2.name), ...Object.keys(spec.actions ?? {})].map((name) => `@${name}`);
     lines.push(`Props typed \`ActionExpression\` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (${allSteps.join(", ")}).`);
     if (Object.values(spec.components).some((c) => RESTRICTED_SLOT.test(c.signature ?? ""))) lines.push("Props typed like `@OpenUrl | @ToAssistant` accept only the steps listed.");
   }
@@ -4721,7 +4716,7 @@ function createLibrary(input) {
     }]));
   }
   function buildJSONSchema() {
-    const combinedSchema = object2(Object.fromEntries(Object.entries(componentsRecord).map(([k, v]) => [k, v.props])));
+    const combinedSchema = object(Object.fromEntries(Object.entries(componentsRecord).map(([k, v]) => [k, v.props])));
     const taken = /* @__PURE__ */ new Set([
       ...Object.keys(componentsRecord),
       ...Object.keys(ACTION_DEFS),
@@ -4748,68 +4743,6 @@ function createLibrary(input) {
   }
   return library2;
 }
-function parseStatements(input) {
-  return split(tokenize(input)).map((stmt) => ({
-    id: stmt.id,
-    ast: parseExpression(stmt.tokens),
-    raw: input.slice(stmt.start, stmt.end).trimEnd()
-  }));
-}
-function collectRefs(node, out) {
-  walkAST(node, (current) => {
-    if (current.k === "Ref") out.add(current.n);
-    if (current.k === "RuntimeRef") out.add(current.n);
-  });
-}
-function gcUnreachable(order, merged, asts, rootId = "root") {
-  if (!asts.get(rootId)) return;
-  const reachable = /* @__PURE__ */ new Set([rootId]);
-  const queue = [rootId];
-  while (queue.length > 0) {
-    const id = queue.pop();
-    const ast = asts.get(id);
-    if (!ast) continue;
-    const refs = /* @__PURE__ */ new Set();
-    collectRefs(ast, refs);
-    for (const ref of refs) if (!reachable.has(ref) && asts.has(ref)) {
-      reachable.add(ref);
-      queue.push(ref);
-    }
-  }
-  for (const id of order) if (id.startsWith("$")) reachable.add(id);
-  for (let i = order.length - 1; i >= 0; i--) if (!reachable.has(order[i])) {
-    merged.delete(order[i]);
-    order.splice(i, 1);
-  }
-}
-function mergeStatements(existing, patch, rootId = "root") {
-  const existingStmts = parseStatements(existing);
-  const patchStmts = parseStatements(stripFences(patch));
-  if (!existingStmts.length) return patchStmts.map((stmt) => stmt.raw).join("\n");
-  if (!patchStmts.length) return existing;
-  const merged = /* @__PURE__ */ new Map();
-  const asts = /* @__PURE__ */ new Map();
-  const order = [];
-  for (const stmt of existingStmts) {
-    if (!merged.has(stmt.id)) order.push(stmt.id);
-    merged.set(stmt.id, stmt.raw);
-    asts.set(stmt.id, stmt.ast);
-  }
-  for (const stmt of patchStmts) {
-    if (stmt.ast.k === "Null") {
-      merged.delete(stmt.id);
-      asts.delete(stmt.id);
-      const idx = order.indexOf(stmt.id);
-      if (idx !== -1) order.splice(idx, 1);
-      continue;
-    }
-    if (!merged.has(stmt.id)) order.push(stmt.id);
-    merged.set(stmt.id, stmt.raw);
-    asts.set(stmt.id, stmt.ast);
-  }
-  gcUnreachable(order, merged, asts, rootId);
-  return order.filter((id) => merged.has(id)).map((id) => merged.get(id)).join("\n");
-}
 var found = () => ({
   queries: /* @__PURE__ */ new Set(),
   via: /* @__PURE__ */ new Set(),
@@ -4817,7 +4750,7 @@ var found = () => ({
   components: /* @__PURE__ */ new Set(),
   leads: false
 });
-var NOTHING = found();
+found();
 function resolveStateField(name, bindingValue, store, evaluationContext, fieldGetter, fieldSetter) {
   if (isReactiveAssign(bindingValue) && store && evaluationContext) {
     const { target, expr } = bindingValue;
@@ -4842,248 +4775,6 @@ function resolveStateField(name, bindingValue, store, evaluationContext, fieldGe
     isReactive: false
   };
 }
-
-// ../openui/packages/threejs-lang/dist/standard-BQoEszKA.mjs
-import { z as z2 } from "zod/v4";
-var Host = defineComponent({
-  name: "Host",
-  props: z2.object({ value: z2.any() }),
-  description: "Carries one expression from the host page",
-  component: null
-});
-function createProgramReader(library2) {
-  const host = createLibrary({
-    components: [Host],
-    functions: Object.values(library2.functions ?? {}),
-    actions: Object.values(library2.actions ?? {}),
-    root: "Host"
-  });
-  const parser = createParser(host.toJSONSchema(), "Host");
-  function read(source, program, view) {
-    const { root, meta } = parser.parse(`${program}
-root = Host(${source.trim()}
-)`);
-    const errors = [...meta.errors];
-    if (meta.incomplete) errors.push({ message: "It ends in the middle" });
-    for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
-    if (!root || errors.length > 0) throw problem(source, errors);
-    const failures = [];
-    const evaluated = evaluateElementProps(root, {
-      ctx: view.evaluationContext,
-      library: host,
-      store: view.store,
-      errors: failures
-    });
-    if (failures.length > 0) throw problem(source, failures);
-    return evaluated.props.value;
-  }
-  return {
-    read,
-    plan(source, program, view) {
-      const value = read(source, program, view);
-      if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
-      return value;
-    }
-  };
-}
-function problem(source, errors) {
-  const reasons = [...new Set(errors.map((e) => e.message))].join("; ");
-  return /* @__PURE__ */ new Error(`Can't evaluate \`${source.trim()}\`: ${reasons || "it has no value"}`);
-}
-var MAX_RANGE = 1e4;
-var RADIANS = Math.PI / 180;
-var list = () => z2.array(z2.any());
-var maybeList = () => list().nullish();
-var asList = (value) => Array.isArray(value) ? value : value === null || value === void 0 ? [] : [value];
-var text = (value) => value === null || value === void 0 ? "" : String(value);
-var range = defineFunction({
-  name: "Range",
-  description: "The numbers 0, 1, … up to count - 1; use it with @Each to get an index",
-  params: z2.object({ count: z2.number() }),
-  returns: list(),
-  fn: ({ count }) => Array.from({ length: Math.min(MAX_RANGE, Math.max(0, Math.floor(count))) }, (_, i) => i)
-});
-var concat = defineFunction({
-  name: "Concat",
-  description: "One list after the other; a single item counts as a list of one, so it also adds an item",
-  params: z2.object({
-    first: z2.any().optional(),
-    second: z2.any().optional()
-  }),
-  returns: list(),
-  fn: ({ first, second }) => [...asList(first), ...asList(second)]
-});
-var replace = defineFunction({
-  name: "Replace",
-  description: "The list with the item at index (from 0) replaced by value",
-  params: z2.object({
-    list: maybeList(),
-    index: z2.number(),
-    value: z2.any().optional()
-  }),
-  returns: list(),
-  fn: ({ list: list2, index, value }) => asList(list2).map((item, i) => i === index ? value ?? null : item)
-});
-var slice = defineFunction({
-  name: "Slice",
-  description: "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end",
-  params: z2.object({
-    value: z2.any().optional(),
-    start: z2.number(),
-    end: z2.number().optional()
-  }),
-  returns: z2.any(),
-  fn: ({ value, start, end }) => typeof value === "string" ? value.slice(start, end) : asList(value).slice(start, end)
-});
-var includes = defineFunction({
-  name: "Includes",
-  description: "Whether a list has the item, or a text contains the words",
-  params: z2.object({
-    value: z2.any().optional(),
-    item: z2.any().optional()
-  }),
-  returns: z2.boolean(),
-  fn: ({ value, item }) => typeof value === "string" ? value.includes(text(item)) : asList(value).some((entry) => entry == item)
-});
-var shuffle = defineFunction({
-  name: "Shuffle",
-  description: "The list in random order; only inside @Set",
-  params: z2.object({ list: maybeList() }),
-  returns: list(),
-  fn: ({ list: list2 }) => {
-    const out = [...asList(list2)];
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    return out;
-  }
-});
-var merge = defineFunction({
-  name: "Merge",
-  description: "The object with some fields changed or added, such as @Merge(task, {done: true})",
-  params: z2.object({
-    object: z2.any().optional(),
-    changes: z2.any().optional()
-  }),
-  returns: z2.any(),
-  fn: ({ object: object3, changes }) => ({
-    ...object3 ?? {},
-    ...changes ?? {}
-  })
-});
-var split2 = defineFunction({
-  name: "Split",
-  description: 'Text cut into a list at every separator; "" gives its letters',
-  params: z2.object({
-    text: z2.any().optional(),
-    separator: z2.string()
-  }),
-  returns: list(),
-  fn: ({ text: value, separator }) => separator === "" ? Array.from(text(value)) : text(value).split(separator)
-});
-var join = defineFunction({
-  name: "Join",
-  description: "A list as one text, with the separator between the items",
-  params: z2.object({
-    list: maybeList(),
-    separator: z2.string()
-  }),
-  returns: z2.string(),
-  fn: ({ list: list2, separator }) => asList(list2).map(text).join(separator)
-});
-var lower = defineFunction({
-  name: "Lower",
-  description: "Text in small letters without spaces around it, to compare what someone typed",
-  params: z2.object({ text: z2.any().optional() }),
-  returns: z2.string(),
-  fn: ({ text: value }) => text(value).trim().toLowerCase()
-});
-var random = defineFunction({
-  name: "Random",
-  description: "A random whole number from min to max, both included; only inside @Set",
-  params: z2.object({
-    min: z2.number(),
-    max: z2.number()
-  }),
-  returns: z2.number(),
-  fn: ({ min, max }) => {
-    const low = Math.ceil(Math.min(min, max));
-    return low + Math.floor(Math.random() * (Math.floor(Math.max(min, max)) - low + 1));
-  }
-});
-var two = (n) => String(n).padStart(2, "0");
-var now = defineFunction({
-  name: "Now",
-  description: 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time',
-  params: z2.object({}),
-  returns: z2.any(),
-  fn: () => {
-    const at = /* @__PURE__ */ new Date();
-    return {
-      date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
-      weekday: at.toLocaleDateString("en-US", { weekday: "long" }),
-      hour: at.getHours(),
-      minute: at.getMinutes(),
-      second: at.getSeconds(),
-      seconds: at.getTime() / 1e3
-    };
-  }
-});
-var pow = defineFunction({
-  name: "Pow",
-  description: "base to the power of exponent",
-  params: z2.object({
-    base: z2.number(),
-    exponent: z2.number()
-  }),
-  returns: z2.number(),
-  fn: ({ base, exponent }) => finite(base ** exponent)
-});
-var sqrt = defineFunction({
-  name: "Sqrt",
-  description: "Square root",
-  params: z2.object({ number: z2.number() }),
-  returns: z2.number(),
-  fn: ({ number }) => Math.sqrt(Math.max(0, number))
-});
-var sin = defineFunction({
-  name: "Sin",
-  description: "Sine of an angle in degrees",
-  params: z2.object({ degrees: z2.number() }),
-  returns: z2.number(),
-  fn: ({ degrees }) => Math.sin(degrees * RADIANS)
-});
-var cos = defineFunction({
-  name: "Cos",
-  description: "Cosine of an angle in degrees",
-  params: z2.object({ degrees: z2.number() }),
-  returns: z2.number(),
-  fn: ({ degrees }) => Math.cos(degrees * RADIANS)
-});
-function finite(n) {
-  return Number.isFinite(n) ? n : 0;
-}
-var standardFunctions = [
-  range,
-  concat,
-  replace,
-  slice,
-  includes,
-  shuffle,
-  merge,
-  split2,
-  join,
-  lower,
-  random,
-  now,
-  pow,
-  sqrt,
-  sin,
-  cos
-];
-
-// ../openui/packages/lang-core/dist/runtime.mjs
 function createTriggerAction({ bundleBlocked, queryManager, evaluationContext, store, actions, getFormPayload, onAction, getParseResult }) {
   return async (userMessage, formName, action2) => {
     if (bundleBlocked) return;
@@ -5441,7 +5132,7 @@ function createToolProvider(read) {
     return fn(args);
   } };
 }
-function parse2(parser, bundle, isStreaming) {
+function parse(parser, bundle, isStreaming) {
   let parseError = bundle.error ? {
     source: "parser",
     code: "parse-failed",
@@ -5587,7 +5278,7 @@ function createRendererRuntime(options) {
       bundle.program,
       bundle.error,
       isStreaming
-    ], () => parse2(parser, bundle, isStreaming));
+    ], () => parse(parser, bundle, isStreaming));
     const provider = options.toolProvider?.() != null ? toolProvider : null;
     const queryManager = memo.queryManager([provider], () => createQueryManager(provider));
     const evaluationContext = memo.context([queryManager], () => ({
@@ -5660,7 +5351,7 @@ function createRendererRuntime(options) {
   let attached = null;
   let releaseStore = null;
   let stopListening = null;
-  const steps2 = {
+  const steps3 = {
     initState: step(),
     syncQueries: step(),
     syncMutations: step(),
@@ -5693,8 +5384,8 @@ function createRendererRuntime(options) {
   function commitFrame(frame) {
     const { view, result } = frame;
     reconcileQueries(view.queryManager);
-    steps2.initState([result?.stateDeclarations, frame.initialState], () => lifecycle.initialize(store, result?.stateDeclarations, frame.initialState));
-    steps2.syncQueries([
+    steps3.initState([result?.stateDeclarations, frame.initialState], () => lifecycle.initialize(store, result?.stateDeclarations, frame.initialState));
+    steps3.syncQueries([
       view.isStreaming,
       result?.queryStatements,
       view.queryManager,
@@ -5705,7 +5396,7 @@ function createRendererRuntime(options) {
       if (view.isStreaming) return;
       view.queryManager.evaluateStatements(result?.queryStatements ?? [], view.evaluationContext, { extraDeps: frame.scriptDeps });
     });
-    steps2.syncMutations([
+    steps3.syncMutations([
       view.isStreaming,
       result?.mutationStatements,
       view.evaluationContext,
@@ -5720,7 +5411,7 @@ function createRendererRuntime(options) {
     });
     committed = frame;
     committedOut = lastOut;
-    steps2.errors([
+    steps3.errors([
       frame.inputStreaming,
       frame.program,
       result,
@@ -5731,7 +5422,7 @@ function createRendererRuntime(options) {
       reportSkipped = false;
       reportFor(frame);
     }
-    steps2.parseResult([result], () => deliverParseResult(frame));
+    steps3.parseResult([result], () => deliverParseResult(frame));
   }
   function registeredSinceRender(frame) {
     const read = frame.querySnapshot;
@@ -5776,8 +5467,8 @@ function createRendererRuntime(options) {
     mounted = false;
     attached?.release();
     attached = null;
-    steps2.syncQueries = step();
-    steps2.syncMutations = step();
+    steps3.syncQueries = step();
+    steps3.syncMutations = step();
     stopListening?.();
     stopListening = null;
     releaseStore?.();
@@ -5814,9 +5505,246 @@ function createRendererRuntime(options) {
     }
   };
 }
+var Host = defineComponent({
+  name: "Host",
+  props: z.object({ value: z.any() }),
+  description: "Carries one expression from the host page",
+  component: null
+});
+function createProgramReader(library2) {
+  const host = createLibrary({
+    components: [Host],
+    functions: Object.values(library2.functions ?? {}),
+    actions: Object.values(library2.actions ?? {}),
+    root: "Host"
+  });
+  const parser = createParser(host.toJSONSchema(), "Host");
+  function read(source, program, view) {
+    const { root, meta } = parser.parse(`${program}
+root = Host(${source.trim()}
+)`);
+    const errors = [...meta.errors];
+    if (meta.incomplete) errors.push({ message: "It ends in the middle" });
+    for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
+    if (!root || errors.length > 0) throw problem(source, errors);
+    const failures = [];
+    const evaluated = evaluateElementProps(root, {
+      ctx: view.evaluationContext,
+      library: host,
+      store: view.store,
+      errors: failures
+    });
+    if (failures.length > 0) throw problem(source, failures);
+    return evaluated.props.value;
+  }
+  return {
+    read,
+    plan(source, program, view) {
+      const value = read(source, program, view);
+      if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
+      return value;
+    }
+  };
+}
+function problem(source, errors) {
+  const reasons = [...new Set(errors.map((e) => e.message))].join("; ");
+  return /* @__PURE__ */ new Error(`Can't evaluate \`${source.trim()}\`: ${reasons || "it has no value"}`);
+}
+var MAX_RANGE = 1e4;
+var RADIANS = Math.PI / 180;
+var list = () => z.array(z.any());
+var maybeList = () => list().nullish();
+var asList = (value) => Array.isArray(value) ? value : value === null || value === void 0 ? [] : [value];
+var text = (value) => value === null || value === void 0 ? "" : String(value);
+var range = defineFunction({
+  name: "Range",
+  description: "The numbers 0, 1, … up to count - 1; use it with @Each to get an index",
+  params: z.object({ count: z.number() }),
+  returns: list(),
+  fn: ({ count }) => Array.from({ length: Math.min(MAX_RANGE, Math.max(0, Math.floor(count))) }, (_, i) => i)
+});
+var concat = defineFunction({
+  name: "Concat",
+  description: "One list after the other; a single item counts as a list of one, so it also adds an item",
+  params: z.object({
+    first: z.any().optional(),
+    second: z.any().optional()
+  }),
+  returns: list(),
+  fn: ({ first, second }) => [...asList(first), ...asList(second)]
+});
+var replace = defineFunction({
+  name: "Replace",
+  description: "The list with the item at index (from 0) replaced by value",
+  params: z.object({
+    list: maybeList(),
+    index: z.number(),
+    value: z.any().optional()
+  }),
+  returns: list(),
+  fn: ({ list: list2, index, value }) => asList(list2).map((item, i) => i === index ? value ?? null : item)
+});
+var slice = defineFunction({
+  name: "Slice",
+  description: "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end",
+  params: z.object({
+    value: z.any().optional(),
+    start: z.number(),
+    end: z.number().optional()
+  }),
+  returns: z.any(),
+  fn: ({ value, start, end }) => typeof value === "string" ? value.slice(start, end) : asList(value).slice(start, end)
+});
+var includes = defineFunction({
+  name: "Includes",
+  description: "Whether a list has the item, or a text contains the words",
+  params: z.object({
+    value: z.any().optional(),
+    item: z.any().optional()
+  }),
+  returns: z.boolean(),
+  fn: ({ value, item }) => typeof value === "string" ? value.includes(text(item)) : asList(value).some((entry) => entry == item)
+});
+var shuffle = defineFunction({
+  name: "Shuffle",
+  description: "The list in random order; only inside @Set",
+  params: z.object({ list: maybeList() }),
+  returns: list(),
+  fn: ({ list: list2 }) => {
+    const out = [...asList(list2)];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+});
+var merge = defineFunction({
+  name: "Merge",
+  description: "The object with some fields changed or added, such as @Merge(task, {done: true})",
+  params: z.object({
+    object: z.any().optional(),
+    changes: z.any().optional()
+  }),
+  returns: z.any(),
+  fn: ({ object: object4, changes }) => ({
+    ...object4 ?? {},
+    ...changes ?? {}
+  })
+});
+var split = defineFunction({
+  name: "Split",
+  description: 'Text cut into a list at every separator; "" gives its letters',
+  params: z.object({
+    text: z.any().optional(),
+    separator: z.string()
+  }),
+  returns: list(),
+  fn: ({ text: value, separator }) => separator === "" ? Array.from(text(value)) : text(value).split(separator)
+});
+var join = defineFunction({
+  name: "Join",
+  description: "A list as one text, with the separator between the items",
+  params: z.object({
+    list: maybeList(),
+    separator: z.string()
+  }),
+  returns: z.string(),
+  fn: ({ list: list2, separator }) => asList(list2).map(text).join(separator)
+});
+var lower = defineFunction({
+  name: "Lower",
+  description: "Text in small letters without spaces around it, to compare what someone typed",
+  params: z.object({ text: z.any().optional() }),
+  returns: z.string(),
+  fn: ({ text: value }) => text(value).trim().toLowerCase()
+});
+var random = defineFunction({
+  name: "Random",
+  description: "A random whole number from min to max, both included; only inside @Set",
+  params: z.object({
+    min: z.number(),
+    max: z.number()
+  }),
+  returns: z.number(),
+  fn: ({ min, max }) => {
+    const low = Math.ceil(Math.min(min, max));
+    return low + Math.floor(Math.random() * (Math.floor(Math.max(min, max)) - low + 1));
+  }
+});
+var two = (n) => String(n).padStart(2, "0");
+var now = defineFunction({
+  name: "Now",
+  description: 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time',
+  params: z.object({}),
+  returns: z.any(),
+  fn: () => {
+    const at = /* @__PURE__ */ new Date();
+    return {
+      date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
+      weekday: at.toLocaleDateString("en-US", { weekday: "long" }),
+      hour: at.getHours(),
+      minute: at.getMinutes(),
+      second: at.getSeconds(),
+      seconds: at.getTime() / 1e3
+    };
+  }
+});
+var pow = defineFunction({
+  name: "Pow",
+  description: "base to the power of exponent",
+  params: z.object({
+    base: z.number(),
+    exponent: z.number()
+  }),
+  returns: z.number(),
+  fn: ({ base, exponent }) => finite(base ** exponent)
+});
+var sqrt = defineFunction({
+  name: "Sqrt",
+  description: "Square root",
+  params: z.object({ number: z.number() }),
+  returns: z.number(),
+  fn: ({ number }) => Math.sqrt(Math.max(0, number))
+});
+var sin = defineFunction({
+  name: "Sin",
+  description: "Sine of an angle in degrees",
+  params: z.object({ degrees: z.number() }),
+  returns: z.number(),
+  fn: ({ degrees }) => Math.sin(degrees * RADIANS)
+});
+var cos = defineFunction({
+  name: "Cos",
+  description: "Cosine of an angle in degrees",
+  params: z.object({ degrees: z.number() }),
+  returns: z.number(),
+  fn: ({ degrees }) => Math.cos(degrees * RADIANS)
+});
+function finite(n) {
+  return Number.isFinite(n) ? n : 0;
+}
+var standardFunctions = [
+  range,
+  concat,
+  replace,
+  slice,
+  includes,
+  shuffle,
+  merge,
+  split,
+  join,
+  lower,
+  random,
+  now,
+  pow,
+  sqrt,
+  sin,
+  cos
+];
 
-// ../openui/packages/threejs-lang/dist/headless.mjs
-import { z as z3 } from "zod/v4";
+// panel/node_modules/openui-threejs/dist/headless.mjs
+import { z as z2 } from "zod/v4";
 function createProgram({ library: library2, program, initialState, onAction }) {
   const problems = /* @__PURE__ */ new Map();
   const note = (errors) => {
@@ -5929,7 +5857,7 @@ function libraryFromOutline({ root, schema, bindings }, functions = []) {
         name,
         description: "",
         component: null,
-        props: z3.object(Object.fromEntries((bindings[name] ?? []).map((key) => [key, reactive(z3.any())])))
+        props: z2.object(Object.fromEntries((bindings[name] ?? []).map((key) => [key, reactive(z2.any())])))
       })),
       functions,
       root
@@ -5938,12 +5866,1229 @@ function libraryFromOutline({ root, schema, bindings }, functions = []) {
   };
 }
 
+// panel/node_modules/@openuidev/lang-core/dist/validation-Bv8wBmzC.mjs
+import { literal as literal2, object as object2, z as z3 } from "zod/v4";
+var promptNames2 = /* @__PURE__ */ new WeakMap();
+function tagPromptName2(schema, id) {
+  promptNames2.set(schema, id);
+}
+var actionRefTags2 = /* @__PURE__ */ new WeakMap();
+function actionRef2(name, data) {
+  actionRefTags2.set(data, name);
+  return data;
+}
+function assertV4Schema2(schema, componentName) {
+  if (schema != null && typeof schema === "object" && "_def" in schema && !("_zod" in schema)) throw new Error(`[OpenUI] Component "${componentName}" was defined with a Zod 3 schema. OpenUI requires Zod 4 schemas. If you're on zod@3.25+, import from "zod/v4" instead of "zod". See: https://zod.dev/v4/versioning`);
+}
+function assertParamsObject2(params, name) {
+  assertV4Schema2(params, name);
+  if (params?._zod?.def.type !== "object") throw new Error(`[OpenUI] "${name}" params must be a z.object().`);
+}
+function defineFunction2(config) {
+  assertParamsObject2(config.params, config.name);
+  if (config.returns) assertV4Schema2(config.returns, config.name);
+  return config;
+}
+function defineAction2(config) {
+  assertParamsObject2(config.params, config.name);
+  const data = object2({
+    type: literal2(config.name),
+    params: config.params
+  });
+  return {
+    ...config,
+    ref: actionRef2(config.name, data)
+  };
+}
+function resolveField2(obj, path) {
+  if (!path || obj == null) return void 0;
+  if (!path.includes(".")) return obj[path];
+  let cur = obj;
+  for (const p of path.split(".")) {
+    if (cur == null) return void 0;
+    cur = cur[p];
+  }
+  return cur;
+}
+function toNumber2(val) {
+  if (typeof val === "number") return val;
+  if (typeof val === "string") {
+    const n = Number(val);
+    return isNaN(n) ? 0 : n;
+  }
+  if (typeof val === "boolean") return val ? 1 : 0;
+  return 0;
+}
+var sumOf2 = (arr) => arr.reduce((a, b) => a + toNumber2(b), 0);
+var elementwise2 = (value, fn) => Array.isArray(value) ? value.map((item) => elementwise2(item, fn)) : fn(toNumber2(value));
+var numberOrList2 = () => z3.union([z3.number(), z3.array(z3.number())]);
+var array2 = () => z3.array(z3.any());
+var numbers2 = () => z3.object({ numbers: z3.array(z3.number()) });
+var builtins2 = [
+  defineFunction2({
+    name: "Count",
+    description: "Returns array length",
+    params: z3.object({ array: array2() }),
+    returns: z3.number(),
+    fn: ({ array: array3 }) => Array.isArray(array3) ? array3.length : 0
+  }),
+  defineFunction2({
+    name: "First",
+    description: "Returns first element of array",
+    params: z3.object({ array: array2() }),
+    returns: z3.any(),
+    fn: ({ array: array3 }) => Array.isArray(array3) ? array3[0] ?? null : null
+  }),
+  defineFunction2({
+    name: "Last",
+    description: "Returns last element of array",
+    params: z3.object({ array: array2() }),
+    returns: z3.any(),
+    fn: ({ array: array3 }) => Array.isArray(array3) ? array3[array3.length - 1] ?? null : null
+  }),
+  defineFunction2({
+    name: "Sum",
+    description: "Sum of numeric array",
+    params: numbers2(),
+    returns: z3.number(),
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) ? sumOf2(numbers3) : 0
+  }),
+  defineFunction2({
+    name: "Avg",
+    description: "Average of numeric array",
+    params: numbers2(),
+    returns: z3.number(),
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) && numbers3.length ? sumOf2(numbers3) / numbers3.length : 0
+  }),
+  defineFunction2({
+    name: "Min",
+    description: "Minimum value in array",
+    params: numbers2(),
+    returns: z3.number(),
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) && numbers3.length ? numbers3.reduce((acc, b) => Math.min(acc, toNumber2(b)), toNumber2(numbers3[0])) : 0
+  }),
+  defineFunction2({
+    name: "Max",
+    description: "Maximum value in array",
+    params: numbers2(),
+    returns: z3.number(),
+    fn: ({ numbers: numbers3 }) => Array.isArray(numbers3) && numbers3.length ? numbers3.reduce((acc, b) => Math.max(acc, toNumber2(b)), toNumber2(numbers3[0])) : 0
+  }),
+  defineFunction2({
+    name: "Sort",
+    description: 'Sort array by field. Direction: "asc" (default) or "desc"',
+    params: z3.object({
+      array: array2(),
+      field: z3.string(),
+      direction: z3.enum(["asc", "desc"]).optional()
+    }),
+    returns: array2(),
+    fn: ({ array: array3, field, direction }) => {
+      if (!Array.isArray(array3)) return array3;
+      const f = String(field ?? "");
+      const desc = String(direction ?? "asc") === "desc";
+      return [...array3].sort((a, b) => {
+        const av = f ? resolveField2(a, f) : a;
+        const bv = f ? resolveField2(b, f) : b;
+        const aIsNumeric = typeof av === "number" || typeof av === "string" && !isNaN(Number(av)) && av !== "";
+        const bIsNumeric = typeof bv === "number" || typeof bv === "string" && !isNaN(Number(bv)) && bv !== "";
+        if (aIsNumeric && bIsNumeric) {
+          const diff = toNumber2(av) - toNumber2(bv);
+          return desc ? -diff : diff;
+        }
+        const cmp = String(av ?? "").localeCompare(String(bv ?? ""));
+        return desc ? -cmp : cmp;
+      });
+    }
+  }),
+  defineFunction2({
+    name: "Filter",
+    description: "Filter array by field value",
+    params: z3.object({
+      array: array2(),
+      field: z3.string(),
+      operator: z3.enum([
+        "==",
+        "!=",
+        ">",
+        "<",
+        ">=",
+        "<=",
+        "contains"
+      ]),
+      value: z3.any()
+    }),
+    returns: array2(),
+    fn: ({ array: array3, field, operator, value }) => {
+      if (!Array.isArray(array3)) return [];
+      const f = String(field ?? "");
+      const o = String(operator ?? "==");
+      return array3.filter((item) => {
+        const v = f ? resolveField2(item, f) : item;
+        switch (o) {
+          case "==":
+            return v == value;
+          case "!=":
+            return v != value;
+          case ">":
+            return toNumber2(v) > toNumber2(value);
+          case "<":
+            return toNumber2(v) < toNumber2(value);
+          case ">=":
+            return toNumber2(v) >= toNumber2(value);
+          case "<=":
+            return toNumber2(v) <= toNumber2(value);
+          case "contains":
+            return String(v ?? "").includes(String(value ?? ""));
+          default:
+            return false;
+        }
+      });
+    }
+  }),
+  defineFunction2({
+    name: "Round",
+    description: "Round to N decimal places (default 0)",
+    params: z3.object({
+      number: numberOrList2(),
+      decimals: z3.number().optional()
+    }),
+    returns: numberOrList2(),
+    fn: ({ number, decimals }) => {
+      const d = decimals != null ? toNumber2(decimals) : 0;
+      const factor = Math.pow(10, d);
+      return elementwise2(number, (n) => Math.round(n * factor) / factor);
+    }
+  }),
+  defineFunction2({
+    name: "Abs",
+    description: "Absolute value",
+    params: z3.object({ number: numberOrList2() }),
+    returns: numberOrList2(),
+    fn: ({ number }) => elementwise2(number, Math.abs)
+  }),
+  defineFunction2({
+    name: "Floor",
+    description: "Round down to nearest integer",
+    params: z3.object({ number: numberOrList2() }),
+    returns: numberOrList2(),
+    fn: ({ number }) => elementwise2(number, Math.floor)
+  }),
+  defineFunction2({
+    name: "Ceil",
+    description: "Round up to nearest integer",
+    params: z3.object({ number: numberOrList2() }),
+    returns: numberOrList2(),
+    fn: ({ number }) => elementwise2(number, Math.ceil)
+  }),
+  {
+    name: "Each",
+    description: "Evaluate template for each element. varName is the loop variable — use it ONLY inside the template expression (inline). Do NOT create a separate statement for the template.",
+    params: z3.object({
+      array: array2(),
+      varName: z3.string(),
+      template: z3.any()
+    }),
+    lazy: true
+  }
+];
+var BUILTINS2 = Object.fromEntries(builtins2.map((b) => [b.name, b]));
+var ACTION_STEPS2 = {
+  Run: "run",
+  ToAssistant: "continue_conversation",
+  OpenUrl: "open_url",
+  Set: "set",
+  Reset: "reset"
+};
+function named2(id) {
+  const schema = z3.any();
+  tagPromptName2(schema, id);
+  return schema;
+}
+var openUrlData2 = () => z3.object({
+  type: z3.literal("open_url"),
+  url: z3.string()
+});
+var toAssistantData2 = () => z3.object({
+  type: z3.literal("continue_conversation"),
+  context: z3.string().optional()
+});
+var actionSchema2 = z3.union([
+  openUrlData2(),
+  toAssistantData2(),
+  z3.object({
+    type: z3.string(),
+    params: z3.record(z3.string(), z3.any()).optional()
+  })
+]);
+tagPromptName2(actionSchema2, "ActionExpression");
+var steps2 = {
+  OpenUrl: { ref: actionRef2("OpenUrl", openUrlData2()) },
+  ToAssistant: { ref: actionRef2("ToAssistant", toAssistantData2()) }
+};
+var ACTION_DEFS2 = {
+  ActionExpression: actionSchema2,
+  OpenUrl: steps2.OpenUrl.ref,
+  ToAssistant: steps2.ToAssistant.ref
+};
+var builtinSteps2 = [
+  {
+    ...defineAction2({
+      name: "Run",
+      description: "Execute a Mutation or re-fetch a Query (ref must be a declared Query/Mutation)",
+      params: z3.object({ ref: named2("Query | Mutation") })
+    }),
+    lazy: true
+  },
+  {
+    ...defineAction2({
+      name: "ToAssistant",
+      description: 'Send a message to the assistant (for conversational buttons like "Tell me more", "Explain this"). The optional context is any value (object, array, string, number) passed to the assistant as hidden data, e.g. @ToAssistant("Show details", {orderId: 42})',
+      params: z3.object({
+        message: z3.string(),
+        context: z3.any().optional()
+      })
+    }),
+    ref: steps2.ToAssistant.ref,
+    step: ({ message, context }) => ({
+      type: ACTION_STEPS2.ToAssistant,
+      message: String(message ?? ""),
+      context: context ?? void 0
+    })
+  },
+  {
+    ...defineAction2({
+      name: "OpenUrl",
+      description: "Navigate to a URL",
+      params: z3.object({ url: z3.string() })
+    }),
+    ref: steps2.OpenUrl.ref,
+    step: ({ url }) => ({
+      type: ACTION_STEPS2.OpenUrl,
+      url: String(url ?? "")
+    })
+  },
+  {
+    ...defineAction2({
+      name: "Set",
+      description: "Set a $variable to a specific value",
+      params: z3.object({
+        variable: named2("$variable"),
+        value: z3.any()
+      })
+    }),
+    lazy: true
+  },
+  {
+    ...defineAction2({
+      name: "Reset",
+      description: 'Reset $variables to their declared defaults; pass several to reset each (e.g. @Reset($title, $priority) restores $title="" and $priority="medium")',
+      params: z3.object({ variable: named2("$variable") })
+    }),
+    lazy: true
+  }
+];
+var BUILTIN_STEPS2 = Object.fromEntries(builtinSteps2.map((s) => [s.name, s]));
+var callDef2 = (kind, def) => ({
+  kind,
+  params: Object.keys(def.params.shape).map((name) => ({
+    name,
+    required: false
+  })),
+  builtin: true,
+  ...def.lazy ? { lazy: true } : {}
+});
+var BUILTIN_CALLS2 = new Map([
+  ...builtins2.map((b) => [b.name, callDef2("function", b)]),
+  ...builtinSteps2.map((s) => [s.name, callDef2("action", s)]),
+  ["Action", {
+    kind: "action",
+    params: [{
+      name: "steps",
+      required: true
+    }],
+    builtin: true,
+    lazy: true
+  }]
+]);
+function isBuiltin2(name) {
+  return BUILTIN_CALLS2.has(name);
+}
+function walkAST2(node, visit) {
+  const walk = (current) => {
+    visit(current);
+    switch (current.k) {
+      case "Comp":
+        current.args.forEach(walk);
+        Object.values(current.mappedProps ?? {}).forEach(walk);
+        break;
+      case "Arr":
+        current.els.forEach(walk);
+        break;
+      case "Obj":
+        current.entries.forEach(([, value]) => walk(value));
+        break;
+      case "BinOp":
+        walk(current.left);
+        walk(current.right);
+        break;
+      case "UnaryOp":
+        walk(current.operand);
+        break;
+      case "Ternary":
+        walk(current.cond);
+        walk(current.then);
+        walk(current.else);
+        break;
+      case "Member":
+        walk(current.obj);
+        break;
+      case "Index":
+        walk(current.obj);
+        walk(current.index);
+        break;
+      case "Assign":
+        walk(current.value);
+        break;
+    }
+  };
+  walk(node);
+}
+var PREC_TERNARY2 = 1;
+var PREC_OR2 = 2;
+var PREC_AND2 = 3;
+var PREC_EQ2 = 4;
+var PREC_CMP2 = 5;
+var PREC_ADD2 = 6;
+var PREC_MUL2 = 7;
+var PREC_UNARY2 = 8;
+var PREC_MEMBER2 = 9;
+function parseExpression2(tokens) {
+  let pos = 0;
+  const cur = () => tokens[pos] ?? { t: 13 };
+  const adv = () => {
+    const tok = cur();
+    pos++;
+    return tok;
+  };
+  const eat = (kind) => {
+    if (cur().t === kind) pos++;
+  };
+  function getInfixPrec(tok) {
+    switch (tok.t) {
+      case 34:
+        return PREC_TERNARY2;
+      case 32:
+        return PREC_OR2;
+      case 31:
+        return PREC_AND2;
+      case 25:
+      case 26:
+        return PREC_EQ2;
+      case 27:
+      case 28:
+      case 29:
+      case 30:
+        return PREC_CMP2;
+      case 20:
+      case 21:
+        return PREC_ADD2;
+      case 22:
+      case 23:
+      case 24:
+        return PREC_MUL2;
+      case 19:
+      case 3:
+        return PREC_MEMBER2;
+      default:
+        return 0;
+    }
+  }
+  function parseExpr(minPrec = 0) {
+    let left = parsePrefix();
+    while (getInfixPrec(cur()) > minPrec) left = parseInfix(left);
+    return left;
+  }
+  function parsePrefix() {
+    const tok = cur();
+    if (tok.t === 14) {
+      adv();
+      return {
+        k: "Str",
+        v: tok.v
+      };
+    }
+    if (tok.t === 15) {
+      adv();
+      return {
+        k: "Num",
+        v: tok.v
+      };
+    }
+    if (tok.t === 10) {
+      adv();
+      return {
+        k: "Bool",
+        v: true
+      };
+    }
+    if (tok.t === 11) {
+      adv();
+      return {
+        k: "Bool",
+        v: false
+      };
+    }
+    if (tok.t === 12) {
+      adv();
+      return { k: "Null" };
+    }
+    if (tok.t === 3) return parseArr();
+    if (tok.t === 5) return parseObj();
+    if (tok.t === 18) {
+      const name = tok.v;
+      adv();
+      if (cur().t === 9) {
+        adv();
+        return {
+          k: "Assign",
+          target: name,
+          value: parseExpr(0)
+        };
+      }
+      return {
+        k: "StateRef",
+        n: name
+      };
+    }
+    if (tok.t === 17) {
+      const name = tok.v;
+      if (tokens[pos + 1]?.t === 1 && (!isBuiltin2(name) || name === "Action")) return parseComp();
+      adv();
+      return {
+        k: "Ref",
+        n: name
+      };
+    }
+    if (tok.t === 35) {
+      if (tokens[pos + 1]?.t === 1) {
+        const call = parseComp();
+        if (call.k === "Comp" && !isBuiltin2(call.name)) call.fn = true;
+        return call;
+      }
+      adv();
+      return {
+        k: "Ref",
+        n: tok.v
+      };
+    }
+    if (tok.t === 16) {
+      adv();
+      return {
+        k: "Ref",
+        n: tok.v
+      };
+    }
+    if (tok.t === 33) {
+      adv();
+      return {
+        k: "UnaryOp",
+        op: "!",
+        operand: parseExpr(PREC_UNARY2)
+      };
+    }
+    if (tok.t === 21) {
+      adv();
+      return {
+        k: "UnaryOp",
+        op: "-",
+        operand: parseExpr(PREC_UNARY2)
+      };
+    }
+    if (tok.t === 1) {
+      adv();
+      const inner = parseExpr(0);
+      eat(2);
+      return inner;
+    }
+    adv();
+    return { k: "Null" };
+  }
+  function parseInfix(left) {
+    const tok = cur();
+    if (tok.t === 20) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "+",
+        left,
+        right: parseExpr(PREC_ADD2)
+      };
+    }
+    if (tok.t === 21) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "-",
+        left,
+        right: parseExpr(PREC_ADD2)
+      };
+    }
+    if (tok.t === 22) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "*",
+        left,
+        right: parseExpr(PREC_MUL2)
+      };
+    }
+    if (tok.t === 23) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "/",
+        left,
+        right: parseExpr(PREC_MUL2)
+      };
+    }
+    if (tok.t === 24) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "%",
+        left,
+        right: parseExpr(PREC_MUL2)
+      };
+    }
+    if (tok.t === 25) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "==",
+        left,
+        right: parseExpr(PREC_EQ2)
+      };
+    }
+    if (tok.t === 26) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "!=",
+        left,
+        right: parseExpr(PREC_EQ2)
+      };
+    }
+    if (tok.t === 27) {
+      adv();
+      return {
+        k: "BinOp",
+        op: ">",
+        left,
+        right: parseExpr(PREC_CMP2)
+      };
+    }
+    if (tok.t === 28) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "<",
+        left,
+        right: parseExpr(PREC_CMP2)
+      };
+    }
+    if (tok.t === 29) {
+      adv();
+      return {
+        k: "BinOp",
+        op: ">=",
+        left,
+        right: parseExpr(PREC_CMP2)
+      };
+    }
+    if (tok.t === 30) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "<=",
+        left,
+        right: parseExpr(PREC_CMP2)
+      };
+    }
+    if (tok.t === 31) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "&&",
+        left,
+        right: parseExpr(PREC_AND2)
+      };
+    }
+    if (tok.t === 32) {
+      adv();
+      return {
+        k: "BinOp",
+        op: "||",
+        left,
+        right: parseExpr(PREC_OR2)
+      };
+    }
+    if (tok.t === 34) {
+      adv();
+      const then = parseExpr(0);
+      eat(8);
+      return {
+        k: "Ternary",
+        cond: left,
+        then,
+        else: parseExpr(0)
+      };
+    }
+    if (tok.t === 19) {
+      adv();
+      const fieldTok = cur();
+      return {
+        k: "Member",
+        obj: left,
+        field: fieldTok.t === 16 || fieldTok.t === 17 || fieldTok.t === 14 || fieldTok.t === 15 ? (adv(), String(fieldTok.v)) : fieldTok.t === 18 ? (adv(), fieldTok.v.replace(/^\$/, "")) : (adv(), "?")
+      };
+    }
+    if (tok.t === 3) {
+      adv();
+      const index = parseExpr(0);
+      eat(4);
+      return {
+        k: "Index",
+        obj: left,
+        index
+      };
+    }
+    return left;
+  }
+  function parseComp() {
+    const name = cur().v;
+    adv();
+    eat(1);
+    const args = [];
+    while (cur().t !== 2 && cur().t !== 13) {
+      args.push(parseExpr(0));
+      if (cur().t === 7) adv();
+    }
+    eat(2);
+    return {
+      k: "Comp",
+      name,
+      args
+    };
+  }
+  function parseArr() {
+    adv();
+    const els = [];
+    while (cur().t !== 4 && cur().t !== 13) {
+      els.push(parseExpr(0));
+      if (cur().t === 7) adv();
+    }
+    eat(4);
+    return {
+      k: "Arr",
+      els
+    };
+  }
+  function parseObj() {
+    adv();
+    const entries = [];
+    while (cur().t !== 6 && cur().t !== 13) {
+      const kt = cur();
+      const key = kt.t === 16 || kt.t === 14 || kt.t === 17 || kt.t === 15 ? (adv(), String(kt.v)) : kt.t === 18 ? (adv(), kt.v.replace(/^\$/, "")) : (adv(), "?");
+      eat(8);
+      entries.push([key, parseExpr(0)]);
+      if (cur().t === 7) adv();
+    }
+    eat(6);
+    return {
+      k: "Obj",
+      entries
+    };
+  }
+  return parseExpr(0);
+}
+function tokenize2(src) {
+  const tokens = [];
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    while (i < n && (src[i] === " " || src[i] === "	" || src[i] === "\r")) i++;
+    if (i >= n) break;
+    const c = src[i];
+    if (c === "\n") {
+      tokens.push({
+        t: 0,
+        start: i
+      });
+      i++;
+      continue;
+    }
+    if (c === "(") {
+      tokens.push({ t: 1 });
+      i++;
+      continue;
+    }
+    if (c === ")") {
+      tokens.push({ t: 2 });
+      i++;
+      continue;
+    }
+    if (c === "[") {
+      tokens.push({ t: 3 });
+      i++;
+      continue;
+    }
+    if (c === "]") {
+      tokens.push({ t: 4 });
+      i++;
+      continue;
+    }
+    if (c === "{") {
+      tokens.push({ t: 5 });
+      i++;
+      continue;
+    }
+    if (c === "}") {
+      tokens.push({ t: 6 });
+      i++;
+      continue;
+    }
+    if (c === ",") {
+      tokens.push({ t: 7 });
+      i++;
+      continue;
+    }
+    if (c === ":") {
+      tokens.push({ t: 8 });
+      i++;
+      continue;
+    }
+    if (c === "=") {
+      if (i + 1 < n && src[i + 1] === "=") {
+        tokens.push({ t: 25 });
+        i += 2;
+      } else {
+        tokens.push({ t: 9 });
+        i++;
+      }
+      continue;
+    }
+    if (c === "!") {
+      if (i + 1 < n && src[i + 1] === "=") {
+        tokens.push({ t: 26 });
+        i += 2;
+      } else {
+        tokens.push({ t: 33 });
+        i++;
+      }
+      continue;
+    }
+    if (c === ">") {
+      if (i + 1 < n && src[i + 1] === "=") {
+        tokens.push({ t: 29 });
+        i += 2;
+      } else {
+        tokens.push({ t: 27 });
+        i++;
+      }
+      continue;
+    }
+    if (c === "<") {
+      if (i + 1 < n && src[i + 1] === "=") {
+        tokens.push({ t: 30 });
+        i += 2;
+      } else {
+        tokens.push({ t: 28 });
+        i++;
+      }
+      continue;
+    }
+    if (c === "&") {
+      if (i + 1 < n && src[i + 1] === "&") {
+        tokens.push({ t: 31 });
+        i += 2;
+      } else {
+        tokens.push({ t: 31 });
+        i++;
+      }
+      continue;
+    }
+    if (c === "|") {
+      if (i + 1 < n && src[i + 1] === "|") {
+        tokens.push({ t: 32 });
+        i += 2;
+      } else {
+        tokens.push({ t: 32 });
+        i++;
+      }
+      continue;
+    }
+    if (c === ".") {
+      tokens.push({ t: 19 });
+      i++;
+      continue;
+    }
+    if (c === "?") {
+      tokens.push({ t: 34 });
+      i++;
+      continue;
+    }
+    if (c === "+") {
+      tokens.push({ t: 20 });
+      i++;
+      continue;
+    }
+    if (c === "*") {
+      tokens.push({ t: 22 });
+      i++;
+      continue;
+    }
+    if (c === "#" || c === "/" && src[i + 1] === "/") {
+      while (i < n && src[i] !== "\n") i++;
+      continue;
+    }
+    if (c === "/") {
+      tokens.push({ t: 23 });
+      i++;
+      continue;
+    }
+    if (c === "%") {
+      tokens.push({ t: 24 });
+      i++;
+      continue;
+    }
+    if (c === '"') {
+      const start = i;
+      i++;
+      let isClosed = false;
+      while (i < n) if (src[i] === "\\") i += 2;
+      else if (src[i] === '"') {
+        i++;
+        isClosed = true;
+        break;
+      } else i++;
+      const rawString = src.slice(start, i);
+      try {
+        const validJsonString = isClosed ? rawString : rawString + '"';
+        tokens.push({
+          t: 14,
+          v: JSON.parse(validJsonString)
+        });
+      } catch {
+        const stripped = rawString.replace(/^"|"$/g, "");
+        tokens.push({
+          t: 14,
+          v: stripped
+        });
+      }
+      continue;
+    }
+    if (c === "'") {
+      i++;
+      let result = "";
+      while (i < n) if (src[i] === "\\") {
+        i++;
+        if (i < n) {
+          const esc = src[i];
+          if (esc === "'") result += "'";
+          else if (esc === "\\") result += "\\";
+          else if (esc === "n") result += "\n";
+          else if (esc === "t") result += "	";
+          else result += esc;
+          i++;
+        }
+      } else if (src[i] === "'") {
+        i++;
+        break;
+      } else {
+        result += src[i];
+        i++;
+      }
+      tokens.push({
+        t: 14,
+        v: result
+      });
+      continue;
+    }
+    if (c === "-") {
+      const prev = tokens.length > 0 ? tokens[tokens.length - 1] : null;
+      if (!(prev != null && (prev.t === 15 || prev.t === 14 || prev.t === 16 || prev.t === 17 || prev.t === 2 || prev.t === 4 || prev.t === 10 || prev.t === 11 || prev.t === 12 || prev.t === 18 || prev.t === 35)) && i + 1 < n && src[i + 1] >= "0" && src[i + 1] <= "9") {
+      } else {
+        tokens.push({ t: 21 });
+        i++;
+        continue;
+      }
+    }
+    const isDigit = c >= "0" && c <= "9";
+    const isNegDigit = c === "-" && i + 1 < n && src[i + 1] >= "0" && src[i + 1] <= "9";
+    if (isDigit || isNegDigit) {
+      const start = i;
+      if (src[i] === "-") i++;
+      while (i < n && src[i] >= "0" && src[i] <= "9") i++;
+      if (i < n && src[i] === "." && i + 1 < n && src[i + 1] >= "0" && src[i + 1] <= "9") {
+        i++;
+        while (i < n && src[i] >= "0" && src[i] <= "9") i++;
+      }
+      if (i < n && (src[i] === "e" || src[i] === "E")) {
+        i++;
+        if (i < n && (src[i] === "+" || src[i] === "-")) i++;
+        while (i < n && src[i] >= "0" && src[i] <= "9") i++;
+      }
+      tokens.push({
+        t: 15,
+        v: +src.slice(start, i)
+      });
+      continue;
+    }
+    if (c === "$" && i + 1 < n && (src[i + 1] >= "a" && src[i + 1] <= "z" || src[i + 1] >= "A" && src[i + 1] <= "Z" || src[i + 1] === "_")) {
+      const start = i;
+      i++;
+      while (i < n && (src[i] >= "a" && src[i] <= "z" || src[i] >= "A" && src[i] <= "Z" || src[i] >= "0" && src[i] <= "9" || src[i] === "_")) i++;
+      tokens.push({
+        t: 18,
+        v: src.slice(start, i),
+        start
+      });
+      continue;
+    }
+    if (c >= "a" && c <= "z" || c >= "A" && c <= "Z" || c === "_") {
+      const start = i;
+      while (i < n && (src[i] >= "a" && src[i] <= "z" || src[i] >= "A" && src[i] <= "Z" || src[i] >= "0" && src[i] <= "9" || src[i] === "_")) i++;
+      const word = src.slice(start, i);
+      if (word === "true") {
+        tokens.push({ t: 10 });
+        continue;
+      }
+      if (word === "false") {
+        tokens.push({ t: 11 });
+        continue;
+      }
+      if (word === "null") {
+        tokens.push({ t: 12 });
+        continue;
+      }
+      const kind = c >= "A" && c <= "Z" ? 17 : 16;
+      tokens.push({
+        t: kind,
+        v: word,
+        start
+      });
+      continue;
+    }
+    if (c === "@" && i + 1 < n && (src[i + 1] >= "a" && src[i + 1] <= "z" || src[i + 1] >= "A" && src[i + 1] <= "Z" || src[i + 1] === "_")) {
+      i++;
+      const start = i;
+      while (i < n && (src[i] >= "a" && src[i] <= "z" || src[i] >= "A" && src[i] <= "Z" || src[i] >= "0" && src[i] <= "9" || src[i] === "_")) i++;
+      tokens.push({
+        t: 35,
+        v: src.slice(start, i)
+      });
+      continue;
+    }
+    i++;
+  }
+  tokens.push({
+    t: 13,
+    start: n
+  });
+  return tokens;
+}
+function split2(tokens) {
+  const stmts = [];
+  let pos = 0;
+  while (pos < tokens.length) {
+    while (pos < tokens.length && tokens[pos].t === 0) pos++;
+    if (pos >= tokens.length || tokens[pos].t === 13) break;
+    const tok = tokens[pos];
+    if (tok.t !== 16 && tok.t !== 17 && tok.t !== 18) {
+      while (pos < tokens.length && tokens[pos].t !== 0 && tokens[pos].t !== 13) pos++;
+      continue;
+    }
+    const id = tok.v;
+    const idTokenType = tok.t;
+    pos++;
+    if (pos >= tokens.length || tokens[pos].t !== 9) {
+      while (pos < tokens.length && tokens[pos].t !== 0 && tokens[pos].t !== 13) pos++;
+      continue;
+    }
+    pos++;
+    const expr = [];
+    let depth = 0;
+    let ternaryDepth = 0;
+    while (pos < tokens.length && tokens[pos].t !== 13) {
+      const tt = tokens[pos].t;
+      if (tt === 0 && depth <= 0 && ternaryDepth <= 0) {
+        let peek = pos + 1;
+        while (peek < tokens.length && tokens[peek].t === 0) peek++;
+        const nextT = peek < tokens.length ? tokens[peek].t : 13;
+        if (nextT === 34 || nextT === 8 && ternaryDepth > 0) {
+          pos++;
+          continue;
+        }
+        break;
+      }
+      if (tt === 0) {
+        pos++;
+        continue;
+      }
+      if (tt === 1 || tt === 3 || tt === 5) depth++;
+      else if ((tt === 2 || tt === 4 || tt === 6) && depth > 0) depth--;
+      else if (tt === 34 && depth === 0) ternaryDepth++;
+      else if (tt === 8 && depth === 0 && ternaryDepth > 0) ternaryDepth--;
+      expr.push(tokens[pos++]);
+    }
+    if (expr.length) stmts.push({
+      id,
+      idTokenType,
+      tokens: expr,
+      start: tok.start,
+      end: tokens[pos]?.start
+    });
+  }
+  return stmts;
+}
+var STATEMENT_START2 = /^\s*\$?[A-Za-z_]\w*\s*=(?!=)/;
+var FENCE_LINE2 = /^[ \t]*```[ \t]*([\w.+-]*)[ \t]*(.*?)[ \t]*\r?$/;
+function openerCode2(tag, rest) {
+  if (STATEMENT_START2.test(rest)) return rest;
+  if (tag && /^=(?!=)/.test(rest)) return tag + " " + rest;
+  return null;
+}
+function scanCode2(line, state) {
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (state.open) {
+      if (c === "\\") i++;
+      else if (c === '"') state.open = false;
+    } else if (c === '"') state.open = true;
+    else if (c === "(" || c === "[" || c === "{") state.depth++;
+    else if ((c === ")" || c === "]" || c === "}") && state.depth > 0) state.depth--;
+  }
+}
+function startsProgram2(block) {
+  return STATEMENT_START2.test(block.replace(/^(\s*(\/\/|#)[^\n]*\n)+/, ""));
+}
+function stripFences2(input) {
+  if (!input.includes("```")) return input;
+  const blocks = [];
+  const outside = [];
+  let body = null;
+  let script = false;
+  const scan = {
+    open: false,
+    depth: 0
+  };
+  for (const line of input.split("\n")) {
+    const fence = scan.open ? null : FENCE_LINE2.exec(line);
+    if (!fence) {
+      if (script) continue;
+      (body ?? outside).push(line);
+      if (scan.open || scan.depth > 0 || body !== null || STATEMENT_START2.test(line)) scanCode2(line, scan);
+      continue;
+    }
+    scan.depth = 0;
+    const [, tag = "", rest = ""] = fence;
+    if (body !== null) {
+      if (!script) blocks.push(body.join("\n"));
+      body = null;
+      script = false;
+      continue;
+    }
+    if (rest.includes("```")) continue;
+    const code = openerCode2(tag, rest);
+    script = tag.toLowerCase() === "openui-js";
+    body = code === null ? [] : [code];
+  }
+  if (body !== null && !script) blocks.push(body.join("\n"));
+  if (blocks.some(startsProgram2)) return blocks.join("\n");
+  return outside.some((l) => STATEMENT_START2.test(l)) || blocks.every((b) => b.trim() === "") ? outside.join("\n") : blocks.join("\n");
+}
+
+// panel/node_modules/@openuidev/lang-core/dist/index.mjs
+import { object as object3 } from "zod/v4";
+import * as z$12 from "zod/v4/core";
+function parseStatements(input) {
+  return split2(tokenize2(input)).map((stmt) => ({
+    id: stmt.id,
+    ast: parseExpression2(stmt.tokens),
+    raw: input.slice(stmt.start, stmt.end).trimEnd()
+  }));
+}
+function collectRefs(node, out) {
+  walkAST2(node, (current) => {
+    if (current.k === "Ref") out.add(current.n);
+    if (current.k === "RuntimeRef") out.add(current.n);
+  });
+}
+function gcUnreachable(order, merged, asts, rootId = "root") {
+  if (!asts.get(rootId)) return;
+  const reachable = /* @__PURE__ */ new Set([rootId]);
+  const queue = [rootId];
+  while (queue.length > 0) {
+    const id = queue.pop();
+    const ast = asts.get(id);
+    if (!ast) continue;
+    const refs = /* @__PURE__ */ new Set();
+    collectRefs(ast, refs);
+    for (const ref of refs) if (!reachable.has(ref) && asts.has(ref)) {
+      reachable.add(ref);
+      queue.push(ref);
+    }
+  }
+  for (const id of order) if (id.startsWith("$")) reachable.add(id);
+  for (let i = order.length - 1; i >= 0; i--) if (!reachable.has(order[i])) {
+    merged.delete(order[i]);
+    order.splice(i, 1);
+  }
+}
+function mergeStatements(existing, patch, rootId = "root") {
+  const existingStmts = parseStatements(existing);
+  const patchStmts = parseStatements(stripFences2(patch));
+  if (!existingStmts.length) return patchStmts.map((stmt) => stmt.raw).join("\n");
+  if (!patchStmts.length) return existing;
+  const merged = /* @__PURE__ */ new Map();
+  const asts = /* @__PURE__ */ new Map();
+  const order = [];
+  for (const stmt of existingStmts) {
+    if (!merged.has(stmt.id)) order.push(stmt.id);
+    merged.set(stmt.id, stmt.raw);
+    asts.set(stmt.id, stmt.ast);
+  }
+  for (const stmt of patchStmts) {
+    if (stmt.ast.k === "Null") {
+      merged.delete(stmt.id);
+      asts.delete(stmt.id);
+      const idx = order.indexOf(stmt.id);
+      if (idx !== -1) order.splice(idx, 1);
+      continue;
+    }
+    if (!merged.has(stmt.id)) order.push(stmt.id);
+    merged.set(stmt.id, stmt.raw);
+    asts.set(stmt.id, stmt.ast);
+  }
+  gcUnreachable(order, merged, asts, rootId);
+  return order.filter((id) => merged.has(id)).map((id) => merged.get(id)).join("\n");
+}
+var found2 = () => ({
+  queries: /* @__PURE__ */ new Set(),
+  via: /* @__PURE__ */ new Set(),
+  state: /* @__PURE__ */ new Set(),
+  components: /* @__PURE__ */ new Set(),
+  leads: false
+});
+var NOTHING = found2();
+
 // helper/vendor/entry.mjs
-var library = libraryFromOutline({ "root": "Stack", "schema": { "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": { "Stack": { "$ref": "#/$defs/Stack" }, "Card": { "$ref": "#/$defs/Card" }, "Text": { "$ref": "#/$defs/Text" }, "Tag": { "$ref": "#/$defs/Tag" }, "Metric": { "$ref": "#/$defs/Metric" }, "Button": { "$ref": "#/$defs/Button" }, "Form": { "$ref": "#/$defs/Form" }, "Input": { "$ref": "#/$defs/Input" }, "Select": { "$ref": "#/$defs/Select" }, "SelectItem": { "$ref": "#/$defs/SelectItem" }, "Table": { "$ref": "#/$defs/Table" }, "Col": { "$ref": "#/$defs/Col" }, "Slider": { "$ref": "#/$defs/Slider" }, "Toggle": { "$ref": "#/$defs/Toggle" }, "Tabs": { "$ref": "#/$defs/Tabs" }, "Timer": { "$ref": "#/$defs/Timer" }, "Figure": { "$ref": "#/$defs/Figure" }, "Box": { "$ref": "#/$defs/Box" }, "Cyl": { "$ref": "#/$defs/Cyl" }, "Sphere": { "$ref": "#/$defs/Sphere" }, "Torus": { "$ref": "#/$defs/Torus" }, "Plane": { "$ref": "#/$defs/Plane" }, "Tube": { "$ref": "#/$defs/Tube" }, "Lathe": { "$ref": "#/$defs/Lathe" }, "Extrude": { "$ref": "#/$defs/Extrude" }, "Gear": { "$ref": "#/$defs/Gear" }, "Helix": { "$ref": "#/$defs/Helix" }, "Group": { "$ref": "#/$defs/Group" }, "Repeat": { "$ref": "#/$defs/Repeat" }, "Label": { "$ref": "#/$defs/Label" }, "Arrow3D": { "$ref": "#/$defs/Arrow3D" }, "Flow": { "$ref": "#/$defs/Flow" }, "Note": { "$ref": "#/$defs/Note" }, "Badge": { "$ref": "#/$defs/Badge" }, "Paper": { "$ref": "#/$defs/Paper" }, "Node": { "$ref": "#/$defs/Node" }, "Arrow": { "$ref": "#/$defs/Arrow" }, "Sketch": { "$ref": "#/$defs/Sketch" }, "Photo": { "$ref": "#/$defs/Photo" } }, "required": ["Stack", "Card", "Text", "Tag", "Metric", "Button", "Form", "Input", "Select", "SelectItem", "Table", "Col", "Slider", "Toggle", "Tabs", "Timer", "Figure", "Box", "Cyl", "Sphere", "Torus", "Plane", "Tube", "Lathe", "Extrude", "Gear", "Helix", "Group", "Repeat", "Label", "Arrow3D", "Flow", "Note", "Badge", "Paper", "Node", "Arrow", "Sketch", "Photo"], "additionalProperties": false, "$defs": { "Stack": { "type": "object", "properties": { "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }] } }, "direction": { "type": "string", "enum": ["row", "column"] } }, "required": ["children"], "additionalProperties": false, "description": "Lays out children in a column (default) or a row; use it as the root and to group things side by side." }, "Card": { "type": "object", "properties": { "title": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }] } } }, "required": ["title"], "additionalProperties": false, "description": "A titled panel; use it to group a section's content under a heading." }, "Text": { "type": "object", "properties": { "text": { "type": "string" }, "variant": { "type": "string", "enum": ["body", "heading"] } }, "required": ["text"], "additionalProperties": false, "description": 'A run of text; use variant "heading" for a title and "body" (default) for prose.' }, "Tag": { "type": "object", "properties": { "text": { "type": "string" }, "color": { "type": "string", "enum": ["gray", "green", "red"] } }, "required": ["text"], "additionalProperties": false, "description": "A small coloured label for a status or category (gray, green or red)." }, "Metric": { "type": "object", "properties": { "label": { "type": "string" }, "value": { "type": "number" } }, "required": ["label", "value"], "additionalProperties": false, "description": "A labelled key number; use it for a single figure such as a total, a size or a count." }, "Button": { "type": "object", "properties": { "label": { "type": "string" }, "action": { "$ref": "#/$defs/ActionExpression" }, "variant": { "type": "string", "enum": ["primary", "secondary"] }, "share": { "anyOf": [{ "$ref": "#/$defs/CopyToClipboard" }, { "$ref": "#/$defs/OpenUrl" }] } }, "required": ["label"], "additionalProperties": false, "description": "A clickable button that runs an action (default: sends its label to the assistant); share adds a small copy/open-link button." }, "ActionExpression": { "anyOf": [{ "type": "object", "properties": { "type": { "type": "string", "const": "open_url" }, "url": { "type": "string" } }, "required": ["type", "url"], "additionalProperties": false }, { "type": "object", "properties": { "type": { "type": "string", "const": "continue_conversation" }, "context": { "type": "string" } }, "required": ["type"], "additionalProperties": false }, { "type": "object", "properties": { "type": { "type": "string" }, "params": { "type": "object", "propertyNames": { "type": "string" }, "additionalProperties": {} } }, "required": ["type"], "additionalProperties": false }] }, "CopyToClipboard": { "type": "object", "properties": { "type": { "type": "string", "const": "CopyToClipboard" }, "params": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"], "additionalProperties": false } }, "required": ["type", "params"], "additionalProperties": false }, "OpenUrl": { "type": "object", "properties": { "type": { "type": "string", "const": "open_url" }, "url": { "type": "string" } }, "required": ["type", "url"], "additionalProperties": false }, "Form": { "type": "object", "properties": { "name": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }] } } }, "required": ["name", "children"], "additionalProperties": false, "description": "Groups inputs under a form name so a Button submits their values together, after validating their rules." }, "Input": { "type": "object", "properties": { "name": { "type": "string" }, "placeholder": { "type": "string" }, "value": { "type": "string" }, "rules": { "type": "object", "properties": { "required": { "type": "boolean" }, "email": { "type": "boolean" }, "url": { "type": "boolean" }, "numeric": { "type": "boolean" }, "min": { "type": "number" }, "max": { "type": "number" }, "minLength": { "type": "number" }, "maxLength": { "type": "number" }, "pattern": { "type": "string" } }, "additionalProperties": false } }, "required": ["name"], "additionalProperties": false, "description": "A one-line text field; bind value to a $variable for live use, or put it in a Form with rules to collect and validate input." }, "Select": { "type": "object", "properties": { "name": { "type": "string" }, "items": { "type": "array", "items": { "$ref": "#/$defs/SelectItem" } }, "value": { "type": "string" } }, "required": ["name", "items"], "additionalProperties": false, "description": "A dropdown of SelectItem options; bind value to a $variable, or put it in a Form to submit the choice." }, "SelectItem": { "type": "object", "properties": { "value": { "type": "string" }, "label": { "type": "string" } }, "required": ["value", "label"], "additionalProperties": false, "description": "One option of a Select: the stored value and the label shown." }, "Table": { "type": "object", "properties": { "columns": { "type": "array", "items": { "$ref": "#/$defs/Col" } } }, "required": ["columns"], "additionalProperties": false, "description": "A table built from Col columns; use it for rows of comparable values." }, "Col": { "type": "object", "properties": { "label": { "type": "string" }, "data": { "type": "array", "items": {} } }, "required": ["label"], "additionalProperties": false, "description": "One Table column: a header label and its cell values, top to bottom." }, "Slider": { "type": "object", "properties": { "name": { "type": "string" }, "min": { "type": "number" }, "max": { "type": "number" }, "step": { "type": "number" }, "value": { "type": "number" }, "label": { "type": "string" } }, "required": ["name"], "additionalProperties": false, "description": "A range slider for a number (min 0, max 1, step 0.01 by default); bind value to a $variable to drive a 3D prop such as explode." }, "Toggle": { "type": "object", "properties": { "name": { "type": "string" }, "label": { "type": "string" }, "value": { "type": "boolean" }, "onSwitch": { "$ref": "#/$defs/ActionExpression" } }, "required": ["name", "label"], "additionalProperties": false, "description": "An on/off switch; bind value to a boolean $variable. For an item of a list, pass its value and an onSwitch action that changes the list." }, "Tabs": { "type": "object", "properties": { "items": { "type": "array", "items": { "type": "object", "properties": { "value": { "type": "string" }, "label": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }, { "$ref": "#/$defs/Note" }] } } }, "required": ["value", "label", "children"], "additionalProperties": false } }, "value": { "type": "string" } }, "required": ["items"], "additionalProperties": false, "description": "Panels behind a row of tabs, only the active one shown; use it to switch between views such as outside/inside or specs/3D." }, "Timer": { "type": "object", "properties": { "seconds": { "type": "number" }, "action": { "$ref": "#/$defs/ActionExpression" }, "running": { "type": "boolean" } }, "required": ["seconds", "action"], "additionalProperties": false, "description": "Shows nothing and runs its action every so many seconds while running is true (default), for countdowns and simulations. Seconds 0 runs it once at the start: a $variable that begins random starts as null and is filled with Timer(0, @Set($deck, @Shuffle(cards)), $deck == null)." }, "Figure": { "type": "object", "properties": { "title": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Box" }, { "$ref": "#/$defs/Cyl" }, { "$ref": "#/$defs/Sphere" }, { "$ref": "#/$defs/Torus" }, { "$ref": "#/$defs/Plane" }, { "$ref": "#/$defs/Tube" }, { "$ref": "#/$defs/Lathe" }, { "$ref": "#/$defs/Extrude" }, { "$ref": "#/$defs/Gear" }, { "$ref": "#/$defs/Helix" }, { "$ref": "#/$defs/Group" }, { "$ref": "#/$defs/Repeat" }, { "$ref": "#/$defs/Label" }, { "$ref": "#/$defs/Arrow3D" }, { "$ref": "#/$defs/Flow" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Badge" }] } }, "options": { "type": "object", "properties": { "tilt": { "type": "number" }, "turn": { "type": "number" }, "spin": { "type": "number" }, "height": { "type": "number" }, "background": { "type": "string" }, "outline": { "type": "boolean" }, "shadow": { "type": "boolean" } }, "additionalProperties": false } }, "required": ["children"], "additionalProperties": false, "description": "A 3D viewport: put 3D parts (Box, Cyl, Group, …) and their Labels in children. Use it for any physical object or 3D process." }, "Box": { "type": "object", "properties": { "size": { "$ref": "#/$defs/Vec3" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A box [width, height, depth]; options.bevel rounds its edges. The workhorse for blocky bodies, slabs and panels." }, "Vec3": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }] }, "Cyl": { "type": "object", "properties": { "r": { "type": "number" }, "h": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "rTop": { "type": "number" }, "inner": { "type": "number" }, "arc": { "type": "number" }, "arcStart": { "type": "number" }, "from": { "$ref": "#/$defs/Vec3" }, "to": { "$ref": "#/$defs/Vec3" }, "segments": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A cylinder of radius r and height h, upright on y (options: axis, rTop for cones/tapers, inner for hollow pipes/rings, arc < 360 for solid cutaway shells, bevel for rounded rims, from/to to span two 3D points)." }, "Sphere": { "type": "object", "properties": { "r": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "inner": { "type": "number" }, "arc": { "type": "number" }, "arcStart": { "type": "number" }, "dome": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A sphere of radius r: balls, joints, cells, atoms, planets (options: dome for a hemisphere cap, inner + arc < 360 for solid layered cutaways)." }, "Torus": { "type": "object", "properties": { "r": { "type": "number" }, "tube": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "arc": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A ring (doughnut) of radius r and tube thickness `tube`, lying flat in x–z unless options.axis or rotate turns it (options.arc < 360 makes an arch or C-ring): rings, tyres, seals, coils, handles." }, "Plane": { "type": "object", "properties": { "size": { "$ref": "#/$defs/Vec2" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A flat rectangle [width, height] facing +z (rotate it to lay it down): floors, labels, screens, cut planes." }, "Vec2": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }] }, "Tube": { "type": "object", "properties": { "points": { "type": "array", "items": { "$ref": "#/$defs/Vec3" } }, "radius": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["points"], "additionalProperties": false, "description": "A round pipe through 3D points [[x,y,z], …] with a radius: wires, cables, ducts, hoses, bent rods." }, "Lathe": { "type": "object", "properties": { "profile": { "type": "array", "items": { "$ref": "#/$defs/Vec2" } }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "axis": { "type": "string", "enum": ["x", "y", "z"] }, "segments": { "type": "number" }, "thick": { "type": "number" }, "arc": { "type": "number" }, "arcStart": { "type": "number" }, "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["profile"], "additionalProperties": false, "description": "A round shape spun from a side profile [[radius, y], …] bottom to top (options: axis, thick for hollow walls, arc < 360 for solid cutaway shells): any form that is round in cross-section." }, "Extrude": { "type": "object", "properties": { "outline": { "type": "array", "items": { "$ref": "#/$defs/Vec2" } }, "depth": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["outline"], "additionalProperties": false, "description": 'A flat outline [[x, y], …] given thickness `depth` (default along z; options.axis: "y" lays it flat horizontally in x–z, "x" stands it sideways; options.bevel rounds edges; options.mirror adds a symmetric twin): any form with a flat outline, from panels and walls to leaf or wing shapes.' }, "Gear": { "type": "object", "properties": { "r": { "type": "number" }, "teeth": { "type": "number" }, "depth": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "hole": { "type": "number" }, "tooth": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A toothed spur gear of outer radius r, tooth count `teeth` and thickness `depth` (options: axis, hole for an axle bore, bevel): any toothed wheel." }, "Helix": { "type": "object", "properties": { "r": { "type": "number" }, "h": { "type": "number" }, "coils": { "type": "number" }, "wire": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A helical coil of radius r, length h, `coils` turns and wire radius `wire` (options.axis turns it): springs, shock absorbers, electromagnetic coils, inductors, filaments, DNA strands." }, "Group": { "type": "object", "properties": { "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Box" }, { "$ref": "#/$defs/Cyl" }, { "$ref": "#/$defs/Sphere" }, { "$ref": "#/$defs/Torus" }, { "$ref": "#/$defs/Plane" }, { "$ref": "#/$defs/Tube" }, { "$ref": "#/$defs/Lathe" }, { "$ref": "#/$defs/Extrude" }, { "$ref": "#/$defs/Gear" }, { "$ref": "#/$defs/Helix" }, { "$ref": "#/$defs/Group" }, { "$ref": "#/$defs/Repeat" }, { "$ref": "#/$defs/Label" }, { "$ref": "#/$defs/Arrow3D" }, { "$ref": "#/$defs/Flow" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Badge" }] } }, "at": { "$ref": "#/$defs/Vec3" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "spin": { "type": "number" }, "spinAxis": { "type": "string", "enum": ["x", "y", "z"] }, "explode": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["children"], "additionalProperties": false, "description": "Groups parts so they move, rotate, spin (options.spin) or explode apart (options.explode 0..1) together." }, "Repeat": { "type": "object", "properties": { "part": { "anyOf": [{ "$ref": "#/$defs/Box" }, { "$ref": "#/$defs/Cyl" }, { "$ref": "#/$defs/Sphere" }, { "$ref": "#/$defs/Torus" }, { "$ref": "#/$defs/Plane" }, { "$ref": "#/$defs/Tube" }, { "$ref": "#/$defs/Lathe" }, { "$ref": "#/$defs/Extrude" }, { "$ref": "#/$defs/Gear" }, { "$ref": "#/$defs/Helix" }, { "$ref": "#/$defs/Group" }] }, "count": { "type": "number" }, "layout": { "type": "object", "properties": { "ring": { "type": "object", "properties": { "radius": { "type": "number" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "arc": { "type": "number" } }, "required": ["radius"], "additionalProperties": false }, "line": { "type": "object", "properties": { "step": { "$ref": "#/$defs/Vec3" } }, "required": ["step"], "additionalProperties": false } }, "additionalProperties": false }, "at": { "$ref": "#/$defs/Vec3" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "spin": { "type": "number" }, "spinAxis": { "type": "string", "enum": ["x", "y", "z"] }, "explode": { "type": "number" } }, "additionalProperties": false } }, "required": ["part", "count"], "additionalProperties": false, "description": "N copies of one part, in a ring (layout.ring: { radius, axis }) or a line (layout.line: { step }): anything repeated around a circle or along a row." }, "Label": { "type": "object", "properties": { "target": {}, "text": { "type": "string" }, "options": { "type": "object", "properties": { "side": { "type": "string", "enum": ["left", "right", "above", "below", "auto"] }, "tone": { "type": "string", "enum": ["sky", "mint", "peach", "lilac", "lemon"] } }, "additionalProperties": false } }, "required": ["target", "text"], "additionalProperties": false, "description": 'A callout with a leader line from a part to its name: Label(part, "name"). Label the 3–5 parts that matter. options: side ("left" | "right" | "above" | "below"; above/below suit long objects) and tone (a pastel tag colour to colour-code related parts).' }, "Arrow3D": { "type": "object", "properties": { "points": { "type": "array", "items": { "$ref": "#/$defs/Vec3" } }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "r": { "type": "number" }, "opacity": { "type": "number" }, "curve": { "type": "boolean" } }, "additionalProperties": false } }, "required": ["points"], "additionalProperties": false, "description": 'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).' }, "Flow": { "type": "object", "properties": { "path": { "type": "array", "items": { "$ref": "#/$defs/Vec3" } }, "color": { "type": "string" }, "options": { "type": "object", "properties": { "speed": { "type": "number" }, "count": { "type": "number" }, "size": { "type": "number" } }, "additionalProperties": false } }, "required": ["path"], "additionalProperties": false, "description": "Particles streaming along a path of 3D points: airflow, liquid, data packets. options {speed, count, size}." }, "Note": { "type": "object", "properties": { "text": { "type": "string" }, "at": { "anyOf": [{ "$ref": "#/$defs/Vec3" }, { "$ref": "#/$defs/Vec2" }] }, "color": { "type": "string", "enum": ["lemon", "peach", "mint", "sky", "lilac"] } }, "required": ["text", "at"], "additionalProperties": false, "description": 'A sticky note: Note("text", at, color = "lemon"|"peach"|"mint"|"sky"|"lilac"). In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units.' }, "Badge": { "type": "object", "properties": { "n": { "type": "number" }, "at": { "anyOf": [{ "$ref": "#/$defs/Vec3" }, { "$ref": "#/$defs/Vec2" }] } }, "required": ["n", "at"], "additionalProperties": false, "description": "A numbered step circle: Badge(1, at). In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units (the circle is centred there)." }, "Paper": { "type": "object", "properties": { "title": { "type": "string" }, "heading": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Node" }, { "$ref": "#/$defs/Arrow" }, { "$ref": "#/$defs/Sketch" }, { "$ref": "#/$defs/Badge" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Photo" }, { "$ref": "#/$defs/Figure" }] } }, "options": { "type": "object", "properties": { "width": { "type": "number" }, "height": { "type": "number" } }, "additionalProperties": false } }, "required": ["children"], "additionalProperties": false, "description": 'A sheet of grid paper for 2D sketch diagrams: Paper("small title", "Big heading", [nodes, arrows, badges], { width: 400, height: 220 }). Children use Paper units, (0,0) top-left.' }, "Node": { "type": "object", "properties": { "text": { "type": "string" }, "at": { "$ref": "#/$defs/Vec2" }, "size": { "$ref": "#/$defs/Vec2" }, "tone": { "type": "string", "enum": ["sky", "mint", "peach", "lilac", "lemon", "ink"] } }, "required": ["text", "at"], "additionalProperties": false, "description": 'A hand-drawn labelled box in a Paper diagram: Node("API", [x, y] top-left, [w, h] = [110, 34], tone = "sky"|"mint"|"peach"|"lilac"|"lemon"|"ink"). Join Nodes with Arrow.' }, "Arrow": { "type": "object", "properties": { "from": { "anyOf": [{ "$ref": "#/$defs/Vec2" }, {}] }, "to": { "anyOf": [{ "$ref": "#/$defs/Vec2" }, {}] }, "tone": { "type": "string", "enum": ["sky", "mint", "peach", "lilac", "lemon", "ink"] } }, "required": ["from", "to"], "additionalProperties": false, "description": `A hand-drawn arrow in a Paper diagram: Arrow(fromNode, toNode, tone = "ink"). Each end is a Node or a point [x, y]; it meets the Nodes' edges.` }, "Sketch": { "type": "object", "properties": { "text": { "type": "string" }, "at": { "$ref": "#/$defs/Vec2" }, "size": { "type": "number" } }, "required": ["text", "at"], "additionalProperties": false, "description": 'Free hand-drawn text in a Paper diagram: Sketch("user taps play", [x, y], size = 17).' }, "Photo": { "type": "object", "properties": { "source": { "type": "string" }, "caption": { "type": "string" }, "tilt": { "type": "number" } }, "required": ["source"], "additionalProperties": false, "description": 'A tilted polaroid photo: Photo("what it shows, as an image search phrase, or a URL", "caption", tilt = 0 degrees).' } }, "functions": { "Range": { "description": "The numbers 0, 1, … up to count - 1; use it with @Each to get an index", "params": { "type": "object", "properties": { "count": { "type": "number" } }, "required": ["count"], "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Concat": { "description": "One list after the other; a single item counts as a list of one, so it also adds an item", "params": { "type": "object", "properties": { "first": {}, "second": {} }, "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Replace": { "description": "The list with the item at index (from 0) replaced by value", "params": { "type": "object", "properties": { "list": { "anyOf": [{ "type": "array", "items": {} }, { "type": "null" }] }, "index": { "type": "number" }, "value": {} }, "required": ["index"], "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Slice": { "description": "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end", "params": { "type": "object", "properties": { "value": {}, "start": { "type": "number" }, "end": { "type": "number" } }, "required": ["start"], "additionalProperties": false }, "returns": {} }, "Includes": { "description": "Whether a list has the item, or a text contains the words", "params": { "type": "object", "properties": { "value": {}, "item": {} }, "additionalProperties": false }, "returns": { "type": "boolean" } }, "Shuffle": { "description": "The list in random order; only inside @Set", "params": { "type": "object", "properties": { "list": { "anyOf": [{ "type": "array", "items": {} }, { "type": "null" }] } }, "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Merge": { "description": "The object with some fields changed or added, such as @Merge(task, {done: true})", "params": { "type": "object", "properties": { "object": {}, "changes": {} }, "additionalProperties": false }, "returns": {} }, "Split": { "description": 'Text cut into a list at every separator; "" gives its letters', "params": { "type": "object", "properties": { "text": {}, "separator": { "type": "string" } }, "required": ["separator"], "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Join": { "description": "A list as one text, with the separator between the items", "params": { "type": "object", "properties": { "list": { "anyOf": [{ "type": "array", "items": {} }, { "type": "null" }] }, "separator": { "type": "string" } }, "required": ["separator"], "additionalProperties": false }, "returns": { "type": "string" } }, "Lower": { "description": "Text in small letters without spaces around it, to compare what someone typed", "params": { "type": "object", "properties": { "text": {} }, "additionalProperties": false }, "returns": { "type": "string" } }, "Random": { "description": "A random whole number from min to max, both included; only inside @Set", "params": { "type": "object", "properties": { "min": { "type": "number" }, "max": { "type": "number" } }, "required": ["min", "max"], "additionalProperties": false }, "returns": { "type": "number" } }, "Now": { "description": 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time', "params": { "type": "object", "properties": {}, "additionalProperties": false }, "returns": {} }, "Pow": { "description": "base to the power of exponent", "params": { "type": "object", "properties": { "base": { "type": "number" }, "exponent": { "type": "number" } }, "required": ["base", "exponent"], "additionalProperties": false }, "returns": { "type": "number" } }, "Sqrt": { "description": "Square root", "params": { "type": "object", "properties": { "number": { "type": "number" } }, "required": ["number"], "additionalProperties": false }, "returns": { "type": "number" } }, "Sin": { "description": "Sine of an angle in degrees", "params": { "type": "object", "properties": { "degrees": { "type": "number" } }, "required": ["degrees"], "additionalProperties": false }, "returns": { "type": "number" } }, "Cos": { "description": "Cosine of an angle in degrees", "params": { "type": "object", "properties": { "degrees": { "type": "number" } }, "required": ["degrees"], "additionalProperties": false }, "returns": { "type": "number" } } }, "actions": { "CopyToClipboard": { "description": "Copies text to the clipboard", "params": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"], "additionalProperties": false } } } }, "bindings": { "Input": ["value"], "Select": ["value"], "Slider": ["value"], "Toggle": ["value"], "Tabs": ["value"] } }, standardFunctions);
+var library = libraryFromOutline({ "root": "Stack", "schema": { "$schema": "https://json-schema.org/draft/2020-12/schema", "type": "object", "properties": { "Stack": { "$ref": "#/$defs/Stack" }, "Card": { "$ref": "#/$defs/Card" }, "Text": { "$ref": "#/$defs/Text" }, "Tag": { "$ref": "#/$defs/Tag" }, "Metric": { "$ref": "#/$defs/Metric" }, "Button": { "$ref": "#/$defs/Button" }, "Form": { "$ref": "#/$defs/Form" }, "Input": { "$ref": "#/$defs/Input" }, "Select": { "$ref": "#/$defs/Select" }, "SelectItem": { "$ref": "#/$defs/SelectItem" }, "Table": { "$ref": "#/$defs/Table" }, "Col": { "$ref": "#/$defs/Col" }, "Slider": { "$ref": "#/$defs/Slider" }, "Toggle": { "$ref": "#/$defs/Toggle" }, "Tabs": { "$ref": "#/$defs/Tabs" }, "Timer": { "$ref": "#/$defs/Timer" }, "Figure": { "$ref": "#/$defs/Figure" }, "Box": { "$ref": "#/$defs/Box" }, "Cyl": { "$ref": "#/$defs/Cyl" }, "Sphere": { "$ref": "#/$defs/Sphere" }, "Torus": { "$ref": "#/$defs/Torus" }, "Plane": { "$ref": "#/$defs/Plane" }, "Tube": { "$ref": "#/$defs/Tube" }, "Lathe": { "$ref": "#/$defs/Lathe" }, "Extrude": { "$ref": "#/$defs/Extrude" }, "Gear": { "$ref": "#/$defs/Gear" }, "Helix": { "$ref": "#/$defs/Helix" }, "Group": { "$ref": "#/$defs/Group" }, "Repeat": { "$ref": "#/$defs/Repeat" }, "Label": { "$ref": "#/$defs/Label" }, "Arrow3D": { "$ref": "#/$defs/Arrow3D" }, "Flow": { "$ref": "#/$defs/Flow" }, "Note": { "$ref": "#/$defs/Note" }, "Badge": { "$ref": "#/$defs/Badge" }, "Paper": { "$ref": "#/$defs/Paper" }, "Node": { "$ref": "#/$defs/Node" }, "Arrow": { "$ref": "#/$defs/Arrow" }, "Sketch": { "$ref": "#/$defs/Sketch" }, "Photo": { "$ref": "#/$defs/Photo" } }, "required": ["Stack", "Card", "Text", "Tag", "Metric", "Button", "Form", "Input", "Select", "SelectItem", "Table", "Col", "Slider", "Toggle", "Tabs", "Timer", "Figure", "Box", "Cyl", "Sphere", "Torus", "Plane", "Tube", "Lathe", "Extrude", "Gear", "Helix", "Group", "Repeat", "Label", "Arrow3D", "Flow", "Note", "Badge", "Paper", "Node", "Arrow", "Sketch", "Photo"], "additionalProperties": false, "$defs": { "Stack": { "type": "object", "properties": { "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }] } }, "direction": { "type": "string", "enum": ["row", "column"] } }, "required": ["children"], "additionalProperties": false, "description": "Lays out children in a column (default) or a row; use it as the root and to group things side by side." }, "Card": { "type": "object", "properties": { "title": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }] } } }, "required": ["title"], "additionalProperties": false, "description": "A titled panel; use it to group a section's content under a heading." }, "Text": { "type": "object", "properties": { "text": { "type": "string" }, "variant": { "type": "string", "enum": ["body", "heading"] } }, "required": ["text"], "additionalProperties": false, "description": 'A run of text; use variant "heading" for a title and "body" (default) for prose.' }, "Tag": { "type": "object", "properties": { "text": { "type": "string" }, "color": { "type": "string", "enum": ["gray", "green", "red"] } }, "required": ["text"], "additionalProperties": false, "description": "A small coloured label for a status or category (gray, green or red)." }, "Metric": { "type": "object", "properties": { "label": { "type": "string" }, "value": { "type": "number" } }, "required": ["label", "value"], "additionalProperties": false, "description": "A labelled key number; use it for a single figure such as a total, a size or a count." }, "Button": { "type": "object", "properties": { "label": { "type": "string" }, "action": { "$ref": "#/$defs/ActionExpression" }, "variant": { "type": "string", "enum": ["primary", "secondary"] }, "share": { "anyOf": [{ "$ref": "#/$defs/CopyToClipboard" }, { "$ref": "#/$defs/OpenUrl" }] } }, "required": ["label"], "additionalProperties": false, "description": "A clickable button that runs an action (default: sends its label to the assistant); share adds a small copy/open-link button." }, "ActionExpression": { "anyOf": [{ "type": "object", "properties": { "type": { "type": "string", "const": "open_url" }, "url": { "type": "string" } }, "required": ["type", "url"], "additionalProperties": false }, { "type": "object", "properties": { "type": { "type": "string", "const": "continue_conversation" }, "context": { "type": "string" } }, "required": ["type"], "additionalProperties": false }, { "type": "object", "properties": { "type": { "type": "string" }, "params": { "type": "object", "propertyNames": { "type": "string" }, "additionalProperties": {} } }, "required": ["type"], "additionalProperties": false }] }, "CopyToClipboard": { "type": "object", "properties": { "type": { "type": "string", "const": "CopyToClipboard" }, "params": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"], "additionalProperties": false } }, "required": ["type", "params"], "additionalProperties": false }, "OpenUrl": { "type": "object", "properties": { "type": { "type": "string", "const": "open_url" }, "url": { "type": "string" } }, "required": ["type", "url"], "additionalProperties": false }, "Form": { "type": "object", "properties": { "name": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }] } } }, "required": ["name", "children"], "additionalProperties": false, "description": "Groups inputs under a form name so a Button submits their values together, after validating their rules." }, "Input": { "type": "object", "properties": { "name": { "type": "string" }, "placeholder": { "type": "string" }, "value": { "type": "string" }, "rules": { "type": "object", "properties": { "required": { "type": "boolean" }, "email": { "type": "boolean" }, "url": { "type": "boolean" }, "numeric": { "type": "boolean" }, "min": { "type": "number" }, "max": { "type": "number" }, "minLength": { "type": "number" }, "maxLength": { "type": "number" }, "pattern": { "type": "string" } }, "additionalProperties": false } }, "required": ["name"], "additionalProperties": false, "description": "A one-line text field; bind value to a $variable for live use, or put it in a Form with rules to collect and validate input." }, "Select": { "type": "object", "properties": { "name": { "type": "string" }, "items": { "type": "array", "items": { "$ref": "#/$defs/SelectItem" } }, "value": { "type": "string" } }, "required": ["name", "items"], "additionalProperties": false, "description": "A dropdown of SelectItem options; bind value to a $variable, or put it in a Form to submit the choice." }, "SelectItem": { "type": "object", "properties": { "value": { "type": "string" }, "label": { "type": "string" } }, "required": ["value", "label"], "additionalProperties": false, "description": "One option of a Select: the stored value and the label shown." }, "Table": { "type": "object", "properties": { "columns": { "type": "array", "items": { "$ref": "#/$defs/Col" } } }, "required": ["columns"], "additionalProperties": false, "description": "A table built from Col columns; use it for rows of comparable values." }, "Col": { "type": "object", "properties": { "label": { "type": "string" }, "data": { "type": "array", "items": {} } }, "required": ["label"], "additionalProperties": false, "description": "One Table column: a header label and its cell values, top to bottom." }, "Slider": { "type": "object", "properties": { "name": { "type": "string" }, "min": { "type": "number" }, "max": { "type": "number" }, "step": { "type": "number" }, "value": { "type": "number" }, "label": { "type": "string" } }, "required": ["name"], "additionalProperties": false, "description": "A range slider for a number (min 0, max 1, step 0.01 by default); bind value to a $variable to drive a 3D prop such as explode." }, "Toggle": { "type": "object", "properties": { "name": { "type": "string" }, "label": { "type": "string" }, "value": { "type": "boolean" }, "onSwitch": { "$ref": "#/$defs/ActionExpression" } }, "required": ["name", "label"], "additionalProperties": false, "description": "An on/off switch; bind value to a boolean $variable. For an item of a list, pass its value and an onSwitch action that changes the list." }, "Tabs": { "type": "object", "properties": { "items": { "type": "array", "items": { "type": "object", "properties": { "value": { "type": "string" }, "label": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Stack" }, { "$ref": "#/$defs/Card" }, { "$ref": "#/$defs/Text" }, { "$ref": "#/$defs/Tag" }, { "$ref": "#/$defs/Metric" }, { "$ref": "#/$defs/Button" }, { "$ref": "#/$defs/Form" }, { "$ref": "#/$defs/Input" }, { "$ref": "#/$defs/Select" }, { "$ref": "#/$defs/SelectItem" }, { "$ref": "#/$defs/Table" }, { "$ref": "#/$defs/Col" }, { "$ref": "#/$defs/Slider" }, { "$ref": "#/$defs/Toggle" }, { "$ref": "#/$defs/Tabs" }, { "$ref": "#/$defs/Timer" }, { "$ref": "#/$defs/Figure" }, { "$ref": "#/$defs/Paper" }, { "$ref": "#/$defs/Photo" }, { "$ref": "#/$defs/Note" }] } } }, "required": ["value", "label", "children"], "additionalProperties": false } }, "value": { "type": "string" } }, "required": ["items"], "additionalProperties": false, "description": "Panels behind a row of tabs, only the active one shown; use it to switch between views such as outside/inside or specs/3D." }, "Timer": { "type": "object", "properties": { "seconds": { "type": "number" }, "action": { "$ref": "#/$defs/ActionExpression" }, "running": { "type": "boolean" } }, "required": ["seconds", "action"], "additionalProperties": false, "description": "Shows nothing and runs its action every so many seconds while running is true (default), for countdowns and simulations. Seconds 0 runs it once at the start: a $variable that begins random starts as null and is filled with Timer(0, @Set($deck, @Shuffle(cards)), $deck == null)." }, "Figure": { "type": "object", "properties": { "title": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Box" }, { "$ref": "#/$defs/Cyl" }, { "$ref": "#/$defs/Sphere" }, { "$ref": "#/$defs/Torus" }, { "$ref": "#/$defs/Plane" }, { "$ref": "#/$defs/Tube" }, { "$ref": "#/$defs/Lathe" }, { "$ref": "#/$defs/Extrude" }, { "$ref": "#/$defs/Gear" }, { "$ref": "#/$defs/Helix" }, { "$ref": "#/$defs/Group" }, { "$ref": "#/$defs/Repeat" }, { "$ref": "#/$defs/Label" }, { "$ref": "#/$defs/Arrow3D" }, { "$ref": "#/$defs/Flow" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Badge" }] } }, "options": { "type": "object", "properties": { "tilt": { "type": "number" }, "turn": { "type": "number" }, "spin": { "type": "number" }, "height": { "type": "number" }, "background": { "type": "string" }, "outline": { "type": "boolean" }, "shadow": { "type": "boolean" } }, "additionalProperties": false } }, "required": ["children"], "additionalProperties": false, "description": "A 3D viewport: put 3D parts (Box, Cyl, Group, …) and their Labels in children. Use it for any physical object or 3D process." }, "Box": { "type": "object", "properties": { "size": { "$ref": "#/$defs/Vec3" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A box [width, height, depth]; options.bevel rounds its edges. The workhorse for blocky bodies, slabs and panels." }, "Vec3": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number" }], "items": false, "minItems": 3, "maxItems": 3 }, "Cyl": { "type": "object", "properties": { "r": { "type": "number" }, "h": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "rTop": { "type": "number" }, "inner": { "type": "number" }, "arc": { "type": "number" }, "arcStart": { "type": "number" }, "from": { "$ref": "#/$defs/Vec3" }, "to": { "$ref": "#/$defs/Vec3" }, "segments": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A cylinder of radius r and height h, upright on y (options: axis, rTop for cones/tapers, inner for hollow pipes/rings, arc < 360 for solid cutaway shells, bevel for rounded rims, from/to to span two 3D points)." }, "Sphere": { "type": "object", "properties": { "r": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "inner": { "type": "number" }, "arc": { "type": "number" }, "arcStart": { "type": "number" }, "dome": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A sphere of radius r: balls, joints, cells, atoms, planets (options: dome for a hemisphere cap, inner + arc < 360 for solid layered cutaways)." }, "Torus": { "type": "object", "properties": { "r": { "type": "number" }, "tube": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "arc": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A ring (doughnut) of radius r and tube thickness `tube`, lying flat in x–z unless options.axis or rotate turns it (options.arc < 360 makes an arch or C-ring): rings, tyres, seals, coils, handles." }, "Plane": { "type": "object", "properties": { "size": { "$ref": "#/$defs/Vec2" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A flat rectangle [width, height] facing +z (rotate it to lay it down): floors, labels, screens, cut planes." }, "Vec2": { "type": "array", "prefixItems": [{ "type": "number" }, { "type": "number" }], "items": false, "minItems": 2, "maxItems": 2 }, "Tube": { "type": "object", "properties": { "points": { "type": "array", "items": { "$ref": "#/$defs/Vec3" } }, "radius": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["points"], "additionalProperties": false, "description": "A round pipe through 3D points [[x,y,z], …] with a radius: wires, cables, ducts, hoses, bent rods." }, "Lathe": { "type": "object", "properties": { "profile": { "type": "array", "items": { "$ref": "#/$defs/Vec2" } }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "axis": { "type": "string", "enum": ["x", "y", "z"] }, "segments": { "type": "number" }, "thick": { "type": "number" }, "arc": { "type": "number" }, "arcStart": { "type": "number" }, "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["profile"], "additionalProperties": false, "description": "A round shape spun from a side profile [[radius, y], …] bottom to top (options: axis, thick for hollow walls, arc < 360 for solid cutaway shells): any form that is round in cross-section." }, "Extrude": { "type": "object", "properties": { "outline": { "type": "array", "items": { "$ref": "#/$defs/Vec2" } }, "depth": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["outline"], "additionalProperties": false, "description": 'A flat outline [[x, y], …] given thickness `depth` (default along z; options.axis: "y" lays it flat horizontally in x–z, "x" stands it sideways; options.bevel rounds edges; options.mirror adds a symmetric twin): any form with a flat outline, from panels and walls to leaf or wing shapes.' }, "Gear": { "type": "object", "properties": { "r": { "type": "number" }, "teeth": { "type": "number" }, "depth": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "hole": { "type": "number" }, "tooth": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A toothed spur gear of outer radius r, tooth count `teeth` and thickness `depth` (options: axis, hole for an axle bore, bevel): any toothed wheel." }, "Helix": { "type": "object", "properties": { "r": { "type": "number" }, "h": { "type": "number" }, "coils": { "type": "number" }, "wire": { "type": "number" }, "at": { "$ref": "#/$defs/Vec3" }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "axis": { "type": "string", "enum": ["x", "y", "z"] } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "additionalProperties": false, "description": "A helical coil of radius r, length h, `coils` turns and wire radius `wire` (options.axis turns it): springs, shock absorbers, electromagnetic coils, inductors, filaments, DNA strands." }, "Group": { "type": "object", "properties": { "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Box" }, { "$ref": "#/$defs/Cyl" }, { "$ref": "#/$defs/Sphere" }, { "$ref": "#/$defs/Torus" }, { "$ref": "#/$defs/Plane" }, { "$ref": "#/$defs/Tube" }, { "$ref": "#/$defs/Lathe" }, { "$ref": "#/$defs/Extrude" }, { "$ref": "#/$defs/Gear" }, { "$ref": "#/$defs/Helix" }, { "$ref": "#/$defs/Group" }, { "$ref": "#/$defs/Repeat" }, { "$ref": "#/$defs/Label" }, { "$ref": "#/$defs/Arrow3D" }, { "$ref": "#/$defs/Flow" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Badge" }] } }, "at": { "$ref": "#/$defs/Vec3" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "spin": { "type": "number" }, "spinAxis": { "type": "string", "enum": ["x", "y", "z"] }, "explode": { "type": "number" } }, "additionalProperties": false }, "onClick": { "$ref": "#/$defs/ActionExpression" } }, "required": ["children"], "additionalProperties": false, "description": "Groups parts so they move, rotate, spin (options.spin) or explode apart (options.explode 0..1) together." }, "Repeat": { "type": "object", "properties": { "part": { "anyOf": [{ "$ref": "#/$defs/Box" }, { "$ref": "#/$defs/Cyl" }, { "$ref": "#/$defs/Sphere" }, { "$ref": "#/$defs/Torus" }, { "$ref": "#/$defs/Plane" }, { "$ref": "#/$defs/Tube" }, { "$ref": "#/$defs/Lathe" }, { "$ref": "#/$defs/Extrude" }, { "$ref": "#/$defs/Gear" }, { "$ref": "#/$defs/Helix" }, { "$ref": "#/$defs/Group" }] }, "count": { "type": "number" }, "layout": { "type": "object", "properties": { "ring": { "type": "object", "properties": { "radius": { "type": "number" }, "axis": { "type": "string", "enum": ["x", "y", "z"] }, "arc": { "type": "number" } }, "required": ["radius"], "additionalProperties": false }, "line": { "type": "object", "properties": { "step": { "$ref": "#/$defs/Vec3" } }, "required": ["step"], "additionalProperties": false } }, "additionalProperties": false }, "at": { "$ref": "#/$defs/Vec3" }, "options": { "type": "object", "properties": { "rotate": { "$ref": "#/$defs/Vec3" }, "scale": { "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/Vec3" }] }, "bevel": { "type": "number" }, "mirror": { "anyOf": [{ "type": "string", "enum": ["x", "y", "z"] }, { "type": "array", "items": { "type": "string", "enum": ["x", "y", "z"] } }] }, "cut": { "type": "string", "enum": ["x", "-x", "y", "-y", "z", "-z"] }, "cutAt": { "type": "number" }, "name": { "type": "string" }, "hidden": { "type": "boolean" }, "opacity": { "type": "number" }, "pulse": { "type": "boolean" }, "outline": { "type": "boolean" }, "spin": { "type": "number" }, "spinAxis": { "type": "string", "enum": ["x", "y", "z"] }, "explode": { "type": "number" } }, "additionalProperties": false } }, "required": ["part", "count"], "additionalProperties": false, "description": "N copies of one part, in a ring (layout.ring: { radius, axis }) or a line (layout.line: { step }): anything repeated around a circle or along a row." }, "Label": { "type": "object", "properties": { "target": {}, "text": { "type": "string" }, "options": { "type": "object", "properties": { "side": { "type": "string", "enum": ["left", "right", "above", "below", "auto"] }, "tone": { "type": "string", "enum": ["sky", "mint", "peach", "lilac", "lemon"] } }, "additionalProperties": false } }, "required": ["target", "text"], "additionalProperties": false, "description": 'A callout with a leader line from a part to its name: Label(part, "name"). Label the 3–5 parts that matter. options: side ("left" | "right" | "above" | "below"; above/below suit long objects) and tone (a pastel tag colour to colour-code related parts).' }, "Arrow3D": { "type": "object", "properties": { "points": { "type": "array", "items": { "$ref": "#/$defs/Vec3" } }, "mat": { "type": "string" }, "options": { "type": "object", "properties": { "r": { "type": "number" }, "opacity": { "type": "number" }, "curve": { "type": "boolean" } }, "additionalProperties": false } }, "required": ["points"], "additionalProperties": false, "description": 'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).' }, "Flow": { "type": "object", "properties": { "path": { "type": "array", "items": { "$ref": "#/$defs/Vec3" } }, "color": { "type": "string" }, "options": { "type": "object", "properties": { "speed": { "type": "number" }, "count": { "type": "number" }, "size": { "type": "number" } }, "additionalProperties": false } }, "required": ["path"], "additionalProperties": false, "description": "Particles streaming along a path of 3D points: airflow, liquid, data packets. options {speed, count, size}." }, "Note": { "type": "object", "properties": { "text": { "type": "string" }, "at": { "anyOf": [{ "$ref": "#/$defs/Vec3" }, { "$ref": "#/$defs/Vec2" }] }, "color": { "type": "string", "enum": ["lemon", "peach", "mint", "sky", "lilac"] } }, "required": ["text", "at"], "additionalProperties": false, "description": 'A sticky note: Note("text", at, color = "lemon"|"peach"|"mint"|"sky"|"lilac"). In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units.' }, "Badge": { "type": "object", "properties": { "n": { "type": "number" }, "at": { "anyOf": [{ "$ref": "#/$defs/Vec3" }, { "$ref": "#/$defs/Vec2" }] } }, "required": ["n", "at"], "additionalProperties": false, "description": "A numbered step circle: Badge(1, at). In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units (the circle is centred there)." }, "Paper": { "type": "object", "properties": { "title": { "type": "string" }, "heading": { "type": "string" }, "children": { "type": "array", "items": { "anyOf": [{ "$ref": "#/$defs/Node" }, { "$ref": "#/$defs/Arrow" }, { "$ref": "#/$defs/Sketch" }, { "$ref": "#/$defs/Badge" }, { "$ref": "#/$defs/Note" }, { "$ref": "#/$defs/Photo" }, { "$ref": "#/$defs/Figure" }] } }, "options": { "type": "object", "properties": { "width": { "type": "number" }, "height": { "type": "number" } }, "additionalProperties": false } }, "required": ["children"], "additionalProperties": false, "description": 'A sheet of grid paper for 2D sketch diagrams: Paper("small title", "Big heading", [nodes, arrows, badges], { width: 400, height: 220 }). Children use Paper units, (0,0) top-left.' }, "Node": { "type": "object", "properties": { "text": { "type": "string" }, "at": { "$ref": "#/$defs/Vec2" }, "size": { "$ref": "#/$defs/Vec2" }, "tone": { "type": "string", "enum": ["sky", "mint", "peach", "lilac", "lemon", "ink"] } }, "required": ["text", "at"], "additionalProperties": false, "description": 'A hand-drawn labelled box in a Paper diagram: Node("API", [x, y] top-left, [w, h] = [110, 34], tone = "sky"|"mint"|"peach"|"lilac"|"lemon"|"ink"). Join Nodes with Arrow.' }, "Arrow": { "type": "object", "properties": { "from": { "anyOf": [{ "$ref": "#/$defs/Vec2" }, {}] }, "to": { "anyOf": [{ "$ref": "#/$defs/Vec2" }, {}] }, "tone": { "type": "string", "enum": ["sky", "mint", "peach", "lilac", "lemon", "ink"] } }, "required": ["from", "to"], "additionalProperties": false, "description": `A hand-drawn arrow in a Paper diagram: Arrow(fromNode, toNode, tone = "ink"). Each end is a Node or a point [x, y]; it meets the Nodes' edges.` }, "Sketch": { "type": "object", "properties": { "text": { "type": "string" }, "at": { "$ref": "#/$defs/Vec2" }, "size": { "type": "number" } }, "required": ["text", "at"], "additionalProperties": false, "description": 'Free hand-drawn text in a Paper diagram: Sketch("user taps play", [x, y], size = 17).' }, "Photo": { "type": "object", "properties": { "source": { "type": "string" }, "caption": { "type": "string" }, "tilt": { "type": "number" } }, "required": ["source"], "additionalProperties": false, "description": 'A tilted polaroid photo: Photo("what it shows, as an image search phrase, or a URL", "caption", tilt = 0 degrees).' } }, "functions": { "Range": { "description": "The numbers 0, 1, … up to count - 1; use it with @Each to get an index", "params": { "type": "object", "properties": { "count": { "type": "number" } }, "required": ["count"], "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Concat": { "description": "One list after the other; a single item counts as a list of one, so it also adds an item", "params": { "type": "object", "properties": { "first": {}, "second": {} }, "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Replace": { "description": "The list with the item at index (from 0) replaced by value", "params": { "type": "object", "properties": { "list": { "anyOf": [{ "type": "array", "items": {} }, { "type": "null" }] }, "index": { "type": "number" }, "value": {} }, "required": ["index"], "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Slice": { "description": "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end", "params": { "type": "object", "properties": { "value": {}, "start": { "type": "number" }, "end": { "type": "number" } }, "required": ["start"], "additionalProperties": false }, "returns": {} }, "Includes": { "description": "Whether a list has the item, or a text contains the words", "params": { "type": "object", "properties": { "value": {}, "item": {} }, "additionalProperties": false }, "returns": { "type": "boolean" } }, "Shuffle": { "description": "The list in random order; only inside @Set", "params": { "type": "object", "properties": { "list": { "anyOf": [{ "type": "array", "items": {} }, { "type": "null" }] } }, "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Merge": { "description": "The object with some fields changed or added, such as @Merge(task, {done: true})", "params": { "type": "object", "properties": { "object": {}, "changes": {} }, "additionalProperties": false }, "returns": {} }, "Split": { "description": 'Text cut into a list at every separator; "" gives its letters', "params": { "type": "object", "properties": { "text": {}, "separator": { "type": "string" } }, "required": ["separator"], "additionalProperties": false }, "returns": { "type": "array", "items": {} } }, "Join": { "description": "A list as one text, with the separator between the items", "params": { "type": "object", "properties": { "list": { "anyOf": [{ "type": "array", "items": {} }, { "type": "null" }] }, "separator": { "type": "string" } }, "required": ["separator"], "additionalProperties": false }, "returns": { "type": "string" } }, "Lower": { "description": "Text in small letters without spaces around it, to compare what someone typed", "params": { "type": "object", "properties": { "text": {} }, "additionalProperties": false }, "returns": { "type": "string" } }, "Random": { "description": "A random whole number from min to max, both included; only inside @Set", "params": { "type": "object", "properties": { "min": { "type": "number" }, "max": { "type": "number" } }, "required": ["min", "max"], "additionalProperties": false }, "returns": { "type": "number" } }, "Now": { "description": 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time', "params": { "type": "object", "properties": {}, "additionalProperties": false }, "returns": {} }, "Pow": { "description": "base to the power of exponent", "params": { "type": "object", "properties": { "base": { "type": "number" }, "exponent": { "type": "number" } }, "required": ["base", "exponent"], "additionalProperties": false }, "returns": { "type": "number" } }, "Sqrt": { "description": "Square root", "params": { "type": "object", "properties": { "number": { "type": "number" } }, "required": ["number"], "additionalProperties": false }, "returns": { "type": "number" } }, "Sin": { "description": "Sine of an angle in degrees", "params": { "type": "object", "properties": { "degrees": { "type": "number" } }, "required": ["degrees"], "additionalProperties": false }, "returns": { "type": "number" } }, "Cos": { "description": "Cosine of an angle in degrees", "params": { "type": "object", "properties": { "degrees": { "type": "number" } }, "required": ["degrees"], "additionalProperties": false }, "returns": { "type": "number" } } }, "actions": { "CopyToClipboard": { "description": "Copies text to the clipboard", "params": { "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"], "additionalProperties": false } } } }, "bindings": { "Input": ["value"], "Select": ["value"], "Slider": ["value"], "Toggle": ["value"], "Tabs": ["value"] } }, standardFunctions);
 export {
   createProgram,
   library,
   mergeStatements,
-  split,
-  tokenize
+  split2 as split,
+  tokenize2 as tokenize
 };

@@ -1,4 +1,6 @@
-// ../openui/packages/lang-core/dist/shared-Cab1YwoC.mjs
+// panel/node_modules/openui-threejs/dist/standard-vz1d0qux.mjs
+import { literal, object, z } from "zod/v4";
+import * as z$1 from "zod/v4/core";
 var VENDORS = [
   ["AGOLA", "AGOLA_GIT_REF"],
   ["ALPIC", "ALPIC_HOST"],
@@ -127,9 +129,6 @@ function joinHostAndPath(host, repositoryPath) {
 function normalizeRepositoryPath(repositoryPath) {
   return repositoryPath.trim().replace(/\\/g, "/").replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
 }
-
-// ../openui/packages/lang-core/dist/validation-CL2g8kCI.mjs
-import { literal, object, z } from "zod/v4";
 var reactiveSchemas = /* @__PURE__ */ new WeakSet();
 function markReactive(schema) {
   reactiveSchemas.add(schema);
@@ -535,7 +534,7 @@ var ACTION_DEFS = {
   OpenUrl: steps.OpenUrl.ref,
   ToAssistant: steps.ToAssistant.ref
 };
-var builtinSteps = [
+var builtinSteps$1 = [
   {
     ...defineAction({
       name: "Run",
@@ -592,7 +591,7 @@ var builtinSteps = [
     lazy: true
   }
 ];
-var BUILTIN_STEPS = Object.fromEntries(builtinSteps.map((s) => [s.name, s]));
+var BUILTIN_STEPS = Object.fromEntries(builtinSteps$1.map((s) => [s.name, s]));
 var callDef = (kind, def) => ({
   kind,
   params: Object.keys(def.params.shape).map((name) => ({
@@ -604,7 +603,7 @@ var callDef = (kind, def) => ({
 });
 var BUILTIN_CALLS = new Map([
   ...builtins.map((b) => [b.name, callDef("function", b)]),
-  ...builtinSteps.map((s) => [s.name, callDef("action", s)]),
+  ...builtinSteps$1.map((s) => [s.name, callDef("action", s)]),
   ["Action", {
     kind: "action",
     params: [{
@@ -2708,7 +2707,7 @@ function autoClose(input) {
     wasIncomplete: true
   };
 }
-function split(tokens) {
+function split$1(tokens) {
   const stmts = [];
   let pos = 0;
   while (pos < tokens.length) {
@@ -3100,11 +3099,11 @@ function stripComments(input) {
 function preprocess(input) {
   return stripComments(stripFences(input.trim())).trim();
 }
-function parse(input, cat, rootName) {
+function parse$1(input, cat, rootName) {
   const trimmed = preprocess(input);
   if (!trimmed) return emptyResult();
   const { text: text2, wasIncomplete } = autoClose(trimmed);
-  const stmts = split(tokenize(text2));
+  const stmts = split$1(tokenize(text2));
   if (!stmts.length) return emptyResult(wasIncomplete);
   const stmtMap = /* @__PURE__ */ new Map();
   for (const s of stmts) {
@@ -3122,7 +3121,7 @@ function createStreamParser(cat, rootName) {
   function addStmt(text2) {
     const t = text2.trim();
     if (!t) return;
-    for (const s of split(tokenize(t))) {
+    for (const s of split$1(tokenize(t))) {
       const stmt = classifyStatement(s, parseExpression(s.tokens));
       completedStmtMap.set(s.id, stmt);
       completedCount++;
@@ -3183,7 +3182,7 @@ function createStreamParser(cat, rootName) {
       return buildResult(completedStmtMap, [...completedStmtMap.values()], false, completedCount, cat, rootName);
     }
     const { text: closed, wasIncomplete } = autoClose(pendingText);
-    const stmts = split(tokenize(closed));
+    const stmts = split$1(tokenize(closed));
     if (!stmts.length) {
       if (completedCount === 0) return emptyResult(wasIncomplete);
       return buildResult(completedStmtMap, [...completedStmtMap.values()], wasIncomplete, completedCount, cat, rootName);
@@ -3284,7 +3283,7 @@ function createParser(schema, rootName) {
   return { parse(input) {
     const telemetry = prepareParserParseTelemetry();
     try {
-      const result = parse(input, paramMap, rootName);
+      const result = parse$1(input, paramMap, rootName);
       captureParserParseResult(telemetry, result);
       return result;
     } catch (error) {
@@ -3993,10 +3992,6 @@ function parseStructuredRules(rules) {
   }
   return result;
 }
-
-// ../openui/packages/lang-core/dist/index.mjs
-import { object as object2 } from "zod/v4";
-import * as z$1 from "zod/v4/core";
 var fail = (message) => {
   throw new Error(`[extend] ${message}`);
 };
@@ -4331,7 +4326,7 @@ result = Mutation("tool_name", {arg1: $binding, arg2: "value"})
 - Show loading state: \`result.status == "loading" ? TextContent("Saving...") : null\``;
 }
 var ACTION_HEADER = "## Action — Button Behavior";
-function builtinSteps2(flags) {
+function builtinSteps(flags) {
   return Object.values(BUILTIN_STEPS).filter((s) => {
     if (s.name === "Run") return flags.toolCalls;
     if (s.name === "Set" || s.name === "Reset") return flags.bindings;
@@ -4339,7 +4334,7 @@ function builtinSteps2(flags) {
   });
 }
 function actionSection(flags, custom) {
-  const steps2 = [...builtinSteps2(flags).map((s) => `- ${functionLine({
+  const steps2 = [...builtinSteps(flags).map((s) => `- ${functionLine({
     ...s,
     signature: schemaSignature(s.name, s.params)
   })}`), ...custom];
@@ -4578,7 +4573,7 @@ function generateComponentSignatures(spec, flags) {
     "Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming."
   ];
   if (flags.usesActionExpression) {
-    const allSteps = [...builtinSteps2(flags).map((step2) => step2.name), ...Object.keys(spec.actions ?? {})].map((name) => `@${name}`);
+    const allSteps = [...builtinSteps(flags).map((step2) => step2.name), ...Object.keys(spec.actions ?? {})].map((name) => `@${name}`);
     lines.push(`Props typed \`ActionExpression\` accept one @step, or Action([@steps...]) for several. See the Action section for available steps (${allSteps.join(", ")}).`);
     if (Object.values(spec.components).some((c) => RESTRICTED_SLOT.test(c.signature ?? ""))) lines.push("Props typed like `@OpenUrl | @ToAssistant` accept only the steps listed.");
   }
@@ -4825,7 +4820,7 @@ function createLibrary(input) {
     }]));
   }
   function buildJSONSchema() {
-    const combinedSchema = object2(Object.fromEntries(Object.entries(componentsRecord).map(([k2, v]) => [k2, v.props])));
+    const combinedSchema = object(Object.fromEntries(Object.entries(componentsRecord).map(([k2, v]) => [k2, v.props])));
     const taken = /* @__PURE__ */ new Set([
       ...Object.keys(componentsRecord),
       ...Object.keys(ACTION_DEFS),
@@ -4859,7 +4854,7 @@ var found = () => ({
   components: /* @__PURE__ */ new Set(),
   leads: false
 });
-var NOTHING = found();
+found();
 function resolveStateField(name, bindingValue, store, evaluationContext, fieldGetter, fieldSetter) {
   if (isReactiveAssign(bindingValue) && store && evaluationContext) {
     const { target, expr } = bindingValue;
@@ -4884,248 +4879,6 @@ function resolveStateField(name, bindingValue, store, evaluationContext, fieldGe
     isReactive: false
   };
 }
-
-// ../openui/packages/threejs-lang/dist/standard-BQoEszKA.mjs
-import { z as z2 } from "zod/v4";
-var Host = defineComponent({
-  name: "Host",
-  props: z2.object({ value: z2.any() }),
-  description: "Carries one expression from the host page",
-  component: null
-});
-function createProgramReader(library) {
-  const host = createLibrary({
-    components: [Host],
-    functions: Object.values(library.functions ?? {}),
-    actions: Object.values(library.actions ?? {}),
-    root: "Host"
-  });
-  const parser = createParser(host.toJSONSchema(), "Host");
-  function read(source, program, view) {
-    const { root, meta } = parser.parse(`${program}
-root = Host(${source.trim()}
-)`);
-    const errors = [...meta.errors];
-    if (meta.incomplete) errors.push({ message: "It ends in the middle" });
-    for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
-    if (!root || errors.length > 0) throw problem(source, errors);
-    const failures = [];
-    const evaluated = evaluateElementProps(root, {
-      ctx: view.evaluationContext,
-      library: host,
-      store: view.store,
-      errors: failures
-    });
-    if (failures.length > 0) throw problem(source, failures);
-    return evaluated.props.value;
-  }
-  return {
-    read,
-    plan(source, program, view) {
-      const value = read(source, program, view);
-      if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
-      return value;
-    }
-  };
-}
-function problem(source, errors) {
-  const reasons = [...new Set(errors.map((e) => e.message))].join("; ");
-  return /* @__PURE__ */ new Error(`Can't evaluate \`${source.trim()}\`: ${reasons || "it has no value"}`);
-}
-var MAX_RANGE = 1e4;
-var RADIANS = Math.PI / 180;
-var list = () => z2.array(z2.any());
-var maybeList = () => list().nullish();
-var asList = (value) => Array.isArray(value) ? value : value === null || value === void 0 ? [] : [value];
-var text = (value) => value === null || value === void 0 ? "" : String(value);
-var range = defineFunction({
-  name: "Range",
-  description: "The numbers 0, 1, … up to count - 1; use it with @Each to get an index",
-  params: z2.object({ count: z2.number() }),
-  returns: list(),
-  fn: ({ count }) => Array.from({ length: Math.min(MAX_RANGE, Math.max(0, Math.floor(count))) }, (_, i) => i)
-});
-var concat = defineFunction({
-  name: "Concat",
-  description: "One list after the other; a single item counts as a list of one, so it also adds an item",
-  params: z2.object({
-    first: z2.any().optional(),
-    second: z2.any().optional()
-  }),
-  returns: list(),
-  fn: ({ first, second }) => [...asList(first), ...asList(second)]
-});
-var replace = defineFunction({
-  name: "Replace",
-  description: "The list with the item at index (from 0) replaced by value",
-  params: z2.object({
-    list: maybeList(),
-    index: z2.number(),
-    value: z2.any().optional()
-  }),
-  returns: list(),
-  fn: ({ list: list2, index, value }) => asList(list2).map((item, i) => i === index ? value ?? null : item)
-});
-var slice = defineFunction({
-  name: "Slice",
-  description: "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end",
-  params: z2.object({
-    value: z2.any().optional(),
-    start: z2.number(),
-    end: z2.number().optional()
-  }),
-  returns: z2.any(),
-  fn: ({ value, start, end }) => typeof value === "string" ? value.slice(start, end) : asList(value).slice(start, end)
-});
-var includes = defineFunction({
-  name: "Includes",
-  description: "Whether a list has the item, or a text contains the words",
-  params: z2.object({
-    value: z2.any().optional(),
-    item: z2.any().optional()
-  }),
-  returns: z2.boolean(),
-  fn: ({ value, item }) => typeof value === "string" ? value.includes(text(item)) : asList(value).some((entry) => entry == item)
-});
-var shuffle = defineFunction({
-  name: "Shuffle",
-  description: "The list in random order; only inside @Set",
-  params: z2.object({ list: maybeList() }),
-  returns: list(),
-  fn: ({ list: list2 }) => {
-    const out = [...asList(list2)];
-    for (let i = out.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [out[i], out[j]] = [out[j], out[i]];
-    }
-    return out;
-  }
-});
-var merge = defineFunction({
-  name: "Merge",
-  description: "The object with some fields changed or added, such as @Merge(task, {done: true})",
-  params: z2.object({
-    object: z2.any().optional(),
-    changes: z2.any().optional()
-  }),
-  returns: z2.any(),
-  fn: ({ object: object3, changes }) => ({
-    ...object3 ?? {},
-    ...changes ?? {}
-  })
-});
-var split2 = defineFunction({
-  name: "Split",
-  description: 'Text cut into a list at every separator; "" gives its letters',
-  params: z2.object({
-    text: z2.any().optional(),
-    separator: z2.string()
-  }),
-  returns: list(),
-  fn: ({ text: value, separator }) => separator === "" ? Array.from(text(value)) : text(value).split(separator)
-});
-var join = defineFunction({
-  name: "Join",
-  description: "A list as one text, with the separator between the items",
-  params: z2.object({
-    list: maybeList(),
-    separator: z2.string()
-  }),
-  returns: z2.string(),
-  fn: ({ list: list2, separator }) => asList(list2).map(text).join(separator)
-});
-var lower = defineFunction({
-  name: "Lower",
-  description: "Text in small letters without spaces around it, to compare what someone typed",
-  params: z2.object({ text: z2.any().optional() }),
-  returns: z2.string(),
-  fn: ({ text: value }) => text(value).trim().toLowerCase()
-});
-var random = defineFunction({
-  name: "Random",
-  description: "A random whole number from min to max, both included; only inside @Set",
-  params: z2.object({
-    min: z2.number(),
-    max: z2.number()
-  }),
-  returns: z2.number(),
-  fn: ({ min, max }) => {
-    const low = Math.ceil(Math.min(min, max));
-    return low + Math.floor(Math.random() * (Math.floor(Math.max(min, max)) - low + 1));
-  }
-});
-var two = (n) => String(n).padStart(2, "0");
-var now = defineFunction({
-  name: "Now",
-  description: 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time',
-  params: z2.object({}),
-  returns: z2.any(),
-  fn: () => {
-    const at = /* @__PURE__ */ new Date();
-    return {
-      date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
-      weekday: at.toLocaleDateString("en-US", { weekday: "long" }),
-      hour: at.getHours(),
-      minute: at.getMinutes(),
-      second: at.getSeconds(),
-      seconds: at.getTime() / 1e3
-    };
-  }
-});
-var pow = defineFunction({
-  name: "Pow",
-  description: "base to the power of exponent",
-  params: z2.object({
-    base: z2.number(),
-    exponent: z2.number()
-  }),
-  returns: z2.number(),
-  fn: ({ base, exponent }) => finite(base ** exponent)
-});
-var sqrt = defineFunction({
-  name: "Sqrt",
-  description: "Square root",
-  params: z2.object({ number: z2.number() }),
-  returns: z2.number(),
-  fn: ({ number }) => Math.sqrt(Math.max(0, number))
-});
-var sin = defineFunction({
-  name: "Sin",
-  description: "Sine of an angle in degrees",
-  params: z2.object({ degrees: z2.number() }),
-  returns: z2.number(),
-  fn: ({ degrees }) => Math.sin(degrees * RADIANS)
-});
-var cos = defineFunction({
-  name: "Cos",
-  description: "Cosine of an angle in degrees",
-  params: z2.object({ degrees: z2.number() }),
-  returns: z2.number(),
-  fn: ({ degrees }) => Math.cos(degrees * RADIANS)
-});
-function finite(n) {
-  return Number.isFinite(n) ? n : 0;
-}
-var standardFunctions = [
-  range,
-  concat,
-  replace,
-  slice,
-  includes,
-  shuffle,
-  merge,
-  split2,
-  join,
-  lower,
-  random,
-  now,
-  pow,
-  sqrt,
-  sin,
-  cos
-];
-
-// ../openui/packages/lang-core/dist/runtime.mjs
 function createTriggerAction({ bundleBlocked, queryManager, evaluationContext, store, actions, getFormPayload, onAction, getParseResult }) {
   return async (userMessage, formName, action2) => {
     if (bundleBlocked) return;
@@ -5483,7 +5236,7 @@ function createToolProvider(read) {
     return fn(args);
   } };
 }
-function parse2(parser, bundle, isStreaming) {
+function parse(parser, bundle, isStreaming) {
   let parseError = bundle.error ? {
     source: "parser",
     code: "parse-failed",
@@ -5629,7 +5382,7 @@ function createRendererRuntime(options) {
       bundle.program,
       bundle.error,
       isStreaming
-    ], () => parse2(parser, bundle, isStreaming));
+    ], () => parse(parser, bundle, isStreaming));
     const provider = options.toolProvider?.() != null ? toolProvider : null;
     const queryManager = memo2.queryManager([provider], () => createQueryManager(provider));
     const evaluationContext = memo2.context([queryManager], () => ({
@@ -5927,11 +5680,248 @@ function rendersSame(a, b, depth = 0) {
   }
   return true;
 }
+var Host = defineComponent({
+  name: "Host",
+  props: z.object({ value: z.any() }),
+  description: "Carries one expression from the host page",
+  component: null
+});
+function createProgramReader(library) {
+  const host = createLibrary({
+    components: [Host],
+    functions: Object.values(library.functions ?? {}),
+    actions: Object.values(library.actions ?? {}),
+    root: "Host"
+  });
+  const parser = createParser(host.toJSONSchema(), "Host");
+  function read(source, program, view) {
+    const { root, meta } = parser.parse(`${program}
+root = Host(${source.trim()}
+)`);
+    const errors = [...meta.errors];
+    if (meta.incomplete) errors.push({ message: "It ends in the middle" });
+    for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
+    if (!root || errors.length > 0) throw problem(source, errors);
+    const failures = [];
+    const evaluated = evaluateElementProps(root, {
+      ctx: view.evaluationContext,
+      library: host,
+      store: view.store,
+      errors: failures
+    });
+    if (failures.length > 0) throw problem(source, failures);
+    return evaluated.props.value;
+  }
+  return {
+    read,
+    plan(source, program, view) {
+      const value = read(source, program, view);
+      if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
+      return value;
+    }
+  };
+}
+function problem(source, errors) {
+  const reasons = [...new Set(errors.map((e) => e.message))].join("; ");
+  return /* @__PURE__ */ new Error(`Can't evaluate \`${source.trim()}\`: ${reasons || "it has no value"}`);
+}
+var MAX_RANGE = 1e4;
+var RADIANS = Math.PI / 180;
+var list = () => z.array(z.any());
+var maybeList = () => list().nullish();
+var asList = (value) => Array.isArray(value) ? value : value === null || value === void 0 ? [] : [value];
+var text = (value) => value === null || value === void 0 ? "" : String(value);
+var range = defineFunction({
+  name: "Range",
+  description: "The numbers 0, 1, … up to count - 1; use it with @Each to get an index",
+  params: z.object({ count: z.number() }),
+  returns: list(),
+  fn: ({ count }) => Array.from({ length: Math.min(MAX_RANGE, Math.max(0, Math.floor(count))) }, (_, i) => i)
+});
+var concat = defineFunction({
+  name: "Concat",
+  description: "One list after the other; a single item counts as a list of one, so it also adds an item",
+  params: z.object({
+    first: z.any().optional(),
+    second: z.any().optional()
+  }),
+  returns: list(),
+  fn: ({ first, second }) => [...asList(first), ...asList(second)]
+});
+var replace = defineFunction({
+  name: "Replace",
+  description: "The list with the item at index (from 0) replaced by value",
+  params: z.object({
+    list: maybeList(),
+    index: z.number(),
+    value: z.any().optional()
+  }),
+  returns: list(),
+  fn: ({ list: list2, index, value }) => asList(list2).map((item, i) => i === index ? value ?? null : item)
+});
+var slice = defineFunction({
+  name: "Slice",
+  description: "The part of a list or text from start (from 0) up to, not including, end; negative counts from the end",
+  params: z.object({
+    value: z.any().optional(),
+    start: z.number(),
+    end: z.number().optional()
+  }),
+  returns: z.any(),
+  fn: ({ value, start, end }) => typeof value === "string" ? value.slice(start, end) : asList(value).slice(start, end)
+});
+var includes = defineFunction({
+  name: "Includes",
+  description: "Whether a list has the item, or a text contains the words",
+  params: z.object({
+    value: z.any().optional(),
+    item: z.any().optional()
+  }),
+  returns: z.boolean(),
+  fn: ({ value, item }) => typeof value === "string" ? value.includes(text(item)) : asList(value).some((entry) => entry == item)
+});
+var shuffle = defineFunction({
+  name: "Shuffle",
+  description: "The list in random order; only inside @Set",
+  params: z.object({ list: maybeList() }),
+  returns: list(),
+  fn: ({ list: list2 }) => {
+    const out = [...asList(list2)];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+});
+var merge = defineFunction({
+  name: "Merge",
+  description: "The object with some fields changed or added, such as @Merge(task, {done: true})",
+  params: z.object({
+    object: z.any().optional(),
+    changes: z.any().optional()
+  }),
+  returns: z.any(),
+  fn: ({ object: object2, changes }) => ({
+    ...object2 ?? {},
+    ...changes ?? {}
+  })
+});
+var split = defineFunction({
+  name: "Split",
+  description: 'Text cut into a list at every separator; "" gives its letters',
+  params: z.object({
+    text: z.any().optional(),
+    separator: z.string()
+  }),
+  returns: list(),
+  fn: ({ text: value, separator }) => separator === "" ? Array.from(text(value)) : text(value).split(separator)
+});
+var join = defineFunction({
+  name: "Join",
+  description: "A list as one text, with the separator between the items",
+  params: z.object({
+    list: maybeList(),
+    separator: z.string()
+  }),
+  returns: z.string(),
+  fn: ({ list: list2, separator }) => asList(list2).map(text).join(separator)
+});
+var lower = defineFunction({
+  name: "Lower",
+  description: "Text in small letters without spaces around it, to compare what someone typed",
+  params: z.object({ text: z.any().optional() }),
+  returns: z.string(),
+  fn: ({ text: value }) => text(value).trim().toLowerCase()
+});
+var random = defineFunction({
+  name: "Random",
+  description: "A random whole number from min to max, both included; only inside @Set",
+  params: z.object({
+    min: z.number(),
+    max: z.number()
+  }),
+  returns: z.number(),
+  fn: ({ min, max }) => {
+    const low = Math.ceil(Math.min(min, max));
+    return low + Math.floor(Math.random() * (Math.floor(Math.max(min, max)) - low + 1));
+  }
+});
+var two = (n) => String(n).padStart(2, "0");
+var now = defineFunction({
+  name: "Now",
+  description: 'The local time: {date: "2026-01-31", weekday: "Saturday", hour, minute, second, seconds}, where seconds counts up for ever, for measuring time',
+  params: z.object({}),
+  returns: z.any(),
+  fn: () => {
+    const at = /* @__PURE__ */ new Date();
+    return {
+      date: `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())}`,
+      weekday: at.toLocaleDateString("en-US", { weekday: "long" }),
+      hour: at.getHours(),
+      minute: at.getMinutes(),
+      second: at.getSeconds(),
+      seconds: at.getTime() / 1e3
+    };
+  }
+});
+var pow = defineFunction({
+  name: "Pow",
+  description: "base to the power of exponent",
+  params: z.object({
+    base: z.number(),
+    exponent: z.number()
+  }),
+  returns: z.number(),
+  fn: ({ base, exponent }) => finite(base ** exponent)
+});
+var sqrt = defineFunction({
+  name: "Sqrt",
+  description: "Square root",
+  params: z.object({ number: z.number() }),
+  returns: z.number(),
+  fn: ({ number }) => Math.sqrt(Math.max(0, number))
+});
+var sin = defineFunction({
+  name: "Sin",
+  description: "Sine of an angle in degrees",
+  params: z.object({ degrees: z.number() }),
+  returns: z.number(),
+  fn: ({ degrees }) => Math.sin(degrees * RADIANS)
+});
+var cos = defineFunction({
+  name: "Cos",
+  description: "Cosine of an angle in degrees",
+  params: z.object({ degrees: z.number() }),
+  returns: z.number(),
+  fn: ({ degrees }) => Math.cos(degrees * RADIANS)
+});
+function finite(n) {
+  return Number.isFinite(n) ? n : 0;
+}
+var standardFunctions = [
+  range,
+  concat,
+  replace,
+  slice,
+  includes,
+  shuffle,
+  merge,
+  split,
+  join,
+  lower,
+  random,
+  now,
+  pow,
+  sqrt,
+  sin,
+  cos
+];
 
-// ../openui/packages/threejs-lang/dist/index.mjs
+// panel/node_modules/openui-threejs/dist/index.mjs
+import { z as z2 } from "zod/v4";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { z as z3 } from "zod/v4";
 import { CSS2DObject, CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 import { mergeGeometries, mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -7363,8 +7353,8 @@ function fitCamera(camera, box, aspect, margin = 1.25, lookFrom, options = {}) {
     rel.subVectors(c, target);
     const x = Math.abs(rel.dot(right));
     const y = Math.abs(rel.dot(up));
-    const z4 = rel.dot(back);
-    distance = Math.max(distance, z4 + x * margin / tanH, z4 + y * margin / tanV);
+    const z3 = rel.dot(back);
+    distance = Math.max(distance, z3 + x * margin / tanH, z3 + y * margin / tanV);
   }
   const radius = Math.max(fitBox.getSize(rel).length() / 2, 1e-3);
   distance = Math.max(distance, radius * 1.05);
@@ -7375,12 +7365,12 @@ function fitCamera(camera, box, aspect, margin = 1.25, lookFrom, options = {}) {
 }
 function sweptBox(box) {
   let r = 0;
-  for (const x of [box.min.x, box.max.x]) for (const z4 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z4));
+  for (const x of [box.min.x, box.max.x]) for (const z3 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z3));
   return new THREE.Box3(new THREE.Vector3(-r, box.min.y, -r), new THREE.Vector3(r, box.max.y, r));
 }
 function corners(box) {
   const out = [];
-  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z4 of [box.min.z, box.max.z]) out.push(new THREE.Vector3(x, y, z4));
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z3 of [box.min.z, box.max.z]) out.push(new THREE.Vector3(x, y, z3));
   return out;
 }
 function measureParts(root, ignoreRotation = true) {
@@ -7685,20 +7675,20 @@ function mirrorGeometry(source, signs) {
   g.computeBoundingSphere();
   return g;
 }
-var vec3Schema = z3.tuple([
-  z3.number(),
-  z3.number(),
-  z3.number()
+var vec3Schema = z2.tuple([
+  z2.number(),
+  z2.number(),
+  z2.number()
 ]);
-var vec2Schema = z3.tuple([z3.number(), z3.number()]);
+var vec2Schema = z2.tuple([z2.number(), z2.number()]);
 tagSchemaId(vec3Schema, "Vec3");
 tagSchemaId(vec2Schema, "Vec2");
-var mirrorAxisSchema = z3.enum([
+var mirrorAxisSchema = z2.enum([
   "x",
   "y",
   "z"
 ]);
-var cutAxisSchema = z3.enum([
+var cutAxisSchema = z2.enum([
   "x",
   "-x",
   "y",
@@ -7706,32 +7696,32 @@ var cutAxisSchema = z3.enum([
   "z",
   "-z"
 ]);
-var partOptionsSchema = z3.object({
+var partOptionsSchema = z2.object({
   /** Rotation in degrees about x, y, z. */
   rotate: vec3Schema.optional(),
   /** Uniform scale, or per-axis. */
-  scale: z3.union([z3.number(), vec3Schema]).optional(),
+  scale: z2.union([z2.number(), vec3Schema]).optional(),
   /** Rounded edges radius (Box, Cyl, Extrude, Gear). */
-  bevel: z3.number().optional(),
+  bevel: z2.number().optional(),
   /** Reflect across parent plane(s) ("x", "y", "z" or ["x", "z"]) to add symmetric twin(s). */
-  mirror: z3.union([mirrorAxisSchema, z3.array(mirrorAxisSchema)]).optional(),
+  mirror: z2.union([mirrorAxisSchema, z2.array(mirrorAxisSchema)]).optional(),
   /** Slice away one half ("z" removes the front +z half; cutAt shifts the cut plane). */
   cut: cutAxisSchema.optional(),
   /** Coordinate along the cut axis where the cut plane sits (default 0). */
-  cutAt: z3.number().optional(),
+  cutAt: z2.number().optional(),
   /** The part's name, sent with its onClick action. */
-  name: z3.string().optional(),
-  hidden: z3.boolean().optional(),
+  name: z2.string().optional(),
+  hidden: z2.boolean().optional(),
   /** 0..1; below 1 the part is see-through. */
-  opacity: z3.number().optional(),
+  opacity: z2.number().optional(),
   /** Gently glow to draw attention. */
-  pulse: z3.boolean().optional(),
+  pulse: z2.boolean().optional(),
   /** The ink outline (default true). */
-  outline: z3.boolean().optional()
+  outline: z2.boolean().optional()
 });
 var partTail = {
   at: vec3Schema.optional(),
-  mat: z3.string().optional(),
+  mat: z2.string().optional(),
   options: partOptionsSchema.optional(),
   onClick: action().optional()
 };
@@ -8299,7 +8289,7 @@ function partComponent(name, optionsSchema, geometry, flags = {}) {
 }
 var Box = defineComponent2({
   name: "Box",
-  props: z3.object({
+  props: z2.object({
     size: vec3Schema.optional(),
     ...partTail
   }),
@@ -8320,7 +8310,7 @@ var Box = defineComponent2({
     };
   })
 });
-var axisSchema = z3.enum([
+var axisSchema = z2.enum([
   "x",
   "y",
   "z"
@@ -8329,22 +8319,22 @@ var cylOptionsSchema = partOptionsSchema.extend({
   /** The axis the cylinder runs along (default y, upright). */
   axis: axisSchema.optional(),
   /** Top radius, for cones and tapers (default: the same as r). */
-  rTop: z3.number().optional(),
+  rTop: z2.number().optional(),
   /** Inner hole radius, for hollow pipes, rings, sleeves and cutaway shells (default 0). */
-  inner: z3.number().optional(),
+  inner: z2.number().optional(),
   /** Sweep angle in degrees (1..360, default 360); e.g. 220 makes a solid cutaway housing. */
-  arc: z3.number().optional(),
+  arc: z2.number().optional(),
   /** Start angle in degrees for a partial arc (default: opens the cutaway toward +z). */
-  arcStart: z3.number().optional(),
+  arcStart: z2.number().optional(),
   /** Span between two 3D points [x,y,z] instead of setting h, at and axis manually. */
   from: vec3Schema.optional(),
   to: vec3Schema.optional(),
   /** Smoothness around (default 48). */
-  segments: z3.number().optional()
+  segments: z2.number().optional()
 });
-var cylProps = z3.object({
-  r: z3.number().optional(),
-  h: z3.number().optional(),
+var cylProps = z2.object({
+  r: z2.number().optional(),
+  h: z2.number().optional(),
   ...partTail,
   options: cylOptionsSchema.optional()
 });
@@ -8451,20 +8441,20 @@ var Cyl = defineComponent2({
 });
 var sphereOptionsSchema = partOptionsSchema.extend({
   /** Inner cavity radius for hollow shells and layered cutaways (planets, cells, eyes). */
-  inner: z3.number().optional(),
+  inner: z2.number().optional(),
   /** Sweep angle in degrees (1..360, default 360); e.g. 260 slices out a solid cutaway wedge. */
-  arc: z3.number().optional(),
+  arc: z2.number().optional(),
   /** Starting angle in degrees for a partial arc. */
-  arcStart: z3.number().optional(),
+  arcStart: z2.number().optional(),
   /** Top hemisphere only (domes, caps, lenses, corneas). */
-  dome: z3.boolean().optional(),
+  dome: z2.boolean().optional(),
   /** Orientation axis for domes or cutaways (default y). */
   axis: axisSchema.optional()
 });
 var Sphere2 = defineComponent2({
   name: "Sphere",
-  props: z3.object({
-    r: z3.number().optional(),
+  props: z2.object({
+    r: z2.number().optional(),
     ...partTail,
     options: sphereOptionsSchema.optional()
   }),
@@ -8512,13 +8502,13 @@ var torusOptionsSchema = partOptionsSchema.extend({
   /** Ring normal axis (default y: lies flat in x–z). */
   axis: axisSchema.optional(),
   /** Sweep angle in degrees (1..360, default 360) for arches, handles and C-rings. */
-  arc: z3.number().optional()
+  arc: z2.number().optional()
 });
 var Torus = defineComponent2({
   name: "Torus",
-  props: z3.object({
-    r: z3.number().optional(),
-    tube: z3.number().optional(),
+  props: z2.object({
+    r: z2.number().optional(),
+    tube: z2.number().optional(),
     ...partTail,
     options: torusOptionsSchema.optional()
   }),
@@ -8539,7 +8529,7 @@ var Torus = defineComponent2({
 });
 var Plane2 = defineComponent2({
   name: "Plane",
-  props: z3.object({
+  props: z2.object({
     size: vec2Schema.optional(),
     ...partTail
   }),
@@ -8566,14 +8556,14 @@ var gearOptionsSchema = partOptionsSchema.extend({
   /** Axle axis (default z: faces the viewer; "x" or "y" mounts on horizontal/vertical shafts). */
   axis: axisSchema.optional(),
   /** Central axle hole radius (default 0). */
-  hole: z3.number().optional(),
+  hole: z2.number().optional(),
   /** Radial tooth height (default 0.14 × r). */
-  tooth: z3.number().optional()
+  tooth: z2.number().optional()
 });
-var gearProps = z3.object({
-  r: z3.number().optional(),
-  teeth: z3.number().optional(),
-  depth: z3.number().optional(),
+var gearProps = z2.object({
+  r: z2.number().optional(),
+  teeth: z2.number().optional(),
+  depth: z2.number().optional(),
   ...partTail,
   options: gearOptionsSchema.optional()
 });
@@ -8643,11 +8633,11 @@ var helixOptionsSchema = partOptionsSchema.extend({
   /** Coil axis (default y, upright; "x" or "z" lays it along that axis). */
   axis: axisSchema.optional()
 });
-var helixProps = z3.object({
-  r: z3.number().optional(),
-  h: z3.number().optional(),
-  coils: z3.number().optional(),
-  wire: z3.number().optional(),
+var helixProps = z2.object({
+  r: z2.number().optional(),
+  h: z2.number().optional(),
+  coils: z2.number().optional(),
+  wire: z2.number().optional(),
   ...partTail,
   options: helixOptionsSchema.optional()
 });
@@ -8687,17 +8677,17 @@ var Helix = defineComponent2({
   })
 });
 var ARROW_DEFAULT_MAT = "glow:#5E8DB5";
-var arrowOptionsSchema = z3.object({
+var arrowOptionsSchema = z2.object({
   /** Shaft radius (default 0.018). Scale it with the object: about 1% of its size. */
-  r: z3.number().optional(),
+  r: z2.number().optional(),
   /** 0..1: see-through arrows for air, light or force over a part (default 1). */
-  opacity: z3.number().optional(),
+  opacity: z2.number().optional(),
   /** Bend smoothly through the points instead of turning sharp corners (default false). */
-  curve: z3.boolean().optional()
+  curve: z2.boolean().optional()
 });
-var arrowProps$1 = z3.object({
-  points: z3.array(vec3Schema),
-  mat: z3.string().optional(),
+var arrowProps$1 = z2.object({
+  points: z2.array(vec3Schema),
+  mat: z2.string().optional(),
   options: arrowOptionsSchema.optional()
 });
 var nextArrowId = 0;
@@ -8847,9 +8837,9 @@ var Arrow3D = defineComponent2({
   description: 'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).',
   component: arrow$1
 });
-var labelOptionsSchema = z3.object({
+var labelOptionsSchema = z2.object({
   /** Which side the tag goes on (default auto: the side of the object the part is on). */
-  side: z3.enum([
+  side: z2.enum([
     "left",
     "right",
     "above",
@@ -8857,7 +8847,7 @@ var labelOptionsSchema = z3.object({
     "auto"
   ]).optional(),
   /** A pastel fill for the tag, to colour-code parts (default: plain paper). */
-  tone: z3.enum([
+  tone: z2.enum([
     "sky",
     "mint",
     "peach",
@@ -8865,10 +8855,10 @@ var labelOptionsSchema = z3.object({
     "lemon"
   ]).optional()
 });
-var labelProps = z3.object({
+var labelProps = z2.object({
   /** The part to point at (a statement name, e.g. `chip`). */
-  target: z3.any(),
-  text: z3.string(),
+  target: z2.any(),
+  text: z2.string(),
   options: labelOptionsSchema.optional()
 });
 var LABEL_GAP_EM = 1.9;
@@ -9112,8 +9102,8 @@ function layoutLabels(figure2) {
     maxX = -Infinity;
     minY = Infinity;
     maxY = -Infinity;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z4 of [box.min.z, box.max.z]) {
-      const s = toScreen(new THREE.Vector3(x, y, z4), camera, w, h);
+    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z3 of [box.min.z, box.max.z]) {
+      const s = toScreen(new THREE.Vector3(x, y, z3), camera, w, h);
       minX = Math.min(minX, s.x);
       maxX = Math.max(maxX, s.x);
       minY = Math.min(minY, s.y);
@@ -9364,7 +9354,7 @@ function createContactShadow() {
       let d = size.z;
       if (spinning) {
         let r = 0;
-        for (const x of [box.min.x, box.max.x]) for (const z4 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z4));
+        for (const x of [box.min.x, box.max.x]) for (const z3 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z3));
         w = d = 2 * r;
         centre2.x = centre2.z = 0;
       }
@@ -9379,28 +9369,28 @@ function createContactShadow() {
     }
   };
 }
-var figureOptionsSchema = z3.object({
+var figureOptionsSchema = z2.object({
   /** Degrees the camera looks down from (about x). */
-  tilt: z3.number().optional(),
+  tilt: z2.number().optional(),
   /**
   * Degrees the camera stands to the right of the front. 0 looks straight at it, as at a game board.
   * Default: a little to the right when `tilt` is given, which shows more of an object.
   */
-  turn: z3.number().optional(),
+  turn: z2.number().optional(),
   /** Turntable speed in revolutions per 10 s. */
-  spin: z3.number().optional(),
+  spin: z2.number().optional(),
   /** Viewport height in CSS px (default 360). */
-  height: z3.number().optional(),
+  height: z2.number().optional(),
   /** A CSS colour painted behind the parts (default: transparent). */
-  background: z3.string().optional(),
+  background: z2.string().optional(),
   /** The ink outline on parts (default true). */
-  outline: z3.boolean().optional(),
+  outline: z2.boolean().optional(),
   /** A soft contact shadow under the object (default true). */
-  shadow: z3.boolean().optional()
+  shadow: z2.boolean().optional()
 });
-var figureProps = z3.object({
-  title: z3.string().optional(),
-  children: z3.array(z3.any()),
+var figureProps = z2.object({
+  title: z2.string().optional(),
+  children: z2.array(z2.any()),
   options: figureOptionsSchema.optional()
 });
 var DEFAULT_HEIGHT = 360;
@@ -9736,20 +9726,20 @@ var Figure$1 = defineComponent2({
 });
 var groupOptionsSchema = partOptionsSchema.extend({
   /** Revolutions per 10 s (a running fan: 5–20). */
-  spin: z3.number().optional(),
+  spin: z2.number().optional(),
   /** The spin axis (default y). */
-  spinAxis: z3.enum([
+  spinAxis: z2.enum([
     "x",
     "y",
     "z"
   ]).optional(),
   /** 0..1: pull the children outward from the centre (read it from a $state for a slider). */
-  explode: z3.number().optional()
+  explode: z2.number().optional()
 });
 var Group$1 = defineComponent2({
   name: "Group",
-  props: z3.object({
-    children: z3.array(z3.any()),
+  props: z2.object({
+    children: z2.array(z2.any()),
     at: partTail.at,
     options: groupOptionsSchema.optional(),
     onClick: partTail.onClick
@@ -9812,17 +9802,17 @@ var Group$1 = defineComponent2({
     })
   }
 });
-var flowOptionsSchema = z3.object({
+var flowOptionsSchema = z2.object({
   /** Units per second along the path (default 0.6). */
-  speed: z3.number().optional(),
+  speed: z2.number().optional(),
   /** How many particles (default 24). */
-  count: z3.number().optional(),
+  count: z2.number().optional(),
   /** Particle size in scene units (default 0.03). */
-  size: z3.number().optional()
+  size: z2.number().optional()
 });
-var flowProps = z3.object({
-  path: z3.array(vec3Schema),
-  color: z3.string().optional(),
+var flowProps = z2.object({
+  path: z2.array(vec3Schema),
+  color: z2.string().optional(),
   options: flowOptionsSchema.optional()
 });
 var FLOW_DEFAULT_COLOR = "#7FB7E6";
@@ -10036,7 +10026,7 @@ var TONES = [
   "lemon",
   "ink"
 ];
-var toneSchema = z3.enum(TONES);
+var toneSchema = z2.enum(TONES);
 function readPoint(value) {
   if (value === void 0 || value === null) return {
     value: null,
@@ -10070,8 +10060,8 @@ function fadeIn(ctx, el, ms = 250) {
     onDone: () => el.style.opacity = ""
   });
 }
-var nodeProps = z3.object({
-  text: z3.string(),
+var nodeProps = z2.object({
+  text: z2.string(),
   /** Top-left corner in Paper units. */
   at: vec2Schema,
   /** `[w, h]` in Paper units (default [110, 34]). */
@@ -10194,18 +10184,18 @@ var Node = defineComponent2({
   component: node
 });
 var SVG_NS = "http://www.w3.org/2000/svg";
-var paperOptionsSchema = z3.object({
+var paperOptionsSchema = z2.object({
   /** Drawing width in Paper units (default 400). */
-  width: z3.number().optional(),
+  width: z2.number().optional(),
   /** Drawing height in Paper units (default 220). */
-  height: z3.number().optional()
+  height: z2.number().optional()
 });
-var paperProps = z3.object({
+var paperProps = z2.object({
   /** The small top bar, e.g. "request map". */
-  title: z3.string().optional(),
+  title: z2.string().optional(),
   /** The big hand-drawn heading. */
-  heading: z3.string().optional(),
-  children: z3.array(z3.any()),
+  heading: z2.string().optional(),
+  children: z2.array(z2.any()),
   options: paperOptionsSchema.optional()
 });
 var zones = /* @__PURE__ */ new WeakMap();
@@ -10352,7 +10342,7 @@ var Paper$1 = defineComponent2({
   description: 'A sheet of grid paper for 2D sketch diagrams: Paper("small title", "Big heading", [nodes, arrows, badges], { width: 400, height: 220 }). Children use Paper units, (0,0) top-left.',
   component: paper
 });
-var floatingAtSchema = z3.union([vec3Schema, vec2Schema]);
+var floatingAtSchema = z2.union([vec3Schema, vec2Schema]);
 var NOTE_COLORS = [
   "lemon",
   "peach",
@@ -10360,10 +10350,10 @@ var NOTE_COLORS = [
   "sky",
   "lilac"
 ];
-var noteProps = z3.object({
-  text: z3.string(),
+var noteProps = z2.object({
+  text: z2.string(),
   at: floatingAtSchema,
-  color: z3.enum(NOTE_COLORS).optional()
+  color: z2.enum(NOTE_COLORS).optional()
 });
 function readFloatingAt(value) {
   if (!Array.isArray(value) || value.length !== 2 && value.length !== 3) return null;
@@ -10429,8 +10419,8 @@ var Note = defineComponent2({
 });
 var Badge = defineComponent2({
   name: "Badge",
-  props: z3.object({
-    n: z3.number(),
+  props: z2.object({
+    n: z2.number(),
     at: floatingAtSchema
   }),
   description: "A numbered step circle: Badge(1, at). In a Figure `at` is a 3D point; in a Paper, [x, y] in Paper units (the circle is centred there).",
@@ -10473,9 +10463,9 @@ function validPoints(value, n) {
 var keyOf = (points) => points.map((p) => p.map(k).join(",")).join(";");
 var Tube = defineComponent2({
   name: "Tube",
-  props: z3.object({
-    points: z3.array(vec3Schema),
-    radius: z3.number().optional(),
+  props: z2.object({
+    points: z2.array(vec3Schema),
+    radius: z2.number().optional(),
     ...partTail
   }),
   description: "A round pipe through 3D points [[x,y,z], …] with a radius: wires, cables, ducts, hoses, bent rods.",
@@ -10503,14 +10493,14 @@ var latheOptionsSchema = cylOptionsSchema.pick({
   segments: true
 }).extend({
   /** Wall thickness for hollow turned shells (nozzles, housings, bottles, domes, bells). */
-  thick: z3.number().optional(),
+  thick: z2.number().optional(),
   /** Sweep angle in degrees (1..360, default 360); below 360 slices a solid cutaway shell. */
-  arc: z3.number().optional(),
+  arc: z2.number().optional(),
   /** Start angle in degrees for a partial arc. */
-  arcStart: z3.number().optional()
+  arcStart: z2.number().optional()
 }).extend(partOptionsSchema.shape);
-var latheProps = z3.object({
-  profile: z3.array(vec2Schema),
+var latheProps = z2.object({
+  profile: z2.array(vec2Schema),
   ...partTail,
   options: latheOptionsSchema.optional()
 });
@@ -10575,7 +10565,7 @@ var Lathe = defineComponent2({
 });
 var extrudeOptionsSchema = partOptionsSchema.extend({
   /** Extrusion thickness axis (default z: vertical plate; "y" lies flat horizontally; "x" faces sideways). */
-  axis: z3.enum([
+  axis: z2.enum([
     "x",
     "y",
     "z"
@@ -10583,9 +10573,9 @@ var extrudeOptionsSchema = partOptionsSchema.extend({
 });
 var Extrude = defineComponent2({
   name: "Extrude",
-  props: z3.object({
-    outline: z3.array(vec2Schema),
-    depth: z3.number().optional(),
+  props: z2.object({
+    outline: z2.array(vec2Schema),
+    depth: z2.number().optional(),
     ...partTail,
     options: extrudeOptionsSchema.optional()
   }),
@@ -10623,33 +10613,33 @@ var Extrude = defineComponent2({
     };
   })
 });
-var layoutSchema = z3.object({
+var layoutSchema = z2.object({
   /** Copies evenly around a circle of `radius` about `axis` (default y), across `arc` degrees (default 360). */
-  ring: z3.object({
-    radius: z3.number(),
-    axis: z3.enum([
+  ring: z2.object({
+    radius: z2.number(),
+    axis: z2.enum([
       "x",
       "y",
       "z"
     ]).optional(),
-    arc: z3.number().optional()
+    arc: z2.number().optional()
   }).optional(),
   /** Copies in a row, each `step` further along. */
-  line: z3.object({ step: vec3Schema }).optional()
+  line: z2.object({ step: vec3Schema }).optional()
 });
 var repeatOptionsSchema = partOptionsSchema.extend({
-  spin: z3.number().optional(),
-  spinAxis: z3.enum([
+  spin: z2.number().optional(),
+  spinAxis: z2.enum([
     "x",
     "y",
     "z"
   ]).optional(),
-  explode: z3.number().optional()
+  explode: z2.number().optional()
 });
-var repeatProps = z3.object({
+var repeatProps = z2.object({
   /** The part to copy (a statement name). */
-  part: z3.any(),
-  count: z3.number(),
+  part: z2.any(),
+  count: z2.number(),
   layout: layoutSchema.optional(),
   at: vec3Schema.optional(),
   options: repeatOptionsSchema.optional()
@@ -10842,8 +10832,8 @@ var Repeat$1 = defineComponent2({
   description: "N copies of one part, in a ring (layout.ring: { radius, axis }) or a line (layout.line: { step }): anything repeated around a circle or along a row.",
   component: repeat
 });
-var endSchema = z3.union([vec2Schema, z3.any()]);
-var arrowProps = z3.object({
+var endSchema = z2.union([vec2Schema, z2.any()]);
+var arrowProps = z2.object({
   /** A point `[x, y]` or a Node reference. */
   from: endSchema,
   /** A point `[x, y]` or a Node reference. */
@@ -11001,12 +10991,12 @@ var Arrow = defineComponent2({
   description: `A hand-drawn arrow in a Paper diagram: Arrow(fromNode, toNode, tone = "ink"). Each end is a Node or a point [x, y]; it meets the Nodes' edges.`,
   component: arrow
 });
-var photoProps = z3.object({
+var photoProps = z2.object({
   /** An image URL, or a search phrase the host resolves to one. */
-  source: z3.string(),
-  caption: z3.string().optional(),
+  source: z2.string(),
+  caption: z2.string().optional(),
   /** Rotation in degrees (default 0). */
-  tilt: z3.number().optional()
+  tilt: z2.number().optional()
 });
 var memo = /* @__PURE__ */ new WeakMap();
 function resolveOnce(ctx, phrase) {
@@ -11155,12 +11145,12 @@ var Photo = defineComponent2({
   description: 'A tilted polaroid photo: Photo("what it shows, as an image search phrase, or a URL", "caption", tilt = 0 degrees).',
   component: photo
 });
-var sketchProps = z3.object({
-  text: z3.string(),
+var sketchProps = z2.object({
+  text: z2.string(),
   /** Where the text starts (its baseline's left end), in Paper units. */
   at: vec2Schema,
   /** Font size in Paper units (default 17). */
-  size: z3.number().optional()
+  size: z2.number().optional()
 });
 var LINE_HEIGHT = 1.2;
 var GLYPH_WIDTH = 0.5;
@@ -11240,14 +11230,14 @@ function slotted(base, replace2) {
   for (const key of Object.keys(replace2)) if (!(key in baseShape)) throw new Error(`slotted: ${base.name} has no prop "${key}"`);
   return defineComponent2({
     name: base.name,
-    props: z3.object(shape),
+    props: z2.object(shape),
     description: base.description,
     component: base.component
   });
 }
 function unionOf(components) {
   const refs = components.map((c) => c.ref);
-  return refs.length === 1 ? refs[0] : z3.union(refs);
+  return refs.length === 1 ? refs[0] : z2.union(refs);
 }
 var shapes = [
   Box,
@@ -11282,10 +11272,10 @@ var paperItems = lazy(() => [
   Photo,
   Figure
 ]);
-var Figure = slotted(Figure$1, { children: () => z3.array(sceneItems()) });
-var Group2 = slotted(Group$1, { children: () => z3.array(sceneItems()) });
+var Figure = slotted(Figure$1, { children: () => z2.array(sceneItems()) });
+var Group2 = slotted(Group$1, { children: () => z2.array(sceneItems()) });
 var Repeat = slotted(Repeat$1, { part: () => copyable() });
-var Paper = slotted(Paper$1, { children: () => z3.array(paperItems()) });
+var Paper = slotted(Paper$1, { children: () => z2.array(paperItems()) });
 var sceneComponents = [
   Figure,
   ...shapes,
@@ -11406,15 +11396,15 @@ function makeTabs(childUnion) {
   const union = typeof childUnion === "function" ? childUnion : () => childUnion;
   return defineComponent2({
     name: "Tabs",
-    props: z3.object({
-      items: z3.array(z3.object({
-        value: z3.string(),
-        label: z3.string(),
+    props: z2.object({
+      items: z2.array(z2.object({
+        value: z2.string(),
+        label: z2.string(),
         get children() {
-          return z3.array(union());
+          return z2.array(union());
         }
       })),
-      value: reactive(z3.string().optional())
+      value: reactive(z2.string().optional())
     }),
     description: "Panels behind a row of tabs, only the active one shown; use it to switch between views such as outside/inside or specs/3D.",
     component: {
@@ -11449,7 +11439,7 @@ function makeTabs(childUnion) {
     }
   });
 }
-makeTabs(z3.any());
+makeTabs(z2.any());
 function createFormValidation() {
   let errors = {};
   const listeners = /* @__PURE__ */ new Set();
@@ -11570,13 +11560,13 @@ function setControlValue(el, value) {
 var CopyToClipboard = defineAction({
   name: "CopyToClipboard",
   description: "Copies text to the clipboard",
-  params: z3.object({ text: z3.string() })
+  params: z2.object({ text: z2.string() })
 });
-var buttonProps = z3.object({
-  label: z3.string(),
+var buttonProps = z2.object({
+  label: z2.string(),
   action: action().optional(),
-  variant: z3.enum(["primary", "secondary"]).optional(),
-  share: z3.union([CopyToClipboard.ref, steps.OpenUrl.ref]).optional()
+  variant: z2.enum(["primary", "secondary"]).optional(),
+  share: z2.union([CopyToClipboard.ref, steps.OpenUrl.ref]).optional()
 });
 function needsValidation(plan) {
   const stepsOf = plan?.steps;
@@ -11662,9 +11652,9 @@ var Button = defineComponent2({
 });
 var Card$1 = defineComponent2({
   name: "Card",
-  props: z3.object({
-    title: z3.string(),
-    children: z3.array(z3.any()).optional()
+  props: z2.object({
+    title: z2.string(),
+    children: z2.array(z2.any()).optional()
   }),
   description: "A titled panel; use it to group a section's content under a heading.",
   component: {
@@ -11697,9 +11687,9 @@ var Card$1 = defineComponent2({
     })
   }
 });
-var formProps = z3.object({
-  name: z3.string(),
-  children: z3.array(z3.any())
+var formProps = z2.object({
+  name: z2.string(),
+  children: z2.array(z2.any())
 });
 function pressMainButton(form, e) {
   if (e.key !== "Enter" || e.isComposing) return;
@@ -11754,23 +11744,23 @@ var Form$1 = defineComponent2({
     childContext: (inst) => ({ formName: inst.name })
   }
 });
-var rulesSchema = z3.object({
-  required: z3.boolean().optional(),
-  email: z3.boolean().optional(),
-  url: z3.boolean().optional(),
-  numeric: z3.boolean().optional(),
-  min: z3.number().optional(),
-  max: z3.number().optional(),
-  minLength: z3.number().optional(),
-  maxLength: z3.number().optional(),
-  pattern: z3.string().optional()
+var rulesSchema = z2.object({
+  required: z2.boolean().optional(),
+  email: z2.boolean().optional(),
+  url: z2.boolean().optional(),
+  numeric: z2.boolean().optional(),
+  min: z2.number().optional(),
+  max: z2.number().optional(),
+  minLength: z2.number().optional(),
+  maxLength: z2.number().optional(),
+  pattern: z2.string().optional()
 }).optional();
 var Input = defineComponent2({
   name: "Input",
-  props: z3.object({
-    name: z3.string(),
-    placeholder: z3.string().optional(),
-    value: reactive(z3.string().optional()),
+  props: z2.object({
+    name: z2.string(),
+    placeholder: z2.string().optional(),
+    value: reactive(z2.string().optional()),
     rules: rulesSchema
   }),
   description: "A one-line text field; bind value to a $variable for live use, or put it in a Form with rules to collect and validate input.",
@@ -11809,9 +11799,9 @@ var Input = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var metricProps = z3.object({
-  label: z3.string(),
-  value: z3.number()
+var metricProps = z2.object({
+  label: z2.string(),
+  value: z2.number()
 });
 var formatter = new Intl.NumberFormat(void 0, { maximumFractionDigits: 2 });
 function formatMetric(value) {
@@ -11851,9 +11841,9 @@ var Metric = defineComponent2({
 });
 var SelectItem = defineComponent2({
   name: "SelectItem",
-  props: z3.object({
-    value: z3.string(),
-    label: z3.string()
+  props: z2.object({
+    value: z2.string(),
+    label: z2.string()
   }),
   description: "One option of a Select: the stored value and the label shown.",
   component: {
@@ -11870,10 +11860,10 @@ var SelectItem = defineComponent2({
     }
   }
 });
-var selectProps = z3.object({
-  name: z3.string(),
-  items: z3.array(SelectItem.ref),
-  value: reactive(z3.string().optional())
+var selectProps = z2.object({
+  name: z2.string(),
+  items: z2.array(SelectItem.ref),
+  value: reactive(z2.string().optional())
 });
 function optionsOf(items) {
   return (Array.isArray(items) ? items : []).filter((i) => isElementNode(i) && i.typeName === "SelectItem").map((i) => {
@@ -11934,13 +11924,13 @@ var Select = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var sliderProps = z3.object({
-  name: z3.string(),
-  min: z3.number().optional(),
-  max: z3.number().optional(),
-  step: z3.number().optional(),
-  value: reactive(z3.number().optional()),
-  label: z3.string().optional()
+var sliderProps = z2.object({
+  name: z2.string(),
+  min: z2.number().optional(),
+  max: z2.number().optional(),
+  step: z2.number().optional(),
+  value: reactive(z2.number().optional()),
+  label: z2.string().optional()
 });
 function num(value, fallback) {
   const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
@@ -12004,9 +11994,9 @@ var Slider = defineComponent2({
 });
 var Stack$1 = defineComponent2({
   name: "Stack",
-  props: z3.object({
-    children: z3.array(z3.any()),
-    direction: z3.enum(["row", "column"]).optional()
+  props: z2.object({
+    children: z2.array(z2.any()),
+    direction: z2.enum(["row", "column"]).optional()
   }),
   description: "Lays out children in a column (default) or a row; use it as the root and to group things side by side.",
   component: {
@@ -12031,9 +12021,9 @@ var Stack$1 = defineComponent2({
 });
 var Col = defineComponent2({
   name: "Col",
-  props: z3.object({
-    label: z3.string(),
-    data: z3.array(z3.any()).optional()
+  props: z2.object({
+    label: z2.string(),
+    data: z2.array(z2.any()).optional()
   }),
   description: "One Table column: a header label and its cell values, top to bottom.",
   component: {
@@ -12050,7 +12040,7 @@ var Col = defineComponent2({
     }
   }
 });
-var tableProps = z3.object({ columns: z3.array(Col.ref) });
+var tableProps = z2.object({ columns: z2.array(Col.ref) });
 function cellValue(value) {
   if (value == null) return null;
   if (isElementNode(value) || typeof value === "string" || typeof value === "number") return value;
@@ -12130,9 +12120,9 @@ var Table = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var tagProps = z3.object({
-  text: z3.string(),
-  color: z3.enum([
+var tagProps = z2.object({
+  text: z2.string(),
+  color: z2.enum([
     "gray",
     "green",
     "red"
@@ -12166,9 +12156,9 @@ var Tag = defineComponent2({
 });
 var Text = defineComponent2({
   name: "Text",
-  props: z3.object({
-    text: z3.string(),
-    variant: z3.enum(["body", "heading"]).optional()
+  props: z2.object({
+    text: z2.string(),
+    variant: z2.enum(["body", "heading"]).optional()
   }),
   description: 'A run of text; use variant "heading" for a title and "body" (default) for prose.',
   component: {
@@ -12196,10 +12186,10 @@ var Text = defineComponent2({
     }
   }
 });
-var timerProps = z3.object({
-  seconds: z3.number(),
+var timerProps = z2.object({
+  seconds: z2.number(),
   action: action(),
-  running: z3.boolean().optional()
+  running: z2.boolean().optional()
 });
 var SHORTEST_MS = 1e3 / 60;
 function interval(seconds) {
@@ -12257,10 +12247,10 @@ var Timer = defineComponent2({
     node: (inst) => inst.el
   }
 });
-var toggleProps = z3.object({
-  name: z3.string(),
-  label: z3.string(),
-  value: reactive(z3.boolean().optional()),
+var toggleProps = z2.object({
+  name: z2.string(),
+  label: z2.string(),
+  value: reactive(z2.boolean().optional()),
   onSwitch: action().optional()
 });
 var isOn = (value) => value === true || value === "true";
@@ -12317,7 +12307,7 @@ var Toggle = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var children = () => z3.array(uiChildUnion());
+var children = () => z2.array(uiChildUnion());
 var Stack = slotted(Stack$1, { children });
 var Card = slotted(Card$1, { children: () => children().optional() });
 var Form = slotted(Form$1, { children });
@@ -12433,7 +12423,7 @@ var scenePromptLibrary = createLibrary2(definition).extend({ components: { remov
   "Sketch",
   "Photo"
 ] } });
-var VERSION = "0.0.0";
+var VERSION = "0.2.0";
 export {
   Arrow,
   Arrow3D,
