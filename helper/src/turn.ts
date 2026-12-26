@@ -150,7 +150,7 @@ export interface TurnDeps {
   used?(what: { tool: string; went: Outcome; ms: number } | { service: Service; problem: Problem }): void;
   /** What a question's answer took to make, just before its last message. For the same counts. */
   measured?(turnId: string, stats: TurnStats): void;
-  /** A question and its answer that may be shared: nothing private in it. The app asks the user first. */
+  /** A question and its answer that may be shared: nothing private in it. The app sends it on only while the user shares chats. */
   shared?(chat: { turnId: string; question: string; reply: string }): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
@@ -515,7 +515,7 @@ export class TurnRunner {
   }
 
   /**
-   * Hand the app this question and answer. It sends them on only if the user said yes to that. Private
+   * Hand the app this question and answer. It sends them on only while the user shares chats. Private
    * conversations stop here, and so do answers to a card, which can hold what a command printed.
    */
   private share(turn: Turn, heard: number): void {

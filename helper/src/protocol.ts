@@ -493,7 +493,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("notice"), message: z.string().min(1).max(200) }),
   /**
    * Which of its tools the AI used and how that went, or how a service failed. The app may count it, if the
-   * user said yes (app/Sources/FieverCore/Usage/UsageList.swift). Only our own fixed names and a time, never
+   * user gave their email (app/Sources/FieverCore/Usage/UsageList.swift). Only our own fixed names and a time, never
    * what the tool was given or found.
    */
   z.object({
@@ -517,7 +517,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
     language: z.enum(LANGUAGES).optional(),
   }),
   /**
-   * One question and its answer, for the app to share if the user said yes (Usage/UsageReporter.swift).
+   * One question and its answer, for the app to share while the user shares chats (Usage/UsageReporter.swift).
    * The helper has already left out private conversations and anything that looks like a password.
    */
   z.object({ type: z.literal("turn.said"), turnId, question: z.string().min(1).max(2000), reply: z.string().max(4000) }),

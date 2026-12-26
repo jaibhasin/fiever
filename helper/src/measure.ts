@@ -2,7 +2,7 @@
  * What one answer took to make, for the app's counts (app/Sources/FieverCore/Usage/UsageList.swift).
  *
  * Where it fits: turn.ts fills in the numbers while it answers, and sends them just before the turn's
- * last message. They go to the app and no further. Only if the user said yes does the app count them,
+ * last message. They go to the app and no further. Only if the user gave their email does the app count them,
  * rounded down, and never with a word of the question or the answer.
  */
 
