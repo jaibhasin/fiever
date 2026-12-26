@@ -182,10 +182,12 @@ export class WidgetKeeper {
       const start = await look(widget.program, widget.state);
       const isTurn = start.waits !== undefined;
       let [now, asked] = [start, undefined as string | undefined];
+      let onlyFilled = acts.length > 0;
       for (const { verb, text } of acts) {
         let state: State;
         if (verb === "press") {
           const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+          onlyFilled &&= lines.every((line) => /^\$\w+\s*=/.test(line));
           const done = await press(widget.program, now.state, lines);
           [state, asked] = [done.state, done.asked.at(-1) ?? asked];
         } else {
@@ -200,6 +202,8 @@ export class WidgetKeeper {
         now = await look(widget.program, state);
         if (isTurn && now.waits === undefined) break; // the turn is over, so the rest isn't Fiever's to do
       }
+      // Saved like this, Fiever would be asked again for the press, and would then think of other words for the field.
+      if (isTurn && onlyFilled && now.waits !== undefined) throw new Error("You only filled in a field, and it is still your turn. Send it again in one go: the same value, and right after it what to press.");
       if (!isWanted()) return undefined;
       // The user, or a clock in it, changed something in this very moment: look again, so that isn't lost.
       const newest = this.store.get(id);

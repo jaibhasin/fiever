@@ -102,25 +102,29 @@ Say one short sentence with it. Never say that something is in a widget unless y
  */
 export const PARTNER_GUIDE = `You are Fiever, a helper on the user's Mac. You take part in a widget that you wrote for them, and it asks you now. Look at what is in it, think about what is best, and do your part with the tool act. The widget does the rest by its own rules. Do only what you are asked now, and write nothing besides.`;
 
-const steps = {
+const pressIt = { type: "string", description: "The name of something that can be pressed now, or its number, such as #3, when several have the same name." };
+const fill = {
   type: "array",
-  description: "What you do in it, in order, as the user would. If one step isn't allowed, none of them count.",
+  description: "The fields to fill in right before the press, if it needs any.",
   items: {
     type: "object",
-    properties: {
-      press: { type: "string", description: "Press this: the name of something that can be pressed now, or its number, such as #3, when several have the same name." },
-      field: { type: "string", description: "Or fill in this field, such as $draft." },
-      value: { type: ["string", "number", "boolean"], description: "What goes into the field." },
-    },
+    properties: { field: { type: "string", description: "Such as $draft." }, value: { type: ["string", "number", "boolean"] } },
+    required: ["field", "value"],
     additionalProperties: false,
   },
 };
+/** One step is a press together with what it needs, so a field can't be filled in now and sent with other words later. */
+const steps = (required: string[]) => ({
+  type: "array",
+  description: "What you do in it, in order, as the user would. If one step isn't allowed, none of them count.",
+  items: { type: "object", properties: { fill, press: pressIt }, required, additionalProperties: false },
+});
 const say = { type: "string", description: "Only if they need an answer in words: at most two short sentences, spoken aloud, in the language of the widget. Normally left out, because you act in silence." };
 /** Its turn: only what is on the page, so there is no way round the rules. */
 export const TURN_TOOL: Tool = {
   name: "act",
   description: "Take your turn in the widget. You can only press and fill in, like the user.",
-  parameters: { type: "object", properties: { steps, say }, required: ["steps"], additionalProperties: false },
+  parameters: { type: "object", properties: { steps: steps(["press"]), say }, required: ["steps"], additionalProperties: false },
 };
 /** Help that the user asked for with a button. */
 export const HELP_TOOL: Tool = {
@@ -129,7 +133,7 @@ export const HELP_TOOL: Tool = {
   parameters: {
     type: "object",
     properties: {
-      steps,
+      steps: steps([]), // to put something in a field for them can be all the help they want
       change: { type: "array", items: { type: "string" }, description: `Actions in the program's language and names, in order, such as @Set($n, $n + 1). ${CHANGES}` },
       say,
     },

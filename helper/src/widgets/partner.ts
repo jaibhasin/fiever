@@ -35,7 +35,8 @@ const MOST_IN_A_ROW = 10;
 const LIMIT_MS = 45_000;
 
 /** What the AI gives the tool. Its words are for the voice, so they stay short. */
-const Step = z.union([z.object({ field: z.string().regex(/^\$?\w+$/), value: z.union([z.string(), z.number(), z.boolean()]) }), z.object({ press: z.string().min(1) })]);
+const Fill = z.object({ field: z.string().regex(/^\$?\w+$/), value: z.union([z.string(), z.number(), z.boolean()]) });
+const Step = z.object({ fill: z.array(Fill).default([]), press: z.string().trim().default("") });
 const Act = z.object({ steps: z.array(Step).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
 
 class TooLate extends Error {}
@@ -157,7 +158,7 @@ export class Partner {
       for (let n = 1; ; n++) {
         const { text, asked: calls } = await this.read(system, messages, tool, signal);
         const act = Act.safeParse(calls?.calls[0]?.input).data;
-        const problem = act ? await this.carryOut(id, isTurn, act, signal) : "Use the tool act, once. Each step is a press, or a field with its value.";
+        const problem = act ? await this.carryOut(id, isTurn, act, signal) : "Use the tool act, once. Each step is a press, with the fields to fill in before it.";
         if (problem === undefined) return act!.say;
         if (n === MOST_TRIES) throw new NotAllowed();
         const now = this.keeper.get(id)!;
@@ -187,7 +188,7 @@ export class Partner {
   /** Gives what was wrong, for the AI, or nothing when it counts. */
   private async carryOut(id: string, isTurn: boolean, { steps, change, say }: z.infer<typeof Act>, signal: AbortSignal): Promise<string | undefined> {
     const acts = [
-      ...(steps.length > 0 ? [{ verb: "press" as const, text: steps.map(asLine).join("\n") }] : []),
+      ...(steps.some((step) => asLines(step).length > 0) ? [{ verb: "press" as const, text: steps.flatMap(asLines).join("\n") }] : []),
       ...(change.length > 0 ? [{ verb: "do" as const, text: change.join("\n") }] : []),
     ];
     if (acts.length === 0) {
@@ -205,8 +206,11 @@ export class Partner {
   }
 }
 
-/** As a line of a press block, which is what keeper.ts takes. */
-const asLine = (step: z.infer<typeof Step>) => ("press" in step ? step.press : `$${step.field.replace(/^\$/, "")} = ${JSON.stringify(step.value)}`);
+/** As the lines of a press block, which is what keeper.ts takes: first the fields, then the press. */
+const asLines = ({ fill, press }: z.infer<typeof Step>) => [
+  ...fill.map(({ field, value }) => `$${field.replace(/^\$/, "")} = ${JSON.stringify(value)}`),
+  ...(press ? [press] : []),
+];
 
 /** Short, because it stands in the widget beside "Try again". */
 function reason(error: unknown): string {

@@ -34,7 +34,7 @@ hint = Button("Tip", @ToAssistant("Give a tip in words."))`;
 const PACK_FIRST = '@Set($tasks, @Each([2, 0, 1], "i", $tasks[i]))';
 
 /** What the AI gives the tool, or only text. */
-type Act = { steps?: ({ press: string } | { field: string; value: unknown })[]; change?: string[]; say?: string };
+type Act = { steps?: { fill?: { field: string; value: unknown }[]; press?: string }[]; change?: string[]; say?: string };
 type Answer = string | Act;
 type Step = Answer | Error | Promise<Answer>;
 const call = (input: Act): ToolCalls => ({ calls: [{ id: "c1", name: "act", input }], replay: [] });
@@ -138,12 +138,27 @@ describe("Fiever's turn", () => {
     expect(t.saved().state).toEqual({ $taken: ["me", "Fiever", "", ""], $turn: "me" });
   });
 
-  it("only says the words that come with its last step", async () => {
-    const program = 'root = Card("x", [form, y])\n$l = []\n$d = ""\n$mine = true\nform = Stack([Input("d", "Write", $d), Button("Add", $d == "" ? Action([]) : Action([@Set($l, @Concat($l, $d)), @Reset($d), @Set($mine, false)]))], "row")\ny = Timer(0, @ToAssistant("Write one."), $mine)';
-    const t = setup(program, {}, { steps: [{ field: "$d", value: "Hi" }], say: "Now I'll add it." }, press("Add"));
+  const WRITE = 'root = Card("x", [form, y])\n$l = []\n$d = ""\n$mine = true\nform = Stack([Input("d", "Write", $d), Button("Add", $d == "" ? Action([]) : Action([@Set($l, @Concat($l, $d)), @Reset($d), @Set($mine, false)]))], "row")\ny = Timer(0, @ToAssistant("Write one."), $mine)';
+  const hi = { field: "$d", value: "Hi" };
+
+  it("fills in and presses in one step, with the same words", async () => {
+    // Filled in only: it hears that this isn't enough, with its own words still in front of it, and nothing is saved.
+    const t = setup(WRITE, {}, { steps: [{ fill: [hi] }], say: "Now I'll add it." }, { steps: [{ fill: [hi], press: "Add" }] });
     await t.partner.asked(t.id, "Write one.");
-    expect(t.saved().state).toMatchObject({ $l: ["Hi"], $d: "", $mine: false });
-    expect(t.said).toEqual([]);
+    expect(t.calls).toHaveLength(2);
+    expect(asks(t.calls[1]!)).toContain("the same value, and right after it what to press");
+    expect(asks(t.calls[1]!)).toContain('$d = ""');
+    expect(t.saved().state).toEqual({ $l: ["Hi"], $mine: false });
+    expect(t.said).toEqual([]); // only words that come with a step that counted
+    // The tool says so too: a step of a turn always has a press.
+    expect(t.calls[0]!.tools).toMatchObject([{ parameters: { properties: { steps: { items: { required: ["press"] } } } } }]);
+  });
+
+  it("only fills in when that is all its turn needs", async () => {
+    const t = setup('root = Card("x", [Input("d", "Write", $d), y])\n$d = ""\ny = Timer(0, @ToAssistant("Write one."), $d == "")', {}, { steps: [{ fill: [hi] }] });
+    await t.partner.asked(t.id, "Write one.");
+    expect(t.saved().state).toEqual({ $d: "Hi" });
+    expect(t.calls).toHaveLength(1);
   });
 
   it("goes on while the program still waits, but not for ever", async () => {
@@ -287,7 +302,7 @@ describe("help from a button in the widget", () => {
   });
 
   it("can use the controls, and can answer in words", async () => {
-    const t = setup(TASKS, {}, { steps: [{ field: "$draft", value: 'Rest "well"' }, { press: "Add" }] }, { say: "Do the shortest one first." });
+    const t = setup(TASKS, {}, { steps: [{ fill: [{ field: "$draft", value: 'Rest "well"' }], press: "Add" }] }, { say: "Do the shortest one first." });
     await t.partner.asked(t.id, "Add what is missing.");
     expect((t.saved().state.$tasks as { text: string }[]).at(-1)).toEqual({ id: 4, text: 'Rest "well"' });
     await t.partner.asked(t.id, "Give a tip in words.");
