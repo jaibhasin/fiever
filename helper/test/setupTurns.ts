@@ -53,11 +53,15 @@ export function setupTurns(widgets?: (send: (message: HelperMessage) => void) =>
     await runner.end(id);
     return calls.at(-1)!;
   };
+  /** Words that are ready, as after a widget.say. */
+  const tell = async (did: string, text: string) => {
+    await runner.say(`turn-${++turns}`, did, text);
+  };
   const tap = async (did: string, ...replies: Answer[]) => {
     answers = replies;
     await runner.played(`turn-${++turns}`, did);
     return calls.at(-1)!;
   };
   const spoken = () => sent.flatMap((m) => (m.type === "turn.speechEnd" ? [m.text] : []));
-  return { runner, keeper: keeper!, say, tap, sent, calls, saved, learned, spoken };
+  return { runner, keeper: keeper!, say, tap, tell, sent, calls, saved, learned, spoken };
 }

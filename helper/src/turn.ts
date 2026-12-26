@@ -74,6 +74,7 @@ import type { DownloadPhoto, FindSightPhoto } from "./photos.ts";
 import type { SpeechToText, SttSession, TextToSpeech } from "./speech/types.ts";
 import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
+import { SentenceSplitter } from "./sentences.ts";
 import type { WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
@@ -104,7 +105,7 @@ export const MAX_OPENINGS = 2;
 export const MAX_REPAIRS = 2;
 const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
 const REPAIR = (wrong: string[]) =>
-  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again with only the lines that change. The user doesn't know about this, so say nothing.]`;
+  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again. In a widget block, only the lines that change. A block that isn't named here has worked, so don't repeat it. The user doesn't know about this, so say nothing.]`;
 const NOT_REPAIRED = (wrong: string[]) =>
   `[It still isn't right:\n${list(wrong)}\nLeave it now. Tell the user in one short spoken sentence, in plain words, what doesn't work yet. Write no block.]`;
 
@@ -216,6 +217,8 @@ interface Turn {
   play?: string;
   /** The widget whose microphone was pressed, so these words are for it. */
   spokenTo?: string;
+  /** These words are to be said, so the model isn't asked. */
+  words?: string;
   /** What this answer does with the user's widgets. */
   widgets?: WidgetAnswer;
   /** The line to speak while the answer is planned, if this question gets one. See opening.ts. */
@@ -340,6 +343,16 @@ export class TurnRunner {
     const turn = this.live;
     if (turn?.id !== turnId) return;
     turn.play = did;
+    await this.end(turnId);
+  }
+
+  /** Say words that are ready: what Fiever has to tell about a widget (widgets/partner.ts). No AI is asked. */
+  async say(turnId: string, did: string, text: string): Promise<void> {
+    this.start(turnId, undefined, did);
+    const turn = this.live;
+    if (turn?.id !== turnId) return;
+    turn.play = did;
+    turn.words = text;
     await this.end(turnId);
   }
 
@@ -591,7 +604,7 @@ export class TurnRunner {
 
     // Pick the services once, so changing Settings mid-answer can't mix two voices or models.
     const voice = this.deps.tts();
-    const lines = this.writeLines(turn, this.deps.model(), this.deps.modelService());
+    const lines = turn.words ? linesOf(sentencesOf(turn.words)) : await this.writeLines(turn, this.deps.model(), this.deps.modelService());
     await this.speakLines(turn, voice, lines);
 
     // The opening line was written apart, so it alone is no answer.
@@ -636,7 +649,7 @@ export class TurnRunner {
       return { type: "turn.failed", turnId: turn.id, message: "I couldn't see the screen for the next step." };
     }
     turn.question = guide.noteForStep(soFar);
-    const lines = this.writeLines(turn, this.deps.model(), this.deps.modelService());
+    const lines = await this.writeLines(turn, this.deps.model(), this.deps.modelService());
     await this.speakLines(turn, voice, lines);
     if (turn.lines.length === 0) throw new Error("the model wrote nothing");
     return { type: "turn.done", turnId: turn.id };
@@ -682,7 +695,7 @@ export class TurnRunner {
    *
    *   "Let me check." + search ──▶ results ──▶ "The big story is..." + cards ──▶ done
    */
-  private writeLines(turn: Turn, model: ChatModel, service: Service): AsyncIterator<string> {
+  private async writeLines(turn: Turn, model: ChatModel, service: Service): Promise<AsyncIterator<string>> {
     // The history keeps just the words. Answers that drew something say so, or the model would
     // think it only ever talks, and copy that.
     // A walkthrough step needs only its own note and the new picture: no old talk, so it is quick.
@@ -696,7 +709,8 @@ export class TurnRunner {
     // The groups that come with this question, and what the model should know of the user's widgets.
     const { abilities } = this.deps;
     const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
-    const known = turn.card || turn.walk ? undefined : this.deps.widgets?.note(turn.question, turn.spokenTo);
+    const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question, turn.spokenTo);
+    turn.stop.signal.throwIfAborted();
     const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Set()));
     const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
     if (turn.walk) {
@@ -1059,6 +1073,11 @@ function drewNote(drew: boolean, heard: number, penLines: number[] = []): string
 // ── Small tools for streams ────────────────────────────────────────────────────────────────────
 
 /** Lines that are already known, as the iterator speakLines() reads. */
+function sentencesOf(text: string): string[] {
+  const splitter = new SentenceSplitter();
+  return [...splitter.push(text), ...splitter.flush()];
+}
+
 function linesOf(lines: string[]): AsyncIterator<string> {
   let next = 0;
   return {
