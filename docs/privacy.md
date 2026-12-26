@@ -58,9 +58,10 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 
 ## What you share with the developer
 
-Only if you say yes. Fiever asks once for your email, when it is set up. **Continue** shares your email, your chats and how you use
-Fiever with its developer. Closing the window instead shares nothing, and Fiever works the same. **Settings > General > Privacy**
-has the switch. A build without a key in `packaging/usage-key` has nowhere to send anything, so it never asks.
+Fiever asks once for your email, when it is set up. **Continue** shares your email, your chats and how you use Fiever with its
+developer, and the page says so. Closing the window instead shares nothing, and Fiever works the same. To stop sharing chats, switch
+off **Share chats** in Settings > General. The counts go on, without your words, and have no switch. A build without a key in
+`packaging/usage-key` has nowhere to send anything, so it never asks.
 
 - **Your chats:** what you ask and what Fiever answers, with the AI model and the time. An answer can describe what was on your screen.
 - **Your email:** only if you typed it in. It is kept with what you share, so the developer can see whose it is and write to you.
@@ -80,15 +81,15 @@ has the switch. A build without a key in `packaging/usage-key` has nowhere to se
 | Ratings | Now and then Fiever asks “How was that?”. Only the button and the kind of answer are shared. |
 | Problems | When a service or a part of Fiever stops working. |
 
-- **Setup comes before the question,** so how long it took waits on your Mac. A yes sends it once. A no deletes it.
-- **"How was that?"** comes only if you share: never on the first day, at most once every three days, and it goes away by itself.
+- **Setup comes before the email page,** so how long it took waits on your Mac. **Continue** sends it once. Closing the page deletes it.
+- **"How was that?"** comes only if you gave your email: never on the first day, at most once every three days, and it goes away by itself.
 - **Everything shared** has Fiever's version, your macOS version, and a random number made on your Mac, so the days add up. With an
   email, that number belongs to it. Counts tell only the hour.
 - **The numbers in counts are rounded down** to a few wide steps, and anything rare is called "other".
 - **It goes to** [PostHog](https://posthog.com) in the EU. As with any website, your internet address reaches PostHog with the request.
   Fiever asks it not to look up where that is, and the project is set not to keep it.
-- **Switching it off** stops it at once and deletes your email and the random number from your Mac. What was already shared stays in
-  PostHog until the developer deletes it. To ask for that, open an issue on GitHub, without your email in it.
+- **Switching off chats** works at once, also for a chat that is still waiting to be sent. What was already shared stays in PostHog until
+  the developer deletes it. To ask for that, open an issue on GitHub, without your email in it.
 
 The whole list, exactly as it is in `app/Sources/FieverCore/Usage/UsageList.swift`. No other count can be sent, and a test
 checks that it is the same here:

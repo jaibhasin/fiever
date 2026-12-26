@@ -456,7 +456,7 @@ AI's instructions.
   job ends.
 - **Conversations are saved** on this Mac only: the last 1,000 questions and the lines really spoken, in one file only
   your Mac account can read. They never go to an AI from there, and logs still hold no words. Chats are shared with
-  the developer only after a yes ([privacy.md](privacy.md#what-you-share-with-the-developer)).
+  the developer only if you give your email, until you turn that off in Settings ([privacy.md](privacy.md#what-you-share-with-the-developer)).
 - Audio goes to Sarvam, snapshots and text go to OpenAI or Anthropic, spoken lines go to Fish Audio,
   and search queries go to Brave.
 - API keys are typed in Settings, checked with their service, and kept in the macOS Keychain. During development they can also come from the project's

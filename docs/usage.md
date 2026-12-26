@@ -11,10 +11,10 @@ Three words PostHog uses: an **event** is one count, such as `asked something`. 
 ## Reading chats
 
 - **All of them:** Activity, event `chatted`. Add the columns `question`, `answer` and `model`.
-- **One person's:** People, then their email. Their chats and counts are on one page. Someone who switched sharing on in Settings gave no
-  email, so they have no page, only the random number in `distinct_id`.
+- **One person's:** People, then their email. Their chats and counts are on one page. Someone who turned chats
+  off in Settings has only counts from then on.
 - **Someone asks to be deleted:** open them under People and delete the person **with their events**.
-- Private conversations never arrive, so `chatted` is always lower than `asked something`.
+- Private conversations never arrive, and some people turn chats off, so `chatted` is always lower than `asked something`.
 
 ## 1. Do people stay?
 
@@ -37,7 +37,7 @@ If people leave after the first day, look at dashboards 2 and 3 before building 
 | How many skip the screen permission? | Trends, `finished setup`, broken down by `sees_screen` |
 
 These are only people who finished and gave an email. Nobody who gave up is in here, because nothing is sent before that. To
-see how many gave up or said no, compare the number of `finished setup` with the number of downloads on the website.
+see how many gave up or closed the email page, compare the number of `finished setup` with the number of downloads on the website.
 
 ## 3. Are the answers good?
 
@@ -93,7 +93,6 @@ stopped`, so a bad version doesn't go unnoticed.
   the question and one for about every second question's feature. Each shared chat is one more. So that is about 600 very active people.
 - **Fewer requests, not fewer counts.** The app waits half a minute and sends what it has in one request. PostHog bills by event.
 - **Small numbers mislead.** Under about 30 people, one of them can turn a chart around.
-- **These are the people who said yes.** They may like Fiever more than the others do.
-- **Only people with an email have a profile.** PostHog can't put the others in cohorts, and its Lifecycle insight leaves them out.
+- **These are the people who gave their email.** They may like Fiever more than the others do.
 - **Watching along and playing in 3D** count here too once they are in: their tools show as `other` until they get a name in
   `usageFeature(ofTool:)`.
