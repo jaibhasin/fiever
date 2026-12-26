@@ -333,7 +333,7 @@ describe("help from a button in the widget", () => {
   it("doesn't invent names", async () => {
     const t = setup(TASKS, {}, change("@Set($taks, [])"), change(PACK_FIRST));
     await t.partner.asked(t.id, "Put the tasks in the best order.");
-    expect(asks(t.calls[1]!)).toContain("There is no $taks in it.");
+    expect(asks(t.calls[1]!)).toContain("There is no $taks in the program");
     expect(t.saved().state).not.toHaveProperty("$taks");
   });
 });

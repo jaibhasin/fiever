@@ -206,8 +206,6 @@ export class WidgetKeeper {
     if (live.waits !== undefined) throw new Error("It is your turn in it, so you can only press what is on the page. Write a press block.");
     const before = live.state;
     const state = await act(program, before, asOneAction(action));
-    const unknown = Object.keys(state).find((name) => !(name in before));
-    if (unknown) throw new Error(`There is no ${unknown} in it.`);
     const problems = listProblems(before, state, action);
     if (problems.length > 0) throw new Error(`${problems.join(" ")} Nothing was changed.`);
     await live.put(state);
