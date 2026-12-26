@@ -404,3 +404,9 @@ export class ReplySplitter {
     }
   }
 }
+
+/** Of words that are meant for the voice only, what can be said. Code in them is left out, as in an answer. */
+export function spokenWords(text: string): string {
+  const splitter = new ReplySplitter();
+  return [...splitter.push(text), ...splitter.flush()].flatMap((part) => ("say" in part ? [part.say] : [])).join(" ");
+}

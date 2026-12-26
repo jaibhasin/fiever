@@ -73,9 +73,8 @@ const asks = ({ messages }: { messages: ChatMessage[] }) => {
 };
 /** An answer that comes when the test says so. */
 function later() {
-  let give!: (answer: Answer) => void;
-  const answer = new Promise<Answer>((resolve) => (give = resolve));
-  return { answer, give };
+  const { promise, resolve, reject } = Promise.withResolvers<Answer>();
+  return { answer: promise, give: resolve, fail: reject };
 }
 
 const HIS_TURN = { $taken: ["me", "", "", ""], $turn: "Fiever" };
@@ -283,6 +282,14 @@ describe("when it goes wrong", () => {
     expect(t.saved().waiting).toBeUndefined();
   });
 
+  it('opens the widget again when "Try again" comes too late', async () => {
+    const t = setup(PLACES, { $taken: ["", "", "", ""], $turn: "me" });
+    t.keeper.openById(t.id);
+    await t.partner.retry(t.id);
+    expect(t.calls).toEqual([]);
+    expect(t.shown()).toHaveLength(2); // the page locked itself with the press, and waits for this
+  });
+
   it("after a button that asks for help, the user can go on without it", async () => {
     const t = setup(TASKS, {}, new Error("x"));
     t.keeper.openById(t.id);
@@ -291,11 +298,23 @@ describe("when it goes wrong", () => {
   });
 });
 
-it("a move that can't be saved doesn't take the helper down", async () => {
-  const t = setup(PLACES, HIS_TURN, press("Place 2"));
-  rmSync(folder, { recursive: true });
-  await expect(t.partner.asked(t.id, "Take a free place.")).resolves.toBeUndefined();
-  expect(t.partner.isThinking(t.id)).toBe(false);
+describe("when nothing can be saved, because the disk is full, say", () => {
+  it.each([
+    ["it didn't work", new Error("x"), { locked: false, failed: "That didn't work." }],
+    ["it asks for help, and gets words", { say: "Start small." }, undefined],
+  ])("the widget doesn't stay locked, and the helper goes on: %s", async (_, step, waiting) => {
+    const answer = later();
+    const t = setup(TASKS, {}, answer.answer);
+    t.keeper.openById(t.id);
+    const over = t.partner.asked(t.id, "Give a tip in words.");
+    await vi.waitFor(() => expect(t.calls).toHaveLength(1));
+    rmSync(folder, { recursive: true });
+    if (step instanceof Error) answer.fail(step);
+    else answer.give(step);
+    await expect(over).resolves.toBeUndefined();
+    expect(t.partner.isThinking(t.id)).toBe(false);
+    expect(t.shown().at(-1)!.waiting).toEqual(waiting);
+  });
 });
 
 describe("help from a button in the widget", () => {
@@ -326,6 +345,13 @@ describe("help from a button in the widget", () => {
     const t = setup(TASKS, {}, { steps: [{ fill: [{ control: "New task", value: 'Rest "well"' }], press: "Add" }] }, { say: "Do the shortest one first." });
     await t.partner.asked(t.id, "Add what is missing.");
     expect((t.saved().state.$tasks as { text: string }[]).at(-1)).toEqual({ id: 4, text: 'Rest "well"' });
+    await t.partner.asked(t.id, "Give a tip in words.");
+    expect(t.said).toEqual(["W|Give a tip in words.|Do the shortest one first."]);
+  });
+
+  it("never has code read aloud", async () => {
+    const t = setup(TASKS, {}, { say: 'Do the shortest one first. @Set($tasks, [{id: 1, text: "Call"}])' }, { say: "$tasks = []" });
+    await t.partner.asked(t.id, "Give a tip in words.");
     await t.partner.asked(t.id, "Give a tip in words.");
     expect(t.said).toEqual(["W|Give a tip in words.|Do the shortest one first."]);
   });

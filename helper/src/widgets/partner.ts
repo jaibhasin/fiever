@@ -21,6 +21,7 @@
 import { z } from "zod";
 import { messageFor, ServiceError } from "../errors.ts";
 import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../models/types.ts";
+import { spokenWords } from "../reply.ts";
 import { unlessAborted } from "../streams.ts";
 import { HELP_TOOL, PARTNER_GUIDE, TURN_TOOL } from "./guide.ts";
 import type { Act, WidgetKeeper } from "./keeper.ts";
@@ -84,7 +85,7 @@ export class Partner {
   /** The user pressed "Try again". */
   async retry(id: string): Promise<void> {
     const widget = this.keeper.get(id);
-    if (!widget?.waiting) return;
+    if (!widget?.waiting) return this.keeper.wait(id, undefined); // the page is locked since the press, so open it
     // After it failed, the user could go on. If it isn't Fiever's turn any more, there is nothing left to try.
     if (widget.waiting.turn && (await waitsIn(widget)) === undefined) return this.keeper.wait(id, undefined);
     await this.go(id, widget.waiting.words);
@@ -117,6 +118,7 @@ export class Partner {
     if (this.busy.has(id) || !this.keeper.get(id)) return;
     const stop = new AbortController();
     this.busy.set(id, stop);
+    let isDone = false;
     let said = ""; // only the last words count: "now I'll press it" is no news for anybody
     try {
       let asked: string | undefined = words;
@@ -127,18 +129,19 @@ export class Partner {
         const startedAt = performance.now();
         const answer = await this.think(id, asked, stop.signal);
         this.options.log?.("widget answered", performance.now() - startedAt);
-        said = answer;
+        said = spokenWords(answer);
         const widget = this.keeper.get(id);
         asked = widget && (await waitsIn(widget));
       }
       if (stop.signal.aborted) return;
       this.busy.delete(id);
+      isDone = true;
       this.keeper.wait(id, undefined);
     } catch (error) {
       if (stop.signal.aborted) return; // dropped: whoever did it has cleaned up
+      if (isDone) throw error; // it worked, so there is nothing to try again
       this.busy.delete(id);
-      const waiting = this.keeper.get(id)?.waiting;
-      if (waiting) this.keeper.wait(id, { ...waiting, failed: reason(error) });
+      this.keeper.wait(id, { words, turn: false, ...this.keeper.get(id)?.waiting, failed: reason(error) });
       this.options.log?.("widget answer failed", 0);
     }
     const name = this.keeper.get(id)?.name;

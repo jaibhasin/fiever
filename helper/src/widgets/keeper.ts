@@ -159,8 +159,13 @@ export class WidgetKeeper {
     const widget = this.store.get(id);
     if (!widget) return;
     const { waiting: _, ...rest } = widget;
-    const saved = this.store.save(waiting ? { ...rest, waiting } : rest);
-    if (this.open.has(id)) this.show({ ...saved, state: {} }); // what is in it stays as it is
+    const next = waiting ? { ...rest, waiting } : rest;
+    try {
+      this.store.save(next);
+    } finally {
+      // Also when the disk is full: a page that hears nothing would stay locked. What is in it stays as it is.
+      if (this.open.has(id)) this.show({ ...next, state: {} });
+    }
   }
 
   /**
