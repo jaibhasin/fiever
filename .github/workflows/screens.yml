@@ -49,6 +49,7 @@ jobs:
           retention-days: 7
 
   # Makes widgets, uses them, puts them away and brings them back, with a check after every step (dev/widgets.mjs).
+  # Then Fiever takes part in some (dev/partner.mjs).
   widgets:
     name: Make and use widgets
     runs-on: ubuntu-24.04
@@ -74,6 +75,9 @@ jobs:
           nohup node dev/serve.mjs > /dev/null 2>&1 &
           sleep 2
           PRINT_SCREENS=1 node dev/widgets.mjs widgets
+      - name: Let Fiever take part, with pictures
+        if: always()
+        run: PRINT_SCREENS=1 node dev/partner.mjs widgets
       - name: Try the script for the real model, without a key
         run: node ../helper/dev/try-widgets.ts --dry
       - name: Film it

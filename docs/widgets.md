@@ -69,8 +69,8 @@ guide and wrote no widget, it hears so and writes it again, without a word to yo
 An AI that writes a game can get the game wrong. Three nets, in this order:
 
 1. **It must run.** The helper runs the program without a page and presses every button once. Unknown names,
-   a sum that fails, a timer nobody put on the page, a random start that stays empty: all of that has an exact
-   message, and the AI gets it back.
+   a `$name` that nothing sets, a sum that fails, a timer nobody put on the page, a random start that stays empty:
+   all of that has an exact message, and the AI gets it back.
 2. **It must pass its own checks.** The AI writes two to five with the widget: a starting state, what is
    tapped, and what must be true then. They are saved too, and run again whenever the widget changes.
 3. **You.** "That's not how a knight moves" goes to the AI together with the program and the state. It changes
@@ -87,8 +87,8 @@ Fiever (below).
 widget's window takes the keys when you click into a field, and only then. Escape, or a click anywhere else,
 gives them back. The app you were in stays the active one all the time.
 
-**Voice.** Hold the keys and say it. The AI uses the widget as you would,
-with the name of a button or a 3D part, or a value for a field:
+**Voice.** Hold the keys and say it. The AI uses the widget as you would, with the name of a button or a 3D part, or a
+value for a field:
 
     ```press To-do
     Add a task = "Buy milk"
@@ -180,4 +180,5 @@ with which the program asks.
 
 Try it with real answers: `cd helper && node dev/try-widgets.ts`, and with Fiever taking part:
 `node dev/try-partner.ts`. To count how often a wish becomes a working widget at once, before and after a change:
-`node dev/try-making.ts`.
+`node dev/try-making.ts`. GitHub uses widgets in a real browser for every change, without an AI:
+`panel/dev/widgets.mjs` and `panel/dev/partner.mjs`.
