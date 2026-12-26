@@ -2,7 +2,8 @@
  * The saved conversation: what the user said, and the words Fiever really spoke back.
  *
  * Where it fits: turn.ts reports each finished exchange here. The notch's home shows the list, so the
- * user can look back at it. One file, readable only by the user, and it never leaves this Mac:
+ * user can look back at it. One file, readable only by the user, and it is never sent anywhere (chats
+ * that the user shares go another way: `share` in turn.ts):
  *
  *   ~/Library/Application Support/Fiever/conversations/history.json
  *

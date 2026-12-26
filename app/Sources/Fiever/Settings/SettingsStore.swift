@@ -137,6 +137,26 @@ final class SettingsStore {
     didSet { defaults.set(try? JSONEncoder().encode(blockedApps), forKey: "blockedApps") }
   }
 
+  /// The first run began and its last page hasn't been reached, so it opens again at the next launch.
+  /// macOS makes the user reopen the app in the middle of it.
+  var setupIsOpen: Bool {
+    didSet { defaults.set(setupIsOpen, forKey: "setupIsOpen") }
+  }
+
+  /// Whether an email was given, and with it Fiever shares chats and how it is used (Usage/UsageReporter.swift).
+  /// Nil until the email page was answered or closed.
+  var sharesUsage: Bool? {
+    didSet { defaults.set(sharesUsage, forKey: "sharesUsage") }
+  }
+  /// Chats are part of that until the user turns them off in Settings > General. The counts go on without them.
+  var sharesChats: Bool {
+    didSet { defaults.set(sharesChats, forKey: "sharesChats") }
+  }
+  /// The email given with that yes. Nil without one.
+  var email: String? {
+    didSet { defaults.set(email, forKey: "email") }
+  }
+
   /// sampleKeys: only for the snapshot pictures (Snapshots.swift), with preferences of their own.
   init(defaults: UserDefaults = .standard, sampleKeys: ApiKeys? = nil) {
     self.defaults = defaults
@@ -147,6 +167,10 @@ final class SettingsStore {
     voiceId = VoiceChoice.with(id: defaults.string(forKey: "voice") ?? "").id
     city = cleanCity(defaults.string(forKey: "city") ?? "")
     learnsAboutMe = defaults.object(forKey: "learnsAboutMe") as? Bool ?? true
+    sharesUsage = defaults.object(forKey: "sharesUsage") as? Bool
+    sharesChats = defaults.object(forKey: "sharesChats") as? Bool ?? true
+    email = defaults.string(forKey: "email")
+    setupIsOpen = defaults.bool(forKey: "setupIsOpen")
     sharesScreen = defaults.object(forKey: "sharesScreen") as? Bool ?? true
     blockedApps =
       defaults.data(forKey: "blockedApps").flatMap { try? JSONDecoder().decode([BlockedApp].self, from: $0) }

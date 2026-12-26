@@ -63,5 +63,7 @@ export interface ChatModel {
      * no text comes. The turn's silence limit uses it, so a long tool input isn't taken for a dead line.
      */
     onActivity?: () => void;
+    /** Once for each finished request: the company's own measure of what it read, found in its cache, and wrote. */
+    onTokens?: (tokens: { read: number; saved: number; written: number }) => void;
   }): AsyncIterable<string | ToolCalls>;
 }

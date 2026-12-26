@@ -98,7 +98,7 @@ export function createAnthropicModel(
   } = {},
 ): ChatModel {
   return {
-    async *stream({ system, messages, tools, toolsOff, effort, signal, onActivity }) {
+    async *stream({ system, messages, tools, toolsOff, effort, signal, onActivity, onTokens }) {
       // An empty or whitespace-only key counts as missing. No client is built, so no request is made.
       if (!key || !key.trim()) throw new ServiceError("Anthropic", "missing_key");
       if (signal.aborted) return;
@@ -146,8 +146,15 @@ export function createAnthropicModel(
           { signal },
         );
         let askedForTools = false;
+        let [read, saved, written] = [0, 0, 0];
         for await (const event of stream) {
           onActivity?.();
+          if (event.type === "message_start") {
+            // What came from the cache, or was put into it, isn't part of input_tokens here.
+            const { input_tokens, cache_read_input_tokens, cache_creation_input_tokens } = event.message.usage;
+            saved = cache_read_input_tokens ?? 0;
+            read = input_tokens + saved + (cache_creation_input_tokens ?? 0);
+          } else if (event.type === "message_delta") written = event.usage.output_tokens; // the total so far
           if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
             askedForTools = true;
           } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
@@ -157,6 +164,7 @@ export function createAnthropicModel(
             yield "I can't help with that one.";
           }
         }
+        onTokens?.({ read, saved, written });
         if (askedForTools) {
           // The finished message holds every block exactly as Claude wrote it, thinking included.
           const calls = toToolCalls((await stream.finalMessage()).content);

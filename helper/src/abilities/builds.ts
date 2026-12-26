@@ -27,7 +27,7 @@ function problemText(error: unknown): string {
   if (!(error instanceof GitHubProblem)) throw error;
   switch (error.problem) {
     case "no_access":
-      return "Not done: Fiever can't read GitHub yet. The user can add a GITHUB_TOKEN to Fiever's .env file, or install GitHub's gh tool and sign in with gh auth login. Tell them in one short sentence.";
+      return "Not done: Fiever can't read GitHub yet. The user can install GitHub's gh tool and sign in with gh auth login. Tell them in one short sentence.";
     case "not_found":
       return "Not done: GitHub has no such repository, or it isn't visible to this account. Ask which repository they mean.";
     case "unavailable":

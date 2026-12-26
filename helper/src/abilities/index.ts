@@ -104,6 +104,7 @@ export async function runAbility(
   abilities: Ability<any>[],
   call: { name: string; input: unknown },
   context: AbilityContext,
+  onServiceError?: (error: ServiceError) => void,
 ): Promise<string> {
   const ability = abilities.find(({ name }) => name === call.name);
   if (!ability) return "Not done: there is no such tool.";
@@ -123,6 +124,7 @@ export async function runAbility(
     return await Promise.race([ability.run(checked.data, { ...context, signal }), stopped]);
   } catch (error) {
     context.signal.throwIfAborted(); // The user interrupted: end everything quietly.
+    if (error instanceof ServiceError) onServiceError?.(error);
     return `It failed: ${reasonFor(error, tooLate.aborted)} Tell the user in one short sentence.`;
   }
 }

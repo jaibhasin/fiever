@@ -15,6 +15,8 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
+  /// The user dragged inside a widget, which turns a 3D figure.
+  var onDragged: () -> Void = {}
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
 
@@ -39,6 +41,7 @@ final class DrawingPanel {
       let window = WidgetWindow(corner: corner)
       window.onClosed = { [weak self] in self?.slotClosed(corner.rawValue) }
       window.onOpen = { [weak self] in self?.onOpen($0) }
+      window.web.onDragged = { [weak self] in self?.onDragged() }
       window.onAnchorsChanged = { [weak self] in self?.onAnchorsChanged() }
       return window
     }
@@ -337,7 +340,7 @@ private final class WidgetWindow: NSPanel {
   /// Set while this window is one column of an answer with many parts. Columns win over an anchor,
   /// because stacking many parts beside one spot is what made them scroll.
   private var column: Int?
-  private let web: PanelWebView
+  let web: PanelWebView
   private let page = Bundle.main.resourceURL?.appending(path: "panel/index.html")
   private var calls: [Call] = []
   private var pageIsReady = false

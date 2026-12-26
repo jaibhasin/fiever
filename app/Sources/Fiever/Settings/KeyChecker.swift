@@ -18,6 +18,8 @@ final class KeyChecker {
 
   /// Sends a message to the helper. False if the helper isn't running.
   @ObservationIgnored var send: (AppMessage) -> Bool = { _ in false }
+  /// A service said no to a key the user just entered.
+  @ObservationIgnored var onRefused: (KeyService) -> Void = { _ in }
   @ObservationIgnored private let settings: SettingsStore
   @ObservationIgnored private var waiting: [String: CheckedContinuation<KeyResult, Never>] = [:]
 
@@ -35,6 +37,7 @@ final class KeyChecker {
   /// Checks a new key and saves it. Returns what the service said about it.
   func submit(_ key: String, for service: KeyService) async -> KeyResult {
     let result = await ask(service, key: key)
+    if result == .refused { onRefused(service) }
     guard result == .works || result == .unsure else { return result }
     guard settings.setKey(key, for: service) else { return .missing }
     results[service] = result

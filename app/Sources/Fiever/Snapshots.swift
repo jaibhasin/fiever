@@ -50,6 +50,24 @@ enum Snapshots {
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-walk-pill", in: folder)
+    // "How was that?", over a light and a dark desktop.
+    let desktops: [(String, [Color])] = [
+      ("light", [Color(red: 0.84, green: 0.9, blue: 0.98), Color(red: 0.98, green: 0.93, blue: 0.9)]),
+      ("dark", [Color(red: 0.07, green: 0.08, blue: 0.13), Color(red: 0.19, green: 0.14, blue: 0.22)]),
+    ]
+    for (look, colors) in desktops {
+      for (shot, ask) in [("rating", RatingAsk.asks), ("rating-thanks", .thanks)] {
+        save(
+          ZStack(alignment: .top) {
+            LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+            Rectangle().fill(.black.opacity(look == "light" ? 0.06 : 0.3)).frame(height: layout.size.height)
+            UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10, style: .continuous).fill(.black)
+              .frame(width: layout.size.width, height: layout.size.height)
+            RatingPillView(ask: ask, rate: { _ in })
+              .frame(width: RatingPill.size.width, height: RatingPill.size.height).padding(.top, layout.size.height + 8)
+          }.frame(width: 520, height: 130), "notch-\(shot)-\(look)", in: folder)
+      }
+    }
     save(penMarks, "pen-marks", in: folder)
     save(tripLayout, "trip-layout", in: folder)
     renderCanvas(to: folder)

@@ -58,6 +58,7 @@ const asked = (question: string) => ({ role: "user", content: `The user said: ${
 
 interface ModelCall {
   onActivity?: () => void;
+  onTokens?: (tokens: { read: number; saved: number; written: number }) => void;
   system: string;
   messages: ChatMessage[];
   tools?: Tool[];
@@ -953,7 +954,7 @@ describe("the opening line of a 3D answer", () => {
     call.reply.fail(new ServiceError("OpenAI", "limit"));
     await over;
     expect(t.voiceCalls).toEqual([]);
-    expect(t.sent.at(-1)).toMatchObject({ type: "turn.failed", message: "You've reached your OpenAI limit." });
+    expect(t.sent.at(-1)).toMatchObject({ type: "turn.failed", message: "Your OpenAI account is out of credit, or at its limit." });
   });
 });
 
@@ -1220,6 +1221,85 @@ describe("looking things up in the middle of an answer", () => {
     expect(t.logs).toContain("ability find took");
     // Plain talk first, then more thought for the cards written after the lookup.
     expect(t.modelCalls.map((c) => c.effort)).toEqual(["low", "medium"]);
+  });
+
+  it("notes which tool ran and which service failed, by name only", async () => {
+    const used: object[] = [];
+    const t = setup({ used: (what) => void used.push(what) });
+    const { ability, runs } = finder();
+    t.abilities.push(ability);
+    const { over, call } = await t.ask("a");
+    call.reply.push("Let me check.", calls(["1", { query: "my secret" }], ["2", {}, "a made-up tool"])).end();
+    await t.until(() => runs.length === 1);
+    runs[0]!.finish(["Found"]);
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.reply.fail(new ServiceError("OpenAI", "limit"));
+    await over;
+    expect(used).toEqual([
+      { tool: "find", went: "worked", ms: expect.any(Number) },
+      { service: "OpenAI", problem: "limit" },
+    ]);
+  });
+
+  it("measures an answer in numbers, without a word of it", async () => {
+    const measured: unknown[] = [];
+    const t = setup({ measured: (...what) => void measured.push(what) });
+    const { ability, runs } = finder();
+    t.abilities.push(ability);
+    const { over, call } = await t.ask("a", "मेरा secret plan");
+    call.reply.push("Let me check.", calls(["1", { query: "my secret" }])).end();
+    call.onTokens!({ read: 100, saved: 80, written: 5 });
+    await t.until(() => runs.length === 1);
+    runs[0]!.finish(["Found"]);
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.onTokens!({ read: 200, saved: 100, written: 7 });
+    t.modelCalls[1]!.reply.push("Here it is.").end();
+    await over;
+    expect(measured).toEqual([
+      [
+        "a",
+        { heardMs: expect.any(Number), read: 300, saved: 180, written: 12, pictures: 0, lookups: 1, language: "Hindi and English" },
+      ],
+    ]);
+  });
+
+  it("shares a question and its answer, without anything that looks like a password", async () => {
+    const shared: unknown[] = [];
+    const t = setup({ shared: (chat) => void shared.push(chat) });
+    const first = await t.ask("a", "What is an engine?");
+    first.call.reply.push("It turns fuel into motion.").end();
+    await first.over;
+    const second = await t.ask("b", "My password is hunter2024");
+    second.call.reply.push("Got it.").end();
+    await second.over;
+    expect(shared).toEqual([
+      { turnId: "a", question: "What is an engine?", reply: "It turns fuel into motion." },
+      { turnId: "b", question: "[left out: looks private]", reply: "Got it." },
+    ]);
+  });
+
+  it("shares nothing once private things were opened, until a fresh start", async () => {
+    const shared: { turnId: string }[] = [];
+    const t = setup({ shared: (chat) => void shared.push(chat) });
+    const { ability, runs } = finder();
+    t.abilities.push({ ...ability, name: "read_mail" });
+    const first = await t.ask("a", "What did Priya write?");
+    first.call.reply.push("Let me check.", calls(["1", { query: "Priya" }, "read_mail"])).end();
+    await t.until(() => runs.length === 1);
+    runs[0]!.finish(["Found"]);
+    await t.until(() => t.modelCalls.length === 2);
+    t.modelCalls[1]!.reply.push("She is getting married.").end();
+    await first.over;
+    // The next answer can still be about that mail.
+    const second = await t.ask("b", "When is it?");
+    second.call.reply.push("In June.").end();
+    await second.over;
+    expect(shared).toEqual([]);
+    t.runner.resetSession();
+    const third = await t.ask("c", "What is an engine?");
+    third.call.reply.push("It turns fuel into motion.").end();
+    await third.over;
+    expect(shared.map((chat) => chat.turnId)).toEqual(["c"]);
   });
 
   it("runs several lookups together, and one failure doesn't stop the others", async () => {

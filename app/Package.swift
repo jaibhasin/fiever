@@ -11,5 +11,6 @@ let package = Package(
     .target(name: "FieverCore"),
     .executableTarget(name: "Fiever", dependencies: ["FieverCore"]),
     .testTarget(name: "FieverCoreTests", dependencies: ["FieverCore"]),
+    .testTarget(name: "FieverTests", dependencies: ["Fiever", "FieverCore"]),
   ]
 )

@@ -21,7 +21,7 @@ export function mailProblem(error: unknown): string {
   if (!(error instanceof GoogleProblem)) throw error;
   switch (error.problem) {
     case "not_set_up":
-      return "Not done: Gmail isn't set up yet. Jai needs to add his Google app's two keys to Fiever's .env file once (the steps are in docs/gmail-setup.md). Say so in one short sentence.";
+      return "Not done: Gmail isn't set up on this Mac. For now it needs a Google app of the user's own, and the steps are in docs/gmail-setup.md in Fiever's GitHub repository. Say so in one short sentence.";
     case "signing_in":
       return "Not done yet: a Google sign-in page just opened in the browser. Ask the user to sign in there and then ask again. One short sentence.";
     case "signed_out":

@@ -17,7 +17,8 @@ final class HotkeyMonitor {
   private var waitingForPermission: Timer?
   private var releaseCheck: Timer?
 
-  func start() {
+  /// `asks`: show macOS's own request if Accessibility is off. The first run asks in its own time.
+  func start(asks: Bool = true) {
     // "Local" sees keys typed in our own windows. It needs no permission.
     if let local = NSEvent.addLocalMonitorForEvents(
       matching: [.flagsChanged, .keyDown],
@@ -28,9 +29,9 @@ final class HotkeyMonitor {
     {
       monitors.append(local)
     }
-    // This shows macOS's own request the first time. The text is the value of Apple's
+    // With `asks`, this shows macOS's own request the first time. The text is the value of Apple's
     // kAXTrustedCheckOptionPrompt constant.
-    let options = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
+    let options = ["AXTrustedCheckOptionPrompt": asks] as CFDictionary
     if AXIsProcessTrustedWithOptions(options) {
       watchOtherApps()
       return

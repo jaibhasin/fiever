@@ -9,7 +9,7 @@ import type { Job, RobotTools } from "../src/jobs/types.ts";
 import { claudeArguments, claudeReadiness, codexArguments, codingRobot, describeTool, finalAnswer, pickCliOrder, readCodexEvents, readEvents, testEvidence } from "../src/robots/coding.ts";
 import { safeProjectPath } from "../src/robots/apiCoding.ts";
 import type { ChatModel } from "../src/models/types.ts";
-import { branchFor, makeCopy, merge } from "../src/robots/projectCopy.ts";
+import { branchFor, makeCopy, merge, needGit } from "../src/robots/projectCopy.ts";
 
 const run = (folder: string, ...args: string[]) => execFileSync("git", ["-C", folder, ...args], { encoding: "utf8" });
 
@@ -70,6 +70,11 @@ describe("project copies", () => {
 
   it("refuses a folder that isn't a Git project", async () => {
     await expect(makeCopy(mkdtempSync(join(tmpdir(), "plain-")), mkdtempSync(join(tmpdir(), "job-")), "x")).rejects.toThrow("isn't a Git project");
+  });
+
+  it("says what to install on a Mac without git", async () => {
+    await expect(needGit(async () => false)).rejects.toThrow("xcode-select --install");
+    await expect(needGit(async () => true)).resolves.toBeUndefined();
   });
 
   it("makes safe branch names", () => {

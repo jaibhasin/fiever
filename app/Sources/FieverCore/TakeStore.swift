@@ -22,8 +22,7 @@ public struct TakeStore: Sendable {
   }
 
   public static var home: URL {
-    let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    return support.appending(path: "Fiever/conversations/drawings", directoryHint: .isDirectory)
+    AppCopy.current.support.appending(path: "conversations/drawings", directoryHint: .isDirectory)
   }
 
   public func voice(of id: String) -> URL { place(id).appending(path: "voice.m4a") }

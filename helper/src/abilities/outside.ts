@@ -20,6 +20,16 @@ export const READS_OUTSIDE = new Set([
   "read_calendar", "read_reminders", "browser_tabs", "find_videos", "find_places", "run_command", "watch_builds",
 ]);
 
+/**
+ * Abilities that open the user's private things, or can print them. Once one has run, the conversation
+ * may hold a friend's mail or a private repository, so turn.ts stops sharing chats (`turn.said`) until
+ * the next fresh start. A web search isn't here: what it finds is public.
+ */
+export const READS_PRIVATE = new Set([
+  "search_mail", "read_mail", "draft_mail", "github_list", "github_read", "watch_builds",
+  "read_calendar", "read_reminders", "browser_tabs", "run_command", "run_script", "check_jobs",
+]);
+
 /** What the user's own words must ask for before each step may go ahead after such a read. */
 const ASKED: Record<string, RegExp> = {
   type: /\b(type|write|paste|fill|enter|reply|respond|answer|draft|rewrite)\b/i,

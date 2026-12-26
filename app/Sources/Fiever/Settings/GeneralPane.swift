@@ -50,6 +50,19 @@ struct GeneralPane: View {
       } footer: {
         Text("Fiever uses it when you ask about the weather. Its name goes to the AI and to Open-Meteo, a weather service.")
       }
+      privacy
+    }
+  }
+
+  /// The switch for chats. Someone who gave no email shares nothing, so for them there is nothing to turn off.
+  @ViewBuilder private var privacy: some View {
+    if let usage = model.usage, usage.isOn {
+      Section("Privacy") {
+        Toggle(isOn: Binding(get: { model.store.sharesChats }, set: { usage.shareChats($0) })) {
+          Text("Share chats")
+          Text("Your questions and Fiever's answers go to its developer to improve it. Usage counts are shared either way, without your words.")
+        }
+      }
     }
   }
 
