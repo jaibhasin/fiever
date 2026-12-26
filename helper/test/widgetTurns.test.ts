@@ -161,7 +161,7 @@ describe("using one", () => {
     const t = await made();
     t.keeper.changed(t.id, JSON.stringify({ $items: items("Milk"), $draft: "Br" }));
     const { user } = await t.say("Add eggs", `Eggs are on it.\n${block('@Set($items, @Concat($items, {text: "Eggs"}))', "Shopping list", "do")}`);
-    expect(user).toContain('"$items":[{"text":"Milk"}]'); // it is on the screen, so the AI sees what is in it
+    expect(user).toContain('$items, a list, each with its place:\n  0: {"text":"Milk"}'); // it is on the screen, so the AI sees what is in it
     expect(user).not.toContain(WRITE_GUIDE);
     expect(JSON.parse(last(t.sent).state!)).toEqual({ $items: items("Milk", "Eggs") }); // what is being typed is left alone
     expect(store().list()[0]!.state.$draft).toBe("Br");
