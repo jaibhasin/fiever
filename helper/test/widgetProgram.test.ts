@@ -39,6 +39,8 @@ describe("a widget with a mistake", () => {
     ["a name that isn't there", 'root = Card("x", [missing])', "missing"],
     ["a part that doesn't exist", 'root = Card("x", [Gauge(3)])', "Gauge"],
     ["a check that stands on the page", COUNTER.replace("[count, more]", "[count, more, adds]"), "adds is a Check"],
+    ["an object where words should be", 'root = Card("x", [note])\nitems = [{name: "Milk"}]\nnote = Text("Buy " + @First(items))', "note shows a whole object as text"],
+    ["a part inside a Text", 'root = Card("x", [note])\n$n = 1\nfact = $n == 1 ? Text("Big") : null\nnote = Text(fact)', "note shows a whole object as text"],
     ["no root", "$n = 1", "no root"],
     ["nothing on the page", "root = Stack([])\n$n = 1", undefined],
     ["a Timer left out of every list", 'root = Card("x", [Text($n)])\n$n = 0\ntick = Timer(1, @Set($n, $n + 1))', "Nothing uses tick"],

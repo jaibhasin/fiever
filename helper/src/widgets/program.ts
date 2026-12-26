@@ -249,6 +249,13 @@ export async function findProblems({ program, checks }: Code, state: State = {})
   // tidy() takes the checks out of the program, so "there is no such statement" would only puzzle the AI.
   const named = new Set(checks.map((check) => CHECK.exec(check)?.[1]));
   const hear = (running: Program, when = "") => {
+    // The program runs, but the user would read "[object Object]". Only the page's own words count, not what is saved.
+    for (const { typeName, statementId, props } of running.elements) {
+      const isObject = typeName === "Text" && typeof props.text === "object" && props.text !== null;
+      if (isObject || Object.values(props).some((value) => typeof value === "string" && value.includes("[object Object]"))) {
+        found.add(`${statementId ?? typeName} shows a whole object as text. Use one value of it, such as item.name, and a part such as Text(...) as it is, not inside another Text.`);
+      }
+    }
     for (const { message, hint, statementId } of running.problems) {
       const check = [...named].find((name) => name && message.includes(`"${name}"`) && !program.includes(`\n${name} =`));
       if (check) {
