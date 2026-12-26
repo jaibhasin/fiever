@@ -8,15 +8,15 @@
  *   change(old, text)     the same, for an answer that has only the lines that change
  *   findProblems(...)     runs it, presses everything once, does the checks: what is wrong, in words for the AI
  *   act(...)              runs an action, as a button would, and gives the new state
- *   look(...)             what can be pressed and filled in now, and whether the program waits for Fiever
- *   press(...)            presses and fills in, as the user would, so the widget's own rules decide what is allowed
+ *   new: Live             one running copy, which the AI looks at and then uses as the user would: what can be used
+ *                         now, `use`, and whose turn it is. The renderer finds the controls and keeps the rules
  *
  * A check is one line that the AI writes with the widget. It is never drawn:
  *
  *   sum = Check("7 + 5 is 12", {}, ["7", "+", "5", "="], $shown == "12")
  *               what          the state to start from   what to tap   what must be true then
  */
-import type { Element, Program } from "../../vendor/widget-language.mjs";
+import type { Control, ControlStep, Program } from "../../vendor/widget-language.mjs";
 
 type Language = typeof import("../../vendor/widget-language.mjs");
 let language: Promise<Language> | undefined;
@@ -35,8 +35,6 @@ export interface Code {
 const MOST_PROBLEMS = 6;
 /** A board may have a hundred squares. Pressing more than this many tells nothing new. */
 const MOST_PRESSED = 40;
-/** So many things to press are listed for the AI. A big board fits. */
-const MOST_LISTED = 120;
 /** The state in a message about a check that failed. */
 const LONGEST_STATE = 600;
 
@@ -70,16 +68,17 @@ export async function change(old: Code, text: string): Promise<Code> {
   return { program: changes.program ? mergeStatements(old.program, changes.program) : old.program, checks: [...checks.values()] };
 }
 
-/** Start a program as the page does: with this state, and with what it sets up by itself at the start. `asked` hears `@ToAssistant`. */
-async function start(code: string, state: State = {}, asked: (words: string) => void = () => {}): Promise<Program> {
+/** Start a program as the page does: with this state, and with what it sets up by itself at the start. */
+async function start(code: string, state: State = {}): Promise<Program> {
   const { createProgram, library } = await load();
-  const onAction = ({ type, humanFriendlyMessage: words }: { type?: unknown; humanFriendlyMessage?: unknown }) => {
-    if (type === "continue_conversation" && typeof words === "string" && words.trim()) asked(words.trim());
-  };
-  const program = createProgram({ library, program: code, initialState: state, onAction });
-  // Setting one thing up can be what another one waits for. A few rounds are always enough.
-  for (let round = 0; round < 5 && (await program.tick("once")) > 0; round++);
+  const program = createProgram({ library, program: code, initialState: state });
+  await settle(program);
   return program;
+}
+
+/** Setting one thing up can be what another one waits for. A few rounds are always enough. */
+async function settle(program: Program): Promise<void> {
+  for (let round = 0; round < 5 && (await program.tick("once")) > 0; round++);
 }
 
 /** Do this in the widget, and give what is in it then. Throws, in words for the AI, when it can't be done. */
@@ -94,13 +93,11 @@ export async function act(program: string, state: State, action: string): Promis
   }
 }
 
-/** What there is to press and to fill in, as the user sees it now. */
+/** What the AI is shown of a widget. */
 export interface View {
-  /** Every button, switch and tappable part in reading order. The first is number 1. */
-  things: { name: string; ready: boolean }[];
-  /** The fields that are on the page. `takes` says what fits, in words for the AI. */
-  fields: { name: string; takes: string }[];
-  /** Every `$name` with its value, also those that nobody has changed yet. */
+  /** Everything that can be used now, in reading order, with the words next to it. */
+  controls: Control[];
+  /** Every `$name` with its value, also those that nobody has changed yet, and what is typed into a Form. */
   state: State;
   /**
    * It is Fiever's turn as things stand, with these words: a Timer that asks Fiever is running. A button that asks
@@ -109,136 +106,161 @@ export interface View {
   waits?: string;
 }
 
-export async function look(program: string, state: State): Promise<View> {
-  const running = await start(program, state);
-  try {
-    const things = pressables(running).map(({ name, ready }) => ({ name, ready }));
-    const waits = waitsFor(running);
-    return { things, fields: fieldsOf(running).map(({ name, takes }) => ({ name, takes })), state: running.state, ...(waits ? { waits } : {}) };
-  } finally {
-    running.dispose();
-  }
-}
+/** For the AI, when what it saw is not how things are any more. */
+export const CHANGED = "Something in the widget has changed since you looked, so nothing was done. Look at it as it is now, and decide again.";
+
+/** Does this action ask Fiever something? */
+const asks = (action: unknown) => ((action as { steps?: { type?: unknown }[] } | undefined)?.steps ?? []).some(({ type }) => type === "continue_conversation");
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * Use the widget as the user would. Each line is a name to press, `#3` for the third thing, or `$name = value` for a field.
- * It is all or nothing: throws, in words for the AI, at the first line that the widget doesn't allow. `asked` is
- * what a button asked Fiever because of it.
+ * One running copy of a widget, from the moment the AI looks at it until it has acted in it.
+ *
+ *   look() ──▶ the AI thinks, for a second or more ──▶ follow(what is saved now) ──▶ use(steps) ──▶ state
+ *
+ * Why it stays the same copy: a control's id, such as "#rows.2:1", belongs to one running copy. In that copy it stays
+ * with its item, also when the user deletes the row above it meanwhile. A new copy may give the same id to another
+ * row. So ids are never saved, and what the user changed is brought into this copy.
  */
-export async function press(program: string, state: State, lines: string[]): Promise<{ state: State; asked: string[] }> {
-  if (lines.length === 0) throw new Error("There is nothing in the block. Write one thing to press on each line.");
-  const asked: string[] = [];
-  const running = await start(program, state, (words) => asked.push(words));
-  asked.length = 0; // what it asks at the start is not because of a press
-  try {
-    const isTurn = waitsFor(running) !== undefined;
-    for (const [i, line] of lines.entries()) {
-      // One block is for one side. Or Fiever could make its own move and then the user's, or the other way round.
-      if (i > 0 && (waitsFor(running) !== undefined) !== isTurn) {
-        throw new Error(`After "${lines[i - 1]}" ${isTurn ? "your turn is over" : "it is your turn, and you are asked for that by itself"}. Leave out "${line}".`);
+export class Live {
+  private code: string;
+  private program: Program;
+  /** As it was when it started: what a `$name` holds that nobody has changed. */
+  private first: State;
+  /** What the AI saw last. Nothing yet, if it only knows the widget by name. */
+  private seen: Control[] | undefined;
+  /** Ids of rows in a copy that is gone. The AI may still have them in front of it, and here they can mean another row. */
+  private readonly stale = new Set<string>();
+
+  private constructor(code: string, program: Program) {
+    this.code = code;
+    this.program = program;
+    this.first = program.state;
+  }
+
+  static async start(code: string, state: State): Promise<Live> {
+    return new Live(code, await start(code, state));
+  }
+
+  dispose(): void {
+    this.program.dispose();
+  }
+
+  get state(): State {
+    return this.program.state;
+  }
+
+  /** The words of a running Timer that asks Fiever. Then the program can't go on without it. */
+  get waits(): string | undefined {
+    return this.program.timers.map(({ message }) => message?.trim()).find(Boolean);
+  }
+
+  /** For the AI: from now on, this is what it has seen. */
+  look(): View {
+    const { waits } = this;
+    this.seen = this.program.controls;
+    return { controls: this.seen, state: this.state, ...(waits ? { waits } : {}) };
+  }
+
+  /**
+   * Bring in what is saved now. Throws when that is news for the AI: what it wanted may not be right any more. Only a
+   * clock may change things, or Fiever could never do anything in a widget with one. Then `pick` looks more closely.
+   */
+  async follow(code: string, state: State): Promise<void> {
+    const before = this.program;
+    if (code !== this.code) {
+      this.code = code;
+      await this.restart(state);
+    }
+    const isNews = await this.put(state);
+    const isNew = this.program !== before;
+    if (this.seen && (isNew || (isNews && !this.hasClock))) throw new Error(CHANGED);
+  }
+
+  /** Give it these values, and what isn't among them is as at the start. True if that changed anything. */
+  async put(state: State): Promise<boolean> {
+    const [now, wanted] = [this.state, { ...this.first, ...state }];
+    const other = [...new Set([...Object.keys(now), ...Object.keys(wanted)])].filter((name) => !same(now[name], wanted[name]));
+    if (other.length === 0) return false;
+    // What is typed into a Form has no $name to set it by.
+    if (other.every((name) => name.startsWith("$") && name in wanted)) {
+      await this.program.run(`Action([${other.map((name) => `@Set(${name}, ${JSON.stringify(wanted[name])})`).join(", ")}])`);
+      await settle(this.program);
+    } else await this.restart(state);
+    return true;
+  }
+
+  /**
+   * Use it as the user would: all steps or none. Throws, in words for the AI, when the widget doesn't allow one. Then
+   * the caller puts back what was there. Gives what a pressed button asks Fiever, if one does.
+   */
+  async use(steps: ControlStep[]): Promise<string | undefined> {
+    if (steps.length === 0) throw new Error("There is nothing in the block. Write one thing to use on each line.");
+    const isTurn = this.waits !== undefined;
+    const broken = this.program.problems.length;
+    const picked = steps.map((step) => this.pick(step));
+    // Where two sides take turns, one step can end a turn. So there we look after each one, or Fiever could make its
+    // own move and then the user's. Everywhere else, all of them are one call.
+    const calls = this.takesTurns ? picked.map((step) => [step]) : [picked];
+    let asked: string | undefined;
+    for (const [i, call] of calls.entries()) {
+      if (i > 0 && (this.waits !== undefined) !== isTurn) {
+        throw new Error(`After "${steps[i - 1]!.control}" ${isTurn ? "your turn is over" : "it is your turn, and you are asked for that by itself"}. Leave out "${steps[i]!.control}".`);
       }
-      const field = /^\$(\w+)\s*=(?!=)\s*([\s\S]+)$/.exec(line);
-      if (field) await fillIn(running, `$${field[1]}`, field[2]!);
-      else await pressOne(running, line);
-      const problem = running.problems[0];
-      if (problem) throw new Error(`"${line}" broke the widget: ${problem.message}`);
+      const { changed, actions } = await this.program.use(call);
+      const question = actions.filter(({ type }) => type === "continue_conversation").map((action) => action.humanFriendlyMessage?.trim()).findLast(Boolean);
+      if (!changed && call.at(-1)!.value === undefined) {
+        const name = steps[calls.length > 1 ? i : steps.length - 1]!.control;
+        throw new Error(question ? `"${name}" only asks you, so it isn't yours to press.` : `Pressing "${name}" changed nothing, so the widget doesn't allow it now.`);
+      }
+      asked = question ?? asked;
+      await settle(this.program);
     }
-    const waits = waitsFor(running);
-    return { state: running.state, asked: asked.filter((words) => words !== waits) };
-  } finally {
-    running.dispose();
+    const problem = this.program.problems[broken];
+    if (problem) throw new Error(`That broke the widget: ${problem.message}`);
+    return asked;
+  }
+
+  /**
+   * Which control the AI means: the one it saw. A name can mean another one by now: of two called "Delete", the user
+   * may have used one. What it didn't see, such as a button that comes up by an earlier step, goes by its name.
+   */
+  private pick(step: ControlStep): ControlStep {
+    const { control } = step;
+    const now = this.program.controls;
+    const isId = control.startsWith("#") && !now.some(({ name }) => name === control);
+    if (isId && (!this.seen || this.stale.has(control))) throw new Error(`"${control}" is not from the list as it is now. Look at it again.`);
+    const seen = (this.seen ?? now).filter(({ id, name }) => (isId ? id : name) === control);
+    if (seen.length > 1 && now.filter(({ name }) => name === control).length !== seen.length) throw new Error(CHANGED);
+    if (seen.length !== 1) return step;
+    const [before, after] = [seen[0]!, now.find(({ id }) => id === seen[0]!.id)];
+    if (after && this.wordsOf(after) !== this.wordsOf(before)) throw new Error(CHANGED);
+    return { ...step, control: before.id };
+  }
+
+  /** What stands on a control and next to it. A clock counts, so while one runs, other numbers are no other words. */
+  private wordsOf({ name, near = "" }: Control): string {
+    const words = `${name}\n${near}`;
+    return this.hasClock ? words.replace(/\d+/g, "0") : words;
+  }
+
+  private get hasClock(): boolean {
+    return this.program.timers.some(({ seconds }) => seconds > 0);
+  }
+
+  /** Does it hand over to Fiever at some time, now or later? */
+  private get takesTurns(): boolean {
+    return this.program.elements.some(({ typeName, props }) => typeName === "Timer" && asks(props.action));
+  }
+
+  /** Go on with a new copy. The AI has to look again, and the ids of rows that it knows don't count any more. */
+  private async restart(state: State): Promise<void> {
+    for (const { id } of this.seen ?? []) if (id.includes(":")) this.stale.add(id);
+    this.program.dispose();
+    this.program = await start(this.code, state);
+    this.first = this.program.state;
   }
 }
-
-/** The words of a running Timer that asks Fiever. Then the program can't go on without it. */
-function waitsFor(running: Program): string | undefined {
-  for (const { typeName, props } of running.elements) {
-    if (typeName !== "Timer" || (props.running !== undefined && !props.running)) continue;
-    const { steps } = (props.action ?? {}) as { steps?: { type?: unknown; message?: unknown }[] };
-    const words = steps?.find(({ type }) => type === "continue_conversation")?.message;
-    if (typeof words === "string" && words.trim()) return words.trim();
-  }
-  return undefined;
-}
-
-/**
- * The label of a button, the name of a 3D part. The renderer has the same rule (`targets`), but leaves out what can't
- * be pressed now and what has no words on it, such as an empty square. Those can still be pressed by number.
- */
-function pressables(running: Program): { name: string; ready: boolean; element: Element }[] {
-  return running.elements.flatMap((element) => {
-    const { label, options, onClick, onSwitch, action } = element.props;
-    const name = String(label ?? (options as { name?: unknown } | undefined)?.name ?? element.statementId ?? "");
-    const act = onClick ?? onSwitch ?? action;
-    const isPlan = typeof act === "object" && act !== null && Array.isArray((act as { steps?: unknown }).steps);
-    if (element.typeName === "Timer" || (!isPlan && element.typeName !== "Toggle")) return [];
-    return [{ name, ready: !isPlan || (act as { steps: unknown[] }).steps.length > 0, element }];
-  });
-}
-
-async function pressOne(running: Program, line: string): Promise<void> {
-  const all = pressables(running);
-  const said = line.replace(/^(["'`])(.*)\1$/, "$2").trim();
-  const number = /^#(\d+)\b/.exec(said)?.[1];
-  const found = number ? all.slice(Number(number) - 1, Number(number)) : all.filter(({ name }) => name === said);
-  const ready = found.filter((thing) => thing.ready);
-  const can = `Can be pressed now: ${listed(all) || "nothing"}.`;
-  if (found.length === 0) throw new Error(`There is no "${said}". ${can}`);
-  if (ready.length === 0) throw new Error(`"${said}" can't be pressed now. ${can}`);
-  if (ready.length > 1) throw new Error(`There are ${ready.length} called "${said}". Write the number of the one you mean. ${can}`);
-
-  // The renderer presses the first thing with a name. Two can have the same one, so this one gets its own for a moment.
-  const { element, name } = ready[0]!;
-  const key = element.props.label === undefined ? "options" : "label";
-  const before = element.props[key];
-  const own = "\u0000this one";
-  element.props[key] = key === "label" ? own : { ...(before as object | undefined), name: own };
-  const [had, asks] = [JSON.stringify(running.state), JSON.stringify(element.props).includes('"continue_conversation"')];
-  try {
-    await running.tap(own);
-  } finally {
-    element.props[key] = before;
-  }
-  await running.tick("once");
-  if (JSON.stringify(running.state) === had) {
-    throw new Error(asks ? `"${name}" only asks you, so it isn't yours to press. ${can}` : `Pressing "${name}" changed nothing, so the widget doesn't allow it now. ${can}`);
-  }
-}
-
-/** Text fields, sliders and lists to choose from. A switch is pressed. Only what is bound to a `$name` can be filled in. */
-function fieldsOf(running: Program): { name: string; takes: string; fits: (value: unknown) => boolean }[] {
-  return running.elements.flatMap(({ typeName, props }) => {
-    const name = (props.value as { target?: unknown } | undefined)?.target;
-    if (typeof name !== "string") return [];
-    if (typeName === "Input") return [{ name, takes: "text", fits: (value) => typeof value === "string" }];
-    if (typeName === "Slider") {
-      const [min, max] = [Number(props.min ?? 0), Number(props.max ?? 1)];
-      return [{ name, takes: `a number from ${min} to ${max}`, fits: (value) => typeof value === "number" && value >= min && value <= max }];
-    }
-    if (typeName !== "Select") return [];
-    const choices = ((props.items ?? []) as { props?: { value?: unknown } }[]).map((item) => item.props?.value);
-    return [{ name, takes: `one of ${quoted(choices.map(String))}`, fits: (value) => choices.includes(value) }];
-  });
-}
-
-async function fillIn(running: Program, name: string, text: string): Promise<void> {
-  const fields = fieldsOf(running);
-  const field = fields.find((one) => one.name === name);
-  if (!field) throw new Error(`${name} isn't a field on the page now, so it can't be filled in. ${fields.length > 0 ? `There is ${fields.map((one) => `${one.name} (${one.takes})`).join(", ")}.` : "There are none."}`);
-  let value: unknown;
-  try {
-    value = JSON.parse(text);
-  } catch {
-    throw new Error(`${name} takes ${field.takes}. Write text in "double quotes".`);
-  }
-  if (!field.fits(value)) throw new Error(`${name} takes ${field.takes}.`);
-  await running.run(`@Set(${name}, ${JSON.stringify(value)})`);
-  await running.tick("once");
-}
-
-/** `#3 "Add"`: everything that can be pressed now, with its number among all there is. */
-export const listed = (things: View["things"]): string =>
-  things.flatMap(({ name, ready }, i) => (ready ? [`#${i + 1} "${name}"`] : [])).slice(0, MOST_LISTED).join(", ");
 
 /** Everything that is wrong with a widget. `state` is what is in it now, so a change must work with that too. */
 export async function findProblems({ program, checks }: Code, state: State = {}): Promise<string[]> {

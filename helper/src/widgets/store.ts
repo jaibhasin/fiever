@@ -24,7 +24,7 @@ const Widget = z.object({
   state: z.record(z.string(), z.unknown()),
   /**
    * It asked Fiever something, and that isn't done yet. It is saved, so nothing is lost when the app stops.
-   * words: what it asked. turn: the program can't go on without Fiever. failed: why it didn't work.
+   * words: what it asked. turn: it was Fiever's turn, and no help for the user. failed: why it didn't work.
    */
   waiting: z.object({ words: z.string(), turn: z.boolean(), failed: z.string().optional() }).optional(),
   /** What was still wrong with it when the AI gave up. */

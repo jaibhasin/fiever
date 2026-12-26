@@ -6,8 +6,8 @@
  *
  *   a tap on "Help me", or the program waits for Fiever   ──▶ asked() / check()
  *      └─▶ saved as "waiting", so the widget shows that Fiever is thinking, also after a restart
- *            └─▶ the AI gets this one widget and what can be pressed in it now
- *                  └─▶ the tool act: steps, change ──▶ keeper.use() runs it on what is saved ──▶ the widget goes on
+ *            └─▶ the AI gets this one widget and what can be used in it now, from a running copy (program.ts, Live)
+ *                  └─▶ the tool act: steps, change ──▶ keeper.use() does it in that same copy ──▶ the widget goes on
  *                                                  └─ not allowed ──▶ the AI hears why, twice at most
  *
  * There are two ways to be asked, and the program says which:
@@ -23,8 +23,9 @@ import { messageFor, ServiceError } from "../errors.ts";
 import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../models/types.ts";
 import { unlessAborted } from "../streams.ts";
 import { HELP_TOOL, PARTNER_GUIDE, TURN_TOOL } from "./guide.ts";
-import type { WidgetKeeper } from "./keeper.ts";
-import { look } from "./program.ts";
+import type { Act, WidgetKeeper } from "./keeper.ts";
+import { Live } from "./program.ts";
+import type { Widget } from "./store.ts";
 import { inIt } from "./words.ts";
 
 /** After this many answers that the widget didn't accept, the user gets "Try again": the first one and two more. */
@@ -35,9 +36,9 @@ const MOST_IN_A_ROW = 10;
 const LIMIT_MS = 45_000;
 
 /** What the AI gives the tool. Its words are for the voice, so they stay short. */
-const Fill = z.object({ field: z.string().regex(/^\$?\w+$/), value: z.union([z.string(), z.number(), z.boolean()]) });
+const Fill = z.object({ control: z.string().trim().min(1), value: z.union([z.string(), z.number(), z.boolean()]) });
 const Step = z.object({ fill: z.array(Fill).default([]), press: z.string().trim().default("") });
-const Act = z.object({ steps: z.array(Step).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
+const Answer = z.object({ steps: z.array(Step).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
 
 class TooLate extends Error {}
 class NotAllowed extends Error {}
@@ -75,15 +76,18 @@ export class Partner {
   async check(id: string): Promise<void> {
     const widget = this.keeper.get(id);
     if (!widget || this.busy.has(id)) return;
-    const { waits } = await look(widget.program, widget.state);
+    const waits = await waitsIn(widget);
     if (waits) await this.go(id, waits);
     else if (widget.waiting) this.keeper.wait(id, undefined); // somebody else did what it waited for
   }
 
   /** The user pressed "Try again". */
   async retry(id: string): Promise<void> {
-    const waiting = this.keeper.get(id)?.waiting;
-    if (waiting) await this.go(id, waiting.words);
+    const widget = this.keeper.get(id);
+    if (!widget?.waiting) return;
+    // After it failed, the user could go on. If it isn't Fiever's turn any more, there is nothing left to try.
+    if (widget.waiting.turn && (await waitsIn(widget)) === undefined) return this.keeper.wait(id, undefined);
+    await this.go(id, widget.waiting.words);
   }
 
   /** The helper started. What it was thinking about when it stopped, it thinks about again. */
@@ -118,15 +122,14 @@ export class Partner {
       let asked: string | undefined = words;
       for (let n = 0; asked; n++) {
         if (n === MOST_IN_A_ROW) throw new NotAllowed();
-        const { program, state } = this.keeper.get(id)!;
-        this.keeper.wait(id, { words: asked, turn: (await look(program, state)).waits !== undefined });
+        this.keeper.wait(id, { words: asked, turn: (await waitsIn(this.keeper.get(id)!)) !== undefined });
         if (stop.signal.aborted) return;
         const startedAt = performance.now();
         const answer = await this.think(id, asked, stop.signal);
         this.options.log?.("widget answered", performance.now() - startedAt);
         said = answer;
         const widget = this.keeper.get(id);
-        asked = widget && (await look(widget.program, widget.state)).waits;
+        asked = widget && (await waitsIn(widget));
       }
       if (stop.signal.aborted) return;
       this.busy.delete(id);
@@ -147,9 +150,10 @@ export class Partner {
     const clock = new AbortController();
     const timer = setTimeout(() => clock.abort(new TooLate()), this.options.limitMs ?? LIMIT_MS);
     const signal = AbortSignal.any([stop, clock.signal]);
+    const widget = this.keeper.get(id)!;
+    const live = await Live.start(widget.program, widget.state);
     try {
-      const widget = this.keeper.get(id)!;
-      const first = await look(widget.program, widget.state);
+      const first = live.look();
       const isTurn = first.waits !== undefined;
       // The same for every turn in this widget, so the AI company can read it back from its cache.
       const system = `${PARTNER_GUIDE}\n\nThe widget "${widget.name}" is this program:\n${widget.program}`;
@@ -157,17 +161,17 @@ export class Partner {
       const messages: ChatMessage[] = [{ role: "user", content: `${inIt(first)}\n\n${isTurn ? "It is your turn" : "The user pressed a button that asks you"}: ${asked}` }];
       for (let n = 1; ; n++) {
         const { text, asked: calls } = await this.read(system, messages, tool, signal);
-        const act = Act.safeParse(calls?.calls[0]?.input).data;
-        const problem = act ? await this.carryOut(id, isTurn, act, signal) : "Use the tool act, once. Each step is a press, with the fields to fill in before it.";
+        const act = Answer.safeParse(calls?.calls[0]?.input).data;
+        const problem = act ? await this.carryOut(id, live, isTurn, act, signal) : "Use the tool act, once. Each step is a press, with the fields to fill in before it.";
         if (problem === undefined) return act!.say;
         if (n === MOST_TRIES) throw new NotAllowed();
-        const now = this.keeper.get(id)!;
-        const why = `That didn't count, and nothing has changed: ${problem}\n${inIt(await look(now.program, now.state))}\nDo it again, right this time.`;
+        const why = `That didn't count, and nothing has changed: ${problem}\n${inIt(live.look())}\nDo it again, right this time.`;
         if (calls) messages.push({ role: "tools", asked: calls, results: calls.calls.map((call) => ({ id: call.id, text: why })) });
         else messages.push({ role: "assistant", content: text.trim() || "…" }, { role: "user", content: `[${why}]` });
       }
     } finally {
       clearTimeout(timer);
+      live.dispose();
     }
   }
 
@@ -186,17 +190,15 @@ export class Partner {
   }
 
   /** Gives what was wrong, for the AI, or nothing when it counts. */
-  private async carryOut(id: string, isTurn: boolean, { steps, change, say }: z.infer<typeof Act>, signal: AbortSignal): Promise<string | undefined> {
-    const acts = [
-      ...(steps.some((step) => asLines(step).length > 0) ? [{ verb: "press" as const, text: steps.flatMap(asLines).join("\n") }] : []),
-      ...(change.length > 0 ? [{ verb: "do" as const, text: change.join("\n") }] : []),
-    ];
+  private async carryOut(id: string, live: Live, isTurn: boolean, { steps, change, say }: z.infer<typeof Answer>, signal: AbortSignal): Promise<string | undefined> {
+    const inOrder = steps.flatMap(({ fill, press }) => [...fill, ...(press ? [{ control: press }] : [])]);
+    const acts: Act[] = [...(inOrder.length > 0 ? [{ steps: inOrder }] : []), ...(change.length > 0 ? [{ action: change.join("\n") }] : [])];
     if (acts.length === 0) {
       if (isTurn) return "It is your turn, so the widget waits until you press something.";
       return say ? undefined : "You did nothing.";
     }
     try {
-      await this.keeper.use(id, acts, () => !signal.aborted);
+      await this.keeper.use(id, live, acts, () => !signal.aborted);
       signal.throwIfAborted();
       return undefined;
     } catch (error) {
@@ -206,11 +208,13 @@ export class Partner {
   }
 }
 
-/** As the lines of a press block, which is what keeper.ts takes: first the fields, then the press. */
-const asLines = ({ fill, press }: z.infer<typeof Step>) => [
-  ...fill.map(({ field, value }) => `$${field.replace(/^\$/, "")} = ${JSON.stringify(value)}`),
-  ...(press ? [press] : []),
-];
+/** Is it Fiever's turn in it, as it is saved? Then with these words. */
+async function waitsIn({ program, state }: Pick<Widget, "program" | "state">): Promise<string | undefined> {
+  const live = await Live.start(program, state);
+  const { waits } = live;
+  live.dispose();
+  return waits;
+}
 
 /** Short, because it stands in the widget beside "Try again". */
 function reason(error: unknown): string {

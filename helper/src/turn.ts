@@ -718,7 +718,7 @@ export class TurnRunner {
     const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
     const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question, turn.spokenTo);
     turn.stop.signal.throwIfAborted();
-    const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Set()));
+    const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Map()));
     const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
     if (turn.walk) {
       messages.push({ role: "user", content: turn.question, images });

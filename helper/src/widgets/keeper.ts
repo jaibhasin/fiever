@@ -6,7 +6,7 @@
  *
  *   ```widget To-do   ──▶ shown while it is being written ──▶ findProblems() ──▶ saved
  *                                                                 └──▶ the AI hears what is wrong, and writes again
- *   ```press, ```do   ──▶ use() on what is saved ──▶ saved, and shown if it is open
+ *   ```press, ```do   ──▶ use() on a running copy of what is saved ──▶ saved, and shown if it is open
  *   it asks Fiever    ──▶ partner.ts thinks about it, and calls use() as well
  *   a tap, a word     ──▶ the page does it by itself ──▶ widget.changed ──▶ saved
  *
@@ -20,10 +20,11 @@ import { ACT_GUIDE, SHOW_GUIDE } from "./guide.ts";
 import { listProblems } from "./lists.ts";
 import { Partner } from "./partner.ts";
 import type { PartnerOptions } from "./partner.ts";
-import { act, change, findProblems, look, press, tidy } from "./program.ts";
+import { act, change, CHANGED, findProblems, Live, tidy } from "./program.ts";
 import type { Code, State } from "./program.ts";
+import type { ControlStep } from "../../vendor/widget-language.mjs";
 import type { Widget, WidgetStore } from "./store.ts";
-import { describe, inIt } from "./words.ts";
+import { describe, inIt, readSteps } from "./words.ts";
 
 /** Widgets are windows of the app like the video or a drawing. This is what they are called there. */
 const WINDOW = "kept:";
@@ -33,6 +34,11 @@ const MOST_IN_FULL = 2;
 const LONGEST_PROGRAM = 40_000;
 
 const json = (state: State) => (Object.keys(state).length > 0 ? JSON.stringify(state) : undefined);
+
+/** One thing to do in a widget: use what is on the page, or change its values with an action. */
+export type Act = { steps: ControlStep[] } | { action: string };
+/** The widgets whose program the AI has seen with a question, by id, each as the running copy that it was shown. */
+export type Told = Map<string, Live>;
 
 export class WidgetKeeper {
   private readonly store: WidgetStore;
@@ -100,29 +106,30 @@ export class WidgetKeeper {
   }
 
   /**
-   * What the AI should know, for one question. `speaksTo`: the widget whose microphone was pressed. `told` are those whose program it has seen: only these can it
-   * change, because it can't change lines that it doesn't know.
+   * What the AI should know, for one question. `speaksTo`: the widget whose microphone was pressed. Only the `told`
+   * ones can it change, because it can't change lines that it doesn't know.
    */
-  async note(question: string, speaksTo?: string): Promise<{ text: string; told: Set<string> }> {
+  async note(question: string, speaksTo?: string): Promise<{ text: string; told: Told }> {
     const all = this.store.list();
     const spokenTo = all.find(({ id }) => id === speaksTo);
-    if (all.length === 0) return { text: "", told: new Set() };
+    if (all.length === 0) return { text: "", told: new Map() };
     const open = all.filter(({ id }) => this.open.has(id));
     const inFull = [...new Set([...(spokenTo ? [spokenTo] : []), ...this.meant(question), ...open])].slice(0, MOST_IN_FULL);
-    if (inFull.length === 0) return { text: `[The user's widgets, put away: ${names(all.slice(0, 20))}. ${SHOW_GUIDE}]\n\n`, told: new Set() };
+    if (inFull.length === 0) return { text: `[The user's widgets, put away: ${names(all.slice(0, 20))}. ${SHOW_GUIDE}]\n\n`, told: new Map() };
 
     const away = all.filter((widget) => !open.includes(widget)).slice(0, 20);
+    const told: Told = new Map(await Promise.all(inFull.map(async ({ id, program, state }) => [id, await Live.start(program, state)] as const)));
     const parts = [
       `The user's widgets, which you wrote. On the screen: ${names(open) || "none"}. Put away: ${names(away) || "none"}.`,
       ...(spokenTo ? [`They pressed the microphone on "${spokenTo.name}", so their words are for it.`] : []),
-      ...(await Promise.all(inFull.map(async (widget) => describe(widget, await look(widget.program, widget.state))))),
+      ...inFull.map((widget) => describe(widget, told.get(widget.id)!.look())),
       ACT_GUIDE,
     ];
-    return { text: `[${parts.join("\n")}]\n\n`, told: new Set(inFull.map(({ id }) => id)) };
+    return { text: `[${parts.join("\n")}]\n\n`, told };
   }
 
   /** One answer of the AI, which may hold blocks for widgets. */
-  answer(told: ReadonlySet<string>): WidgetAnswer {
+  answer(told: Told): WidgetAnswer {
     return new WidgetAnswer(this, this.store, told);
   }
 
@@ -132,9 +139,9 @@ export class WidgetKeeper {
     this.open.add(widget.id);
     const state = json(widget.state);
     if (widget.program.length > LONGEST_PROGRAM) return;
-    const { turn, failed } = widget.waiting ?? {};
-    // Nothing can be pressed while Fiever thinks. When that failed, only a widget that can't go on without it stays shut.
-    const waiting = widget.waiting && !writing ? { waiting: { locked: failed === undefined || turn === true, ...(failed === undefined ? {} : { failed }) } } : {};
+    const { failed } = widget.waiting ?? {};
+    // Nothing can be pressed while Fiever thinks. When that failed, it is the user's again, with "Try again" beside it.
+    const waiting = widget.waiting && !writing ? { waiting: { locked: failed === undefined, ...(failed === undefined ? {} : { failed }) } } : {};
     this.send({ type: "widget.show", id: widget.id, name: widget.name, program: widget.program, ...(state ? { state } : {}), writing, ...waiting });
     if (!writing) this.sendList();
   }
@@ -173,48 +180,52 @@ export class WidgetKeeper {
 
   /**
    * Do these things in a widget, one after the other. It is all or nothing: if one isn't allowed, nothing has changed
-   * and this throws, in words for the AI. Gives what a pressed button asks Fiever, if one does.
+   * and this throws, in words for the AI. `live` is the running copy that the AI looked at, so what it means is still
+   * the same thing. Gives what a pressed button asks Fiever, if one does.
    */
-  async use(id: string, acts: Pick<WidgetBlock, "verb" | "text">[], isWanted = () => true): Promise<string | undefined> {
-    while (true) {
-      const widget = this.store.get(id);
-      if (!widget) throw new Error("The widget is gone.");
-      const start = await look(widget.program, widget.state);
-      const isTurn = start.waits !== undefined;
-      let [now, asked] = [start, undefined as string | undefined];
-      let onlyFilled = acts.length > 0;
-      for (const { verb, text } of acts) {
-        let state: State;
-        if (verb === "press") {
-          const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
-          onlyFilled &&= lines.every((line) => /^\$\w+\s*=/.test(line));
-          const done = await press(widget.program, now.state, lines);
-          [state, asked] = [done.state, done.asked.at(-1) ?? asked];
-        } else {
-          // Its rules are in its buttons. Setting values would go round them.
-          if (isTurn) throw new Error("It is your turn in it, so you can only press what is on the page. Write a press block.");
-          state = await act(widget.program, now.state, asOneAction(text));
-          const unknown = Object.keys(state).find((name) => !(name in now.state));
-          if (unknown) throw new Error(`There is no ${unknown} in it.`);
-          const problems = listProblems(now.state, state, text);
-          if (problems.length > 0) throw new Error(`${problems.join(" ")} Nothing was changed.`);
-        }
-        now = await look(widget.program, state);
-        if (isTurn && now.waits === undefined) break; // the turn is over, so the rest isn't Fiever's to do
+  async use(id: string, live: Live, acts: Act[], isWanted = () => true): Promise<string | undefined> {
+    const widget = this.store.get(id);
+    if (!widget) throw new Error("The widget is gone.");
+    try {
+      await live.follow(widget.program, widget.state);
+      const isTurn = live.waits !== undefined;
+      let asked: string | undefined;
+      for (const act of acts) {
+        if ("steps" in act) asked = (await live.use(act.steps)) ?? asked;
+        else await this.changeValues(widget, live, act.action);
+        if (isTurn && live.waits === undefined) break; // the turn is over, so the rest isn't Fiever's to do
       }
       // Saved like this, Fiever would be asked again for the press, and would then think of other words for the field.
-      if (isTurn && onlyFilled && now.waits !== undefined) throw new Error("You only filled in a field, and it is still your turn. Send it again in one go: the same value, and right after it what to press.");
+      if (isTurn && live.waits !== undefined && acts.length > 0 && acts.every((act) => "steps" in act && act.steps.every(({ value }) => value !== undefined))) {
+        throw new Error("You only filled in a field, and it is still your turn. Send it again in one go: the same value, and right after it what to press.");
+      }
       if (!isWanted()) return undefined;
-      // The user, or a clock in it, changed something in this very moment: look again, so that isn't lost.
       const newest = this.store.get(id);
-      if (newest && newest.state !== widget.state) continue;
       if (!newest) throw new Error("The widget is gone.");
+      // The user, or a clock in it, changed something in this very moment. That isn't lost: the AI looks again.
+      if (newest.state !== widget.state || newest.program !== widget.program) throw new Error(CHANGED);
       // Only what is new goes to the page: the user may be typing in another field of it right now.
-      const changed = Object.fromEntries(Object.entries(now.state).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(start.state[name])));
+      const changed = Object.fromEntries(Object.entries(live.state).filter(([name, value]) => JSON.stringify(value) !== JSON.stringify(newest.state[name])));
       const saved = this.store.save({ ...newest, state: { ...newest.state, ...changed } });
       if (this.open.has(id)) this.show({ ...saved, state: changed });
       return asked;
+    } catch (error) {
+      await live.put(this.store.get(id)?.state ?? widget.state); // back to what is saved
+      throw error;
     }
+  }
+
+  /** For what no control can do. The action is tried in another copy, so `live` only gets what is all right. */
+  private async changeValues({ program }: Widget, live: Live, action: string): Promise<void> {
+    // Its rules are in its controls. Setting values would go round them.
+    if (live.waits !== undefined) throw new Error("It is your turn in it, so you can only press what is on the page. Write a press block.");
+    const before = live.state;
+    const state = await act(program, before, asOneAction(action));
+    const unknown = Object.keys(state).find((name) => !(name in before));
+    if (unknown) throw new Error(`There is no ${unknown} in it.`);
+    const problems = listProblems(before, state, action);
+    if (problems.length > 0) throw new Error(`${problems.join(" ")} Nothing was changed.`);
+    await live.put(state);
   }
 }
 
@@ -234,7 +245,9 @@ interface Draft {
 export class WidgetAnswer {
   private readonly keeper: WidgetKeeper;
   private readonly store: WidgetStore;
-  private readonly told: ReadonlySet<string>;
+  private readonly told: Told;
+  /** Running copies of widgets that the AI knew only by name when it used them. */
+  private readonly met: Told = new Map();
   private readonly drafts = new Map<string, Draft>();
   /** Blocks are worked on one after the other, in the order they were written. */
   private work: Promise<void> = Promise.resolve();
@@ -243,7 +256,7 @@ export class WidgetAnswer {
   /** The names of the widgets this answer wrote, for the history. */
   readonly wrote = new Set<string>();
 
-  constructor(keeper: WidgetKeeper, store: WidgetStore, told: ReadonlySet<string>) {
+  constructor(keeper: WidgetKeeper, store: WidgetStore, told: Told) {
     this.keeper = keeper;
     this.store = store;
     this.told = told;
@@ -274,12 +287,13 @@ export class WidgetAnswer {
     const { partner } = this.keeper;
     if (acts) {
       if (partner?.isThinking(widget.id)) throw new Error("You are thinking about what this widget asked you, so nothing else can be done in it now. Don't write this block again.");
+      const live = this.told.get(widget.id) ?? this.met.get(widget.id) ?? (await Live.start(widget.program, widget.state));
+      if (!this.told.has(widget.id)) this.met.set(widget.id, live);
       let asked: string | undefined;
       try {
-        asked = await this.keeper.use(widget.id, [{ verb, text }], () => !this.over);
+        asked = await this.keeper.use(widget.id, live, [verb === "press" ? { steps: readSteps(text) } : { action: text }], () => !this.over);
       } catch (error) {
-        const now = this.store.get(widget.id) ?? widget;
-        throw new Error(`${error instanceof Error ? error.message : String(error)}\n${inIt(await look(now.program, now.state))}`);
+        throw new Error(`${error instanceof Error ? error.message : String(error)}\n${inIt(live.look())}`);
       }
       // Not waited for: the answer goes on while Fiever thinks about the widget.
       void (asked ? partner?.asked(widget.id, asked) : partner?.check(widget.id));

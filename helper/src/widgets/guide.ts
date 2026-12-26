@@ -76,11 +76,10 @@ const CHANGES = `Never write a list out again, or things get lost. For another o
 
 /** The two ways to act in a widget, as blocks in an answer. */
 const PRESS = `\`\`\`press <Name>
-$draft = "text for a field"
-Add
-#3
+<name of a field> = "text"
+<name of a button>
 \`\`\`
-<Name> is the name of the widget. Each line is one thing: the name of something that can be pressed now, or its number, such as #3, when several have the same name. $draft = "text" fills in a field. They happen in order, and if one isn't allowed, none of them count.`;
+The first <Name> is the name of the widget. Each line is one thing from the list of what can be used now, by its name. When several have that name, write the id behind the right one instead: the words next to it say which it is. A field, a slider or a choice gets its value with =. They happen in order, and if one isn't allowed, none of them count. What isn't in the list can't be used yet, but an earlier line can bring it up, such as a button that waits for text.`;
 const DO = `When nothing on the page can do it, such as another order or a result to put in, change the values with an action in the widget's own names:
 \`\`\`do <Name>
 @Set($n, $n + 1)
@@ -102,14 +101,15 @@ Say one short sentence with it. Never say that something is in a widget unless y
  */
 export const PARTNER_GUIDE = `You are Fiever, a helper on the user's Mac. You take part in a widget that you wrote for them, and it asks you now. Look at what is in it, think about what is best, and do your part with the tool act. The widget does the rest by its own rules. Do only what you are asked now, and write nothing besides.`;
 
-const pressIt = { type: "string", description: "The name of something that can be pressed now, or its number, such as #3, when several have the same name." };
+const WHICH = "Its name from the list of what can be used now. When several have that name, the id behind the right one: the words next to it say which it is.";
+const pressIt = { type: "string", description: `What to press. ${WHICH} A button that isn't in the list yet can come up when a field is filled in.` };
 const fill = {
   type: "array",
-  description: "The fields to fill in right before the press, if it needs any.",
+  description: "The fields, sliders and choices to fill in right before the press, if it needs any.",
   items: {
     type: "object",
-    properties: { field: { type: "string", description: "Such as $draft." }, value: { type: ["string", "number", "boolean"] } },
-    required: ["field", "value"],
+    properties: { control: { type: "string", description: WHICH }, value: { type: ["string", "number", "boolean"] } },
+    required: ["control", "value"],
     additionalProperties: false,
   },
 };
