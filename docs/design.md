@@ -211,8 +211,11 @@ Sync is per sentence, so lines should be short: about 10 to 15 words, or 4 to 5 
 
 ### The renderer
 
-It uses `@openuidev/threejs-lang` from the `openui-threejs` repo. It already accepts partly written scenes
-and fills in missing parts as they arrive. What has to be added:
+It is the npm package `openui-threejs`, at the exact version in `panel/package.json`.
+`scripts/update-renderer.sh` builds Fiever's copies from it: one for the panel, one without drawing code for the
+helper, and the two lists of parts for the AI. To update it, change the version, run `npm install` in `panel`,
+and run the script. It already accepts partly written scenes and fills in missing parts as they arrive. What has
+to be added:
 
 - a `Say` statement
 - the pacer, which decides how much of the scene the renderer has been given so far
