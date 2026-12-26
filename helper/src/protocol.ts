@@ -142,8 +142,6 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("widget.changed"), id: z.uuid(), state: z.string().max(500_000) }),
   /** The user clicked a widget's name in the notch: show it. */
   z.object({ type: z.literal("widget.open"), id: z.uuid() }),
-  /** The microphone on a widget was pressed. The turn.start that comes next is about it. */
-  z.object({ type: z.literal("widget.speak"), id: z.uuid() }),
   /**
    * A widget's program asks Fiever for something, in its own words. The page takes no taps from then on, until a
    * widget.show without `waiting` comes. The app says it again to a helper that started anew.

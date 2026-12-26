@@ -6,7 +6,6 @@
 //   the app ◀── { asked }                         the program asks Fiever for something: a button, or its turn
 //   the app ◀── { retry }                         that failed, and the user wants it tried again
 //   the app ◀── { typing }                        the user clicked into a text field, or left it
-//   the app ◀── { writes }                        whether it has a text field now, so words can go into it
 //   the app ◀── { height }                        how tall it wants to be
 //
 // Once it has asked, the renderer's lock keeps the user out until the app says that Fiever is done, or that it didn't
@@ -22,7 +21,7 @@ import { keepLabelsInside } from "../labelFit.ts";
 import { hover, listen, makeTouchable, valuesChanged } from "../touch.ts";
 import { watchZoom } from "../zoom.ts";
 
-export type WidgetMessage = "ready" | { state: string } | { asked: string } | { retry: true } | { typing: boolean } | { writes: boolean } | { height: number };
+export type WidgetMessage = "ready" | { state: string } | { asked: string } | { retry: true } | { typing: boolean } | { height: number };
 
 /** The widget asked Fiever something. Without `failed`, Fiever is thinking about it. */
 export interface Waiting {
@@ -183,14 +182,6 @@ new ResizeObserver(() => {
   const root = stage.querySelector(".openui-three-root");
   if (root) post({ height: Math.ceil(stage.getBoundingClientRect().height) });
 }).observe(stage, { box: "border-box" }); // its padding grows for "Try again"
-
-// The app has a microphone for a widget that takes words. A stopwatch needs none, and only the page knows which it is.
-// A field can come and go while the widget is used, so we look again after everything that is drawn.
-let writes = false;
-new MutationObserver(() => {
-  const now = stage.querySelector(TEXT_FIELD) !== null;
-  if (now !== writes) post({ writes: (writes = now) });
-}).observe(stage, { childList: true, subtree: true });
 
 // ---- touching and typing ----
 

@@ -397,9 +397,6 @@ function handle(message: AppMessage): void {
     case "widget.open":
       widgets.openById(message.id);
       break;
-    case "widget.speak":
-      widgets.speakTo(message.id);
-      break;
     case "widget.asked":
       void widgets.partner?.asked(message.id, message.words);
       break;

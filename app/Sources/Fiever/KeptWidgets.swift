@@ -20,8 +20,6 @@ final class KeptWidgets {
   var onChanged: (_ id: String, _ state: String) -> Void = { _, _ in }
   /// Its program asks Fiever something, or the user wants that tried again.
   var onRequest: (_ id: String, WidgetRequest) -> Void = { _, _ in }
-  /// Its microphone was clicked: begin listening for it, or stop.
-  var onMicrophone: (_ id: String) -> Void = { _ in }
   var onClosed: (_ id: String) -> Void = { _ in }
   /// What a new window should not cover: other widgets, the user's marks.
   var taken: () -> [CGRect] = { [] }
@@ -37,7 +35,6 @@ final class KeptWidgets {
     let new = KeptWindow(widget)
     new.onChanged = { [weak self] in self?.onChanged(widget.id, $0) }
     new.onRequest = { [weak self] in self?.onRequest(widget.id, $0) }
-    new.onMicrophone = { [weak self] in self?.onMicrophone(widget.id) }
     new.onMoved = { [weak self] in self?.places[widget.id] = $0 }
     new.onClosePressed = { [weak self] in self?.close(widget.id) }
     let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
@@ -61,11 +58,6 @@ final class KeptWidgets {
       if let state = window.widget.state { onChanged(window.widget.id, state) }
       if let request = window.request { onRequest(window.widget.id, request) }
     }
-  }
-
-  /// The microphone of this one is on. Nil: none of them.
-  func listening(_ id: String?) {
-    for window in windows { window.isListening = window.widget.id == id }
   }
 
   func closeAll() {
@@ -117,7 +109,6 @@ private final class WidgetPlaces {
 final class KeptWindow: NSPanel {
   var onChanged: (String) -> Void = { _ in }
   var onRequest: (WidgetRequest) -> Void = { _ in }
-  var onMicrophone: () -> Void = {}
   var onMoved: (CGPoint) -> Void = { _ in }
   var onClosePressed: () -> Void = {}
 
@@ -126,9 +117,6 @@ final class KeptWindow: NSPanel {
   /// What the page asked and the helper hasn't answered with a word yet.
   private(set) var request: WidgetRequest?
   private(set) var widgetSize: WidgetSize = .medium
-  var isListening = false {
-    didSet { if isListening != oldValue { refreshMicrophone() } }
-  }
 
   /// The room around the page's card for its shadow (#stage in panel/widget.css).
   private static let room = NSEdgeInsets(top: 14, left: 18, bottom: 26, right: 18)
@@ -139,14 +127,9 @@ final class KeptWindow: NSPanel {
   static var page = Bundle.main.resourceURL?.appending(path: "panel/widget.html")
 
   let web: PanelWebView
-  private let microphone: FirstClickButton
   private var pointer: PointerWatcher?
   private var pageIsReady = false
   private var takesKeys = false
-  /// There is a text field in it now, so the user may want to say what goes in. The page tells us.
-  private var takesWords = false {
-    didSet { if takesWords != oldValue { refreshMicrophone() } }
-  }
   /// The corner it grows from. Nil once the user has moved it: then its top left corner stays.
   private var corner: WidgetCorner? = .topRight
   private var height: CGFloat = 180
@@ -161,7 +144,6 @@ final class KeptWindow: NSPanel {
     settings.preferences.javaScriptCanOpenWindowsAutomatically = false
     web = PanelWebView(frame: .zero, configuration: settings)
     web.forwardPinchZoom = true
-    microphone = FirstClickButton()
     super.init(
       contentRect: CGRect(x: 0, y: 0, width: keptWidgetWidth(.medium), height: 180),
       styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -198,7 +180,6 @@ final class KeptWindow: NSPanel {
     widget = widget.updated(with: new)
     request = nil  // the helper knows it, and has saved it
     title = widget.name
-    refreshMicrophone()
     if pageIsReady { draw(new) }
   }
 
@@ -252,7 +233,6 @@ final class KeptWindow: NSPanel {
 
   private func loadPage() {
     pageIsReady = false
-    takesWords = false  // the new page says so again
     guard let page = Self.page else { return }
     web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
   }
@@ -298,16 +278,12 @@ final class KeptWindow: NSPanel {
     bar.autoresizingMask = [.width, .minYMargin]
     bar.onMoved = { [weak self] in self?.moved() }
 
+    // Talking to a widget needs no button: the user holds the keys, as for everything else.
     let close = FirstClickButton()
     style(close, "xmark", "Put it away", #selector(closePressed))
     close.frame.origin = CGPoint(x: 7, y: 4)
-    style(microphone, "mic", "", #selector(microphonePressed))
-    microphone.frame.origin = CGPoint(x: bar.bounds.width - microphone.frame.width - 7, y: 4)
-    microphone.autoresizingMask = [.minXMargin]
-    refreshMicrophone()
 
     bar.addSubview(close)
-    bar.addSubview(microphone)
     content.addSubview(web)
     content.addSubview(bar)
     contentView = content
@@ -320,26 +296,13 @@ final class KeptWindow: NSPanel {
     button.action = action
     button.contentTintColor = .secondaryLabelColor
     button.frame.size = CGSize(width: 26, height: 26)
-    draw(symbol, label, on: button)
-  }
-
-  private func draw(_ symbol: String, _ label: String, on button: FirstClickButton) {
     button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
       .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12.5, weight: .semibold))
     button.toolTip = label
     button.setAccessibilityLabel(label)
   }
 
-  /// Only where words go in, such as a list. Everywhere else, such as a stopwatch, it would be one thing too many, and
-  /// holding the keys works for every widget. While it listens it stays, because a click on it ends that.
-  private func refreshMicrophone() {
-    draw(isListening ? "stop.circle.fill" : "mic.fill", isListening ? "Done talking" : "Talk to \(widget.name)", on: microphone)
-    microphone.contentTintColor = isListening ? .systemRed : .secondaryLabelColor
-    microphone.isHidden = widget.writing || !(takesWords || isListening)
-  }
-
   @objc private func closePressed() { onClosePressed() }
-  @objc private func microphonePressed() { onMicrophone() }
 
   private func moved() {
     corner = nil
@@ -363,8 +326,6 @@ final class KeptWindow: NSPanel {
       ask(.retry)
     } else if let typing = note["typing"] as? Bool {
       typing ? takeKeys() : giveKeysBack()
-    } else if let writes = note["writes"] as? Bool {
-      takesWords = writes
     } else if let tall = note["height"] as? NSNumber {
       height = min(max(CGFloat(tall.doubleValue), Self.heights.lowerBound), Self.heights.upperBound)
       fit()

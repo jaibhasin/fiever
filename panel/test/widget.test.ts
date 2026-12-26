@@ -160,21 +160,6 @@ squares = Group(@Each(@Range(3), "i", Box([1, 0.1, 1], [(i - 1) * 1.1, 0, 0], "s
     expect(states()).toEqual([expect.objectContaining({ $items: [{ text: "Tea" }] })]);
   });
 
-  it("says whether there is something to write in it, so the app can offer the microphone", async () => {
-    const writes = () => posted.flatMap((m) => (typeof m === "object" && m && "writes" in m ? [(m as { writes: boolean }).writes] : []));
-    api.show('root = Card("Clock", [Text("0:16"), Slider("n", 1, 5, 1, $n), Toggle("t", "On", $t)])\n$n = 1\n$t = false', "{}", false);
-    await vi.advanceTimersByTimeAsync(100);
-    posted.length = 0;
-    api.show(`root = Card("Notes", [more, $open ? Input("draft", "Write", $draft) : null])\n$open = false\n$draft = ""\nmore = Button("New", @Set($open, !$open))`, "{}", false);
-    await vi.advanceTimersByTimeAsync(100);
-    expect(writes()).toEqual([]); // no field yet, as before
-    click("New");
-    await vi.advanceTimersByTimeAsync(100);
-    click("New");
-    await vi.advanceTimersByTimeAsync(100);
-    expect(writes()).toEqual([true, false]);
-  });
-
   it("survives a program that makes no sense", () => {
     expect(() => api.show("nonsense (((", null, false)).not.toThrow();
     api.show(LIST, '{"$items": [{"text": "Still here"}]}', false);

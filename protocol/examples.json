@@ -26,7 +26,6 @@
     { "type": "play.changed", "note": "The user tapped the turbine (turbine), so \"this\" may mean that part." },
     { "type": "widget.changed", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "state": "{\"$items\":[{\"text\":\"Milk\"}]}" },
     { "type": "widget.open", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
-    { "type": "widget.speak", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
     { "type": "widget.asked", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "words": "Put the tasks in the best order." },
     { "type": "widget.retry", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
     { "type": "turn.say", "turnId": "t1", "did": "asked this in the widget \"To-do\": Give a tip", "text": "Do the shortest one first." },

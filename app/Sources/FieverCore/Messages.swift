@@ -175,8 +175,6 @@ public enum AppMessage: Equatable, Sendable {
   case widgetChanged(id: String, state: String)
   /// Show this kept widget again: the user picked it from the list in the notch.
   case widgetOpen(id: String)
-  /// The microphone on this kept widget was pressed, so the turn that starts next is about it.
-  case widgetSpeak(id: String)
   /// The program of this kept widget asks Fiever something, in its own words. Fiever does its part in the widget.
   case widgetAsked(id: String, words: String)
   /// That failed, and the user pressed "Try again".
@@ -228,7 +226,6 @@ extension AppMessage: Codable {
     case playChanged = "play.changed"
     case widgetChanged = "widget.changed"
     case widgetOpen = "widget.open"
-    case widgetSpeak = "widget.speak"
     case widgetAsked = "widget.asked"
     case widgetRetry = "widget.retry"
     case turnSay = "turn.say"
@@ -315,8 +312,6 @@ extension AppMessage: Codable {
       self = .widgetChanged(id: try box.decode(String.self, forKey: .id), state: try box.decode(String.self, forKey: .state))
     case .widgetOpen:
       self = .widgetOpen(id: try box.decode(String.self, forKey: .id))
-    case .widgetSpeak:
-      self = .widgetSpeak(id: try box.decode(String.self, forKey: .id))
     case .widgetAsked:
       self = .widgetAsked(id: try box.decode(String.self, forKey: .id), words: try box.decode(String.self, forKey: .words))
     case .widgetRetry:
@@ -393,9 +388,6 @@ extension AppMessage: Codable {
       try box.encode(state, forKey: .state)
     case .widgetOpen(let id):
       try box.encode(Kind.widgetOpen, forKey: .type)
-      try box.encode(id, forKey: .id)
-    case .widgetSpeak(let id):
-      try box.encode(Kind.widgetSpeak, forKey: .type)
       try box.encode(id, forKey: .id)
     case .widgetAsked(let id, let words):
       try box.encode(Kind.widgetAsked, forKey: .type)

@@ -116,9 +116,7 @@ async function open({ width, height, dark = false }) {
         },
         /** What the helper does with a `do` block: works out the new values, and sends only those. */
         async tell(words, action) {
-          await page.evaluate((n) => desk.listening(n, true), name);
           await user.say(words);
-          await page.evaluate((n) => desk.listening(n, false), name);
           const state = JSON.stringify(await act(programs[name], await this.state(), action));
           await page.evaluate((w) => { // the helper keeps it, and the page shows it
             desk.saved[w.name] = w.state;

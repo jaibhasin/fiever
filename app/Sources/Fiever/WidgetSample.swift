@@ -58,8 +58,6 @@ enum WidgetSample {
     desk.show(widget(saved, false))
     window = try opened(desk)
     try await wait("it to come back with what was in it") { try await window.text().contains("Call Mom") }
-    // By voice: only the values that changed come.
-    desk.listening("sample")
     try await Snapshots.write(window.picture(), "widget-todo-back.png", in: pictures)
     print("WIDGET ok: typed with real keys, kept \(saved?.count ?? 0) characters, came back \(Int(window.frame.width))x\(Int(window.frame.height))")
   }

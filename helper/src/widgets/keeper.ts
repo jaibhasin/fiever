@@ -45,8 +45,6 @@ export class WidgetKeeper {
   private readonly send: (message: HelperMessage) => void;
   /** The ids of those on the screen. */
   private readonly open = new Set<string>();
-  /** The user pressed the microphone on this one, so the next words are for it. */
-  private spokenTo: string | undefined;
   /** Fiever itself, when a widget asks for it. Left out, widgets can't ask. */
   readonly partner: Partner | undefined;
 
@@ -73,17 +71,6 @@ export class WidgetKeeper {
     if (widget) this.show(widget);
   }
 
-  /** The microphone on it was pressed. The turn that starts next is about it. */
-  speakTo(id: string): void {
-    this.spokenTo = id;
-  }
-
-  takeSpokenTo(): string | undefined {
-    const id = this.spokenTo;
-    this.spokenTo = undefined;
-    return id;
-  }
-
   /** Its window closed, whoever closed it. It comes after the last `changed`. True if it was one of ours. */
   closed(window: string): boolean {
     if (!window.startsWith(WINDOW)) return false;
@@ -106,22 +93,20 @@ export class WidgetKeeper {
   }
 
   /**
-   * What the AI should know, for one question. `speaksTo`: the widget whose microphone was pressed. Only the `told`
-   * ones can it change, because it can't change lines that it doesn't know.
+   * What the AI should know, for one question. Only the `told` ones can it change, because it can't change lines that
+   * it doesn't know.
    */
-  async note(question: string, speaksTo?: string): Promise<{ text: string; told: Told }> {
+  async note(question: string): Promise<{ text: string; told: Told }> {
     const all = this.store.list();
-    const spokenTo = all.find(({ id }) => id === speaksTo);
     if (all.length === 0) return { text: "", told: new Map() };
     const open = all.filter(({ id }) => this.open.has(id));
-    const inFull = [...new Set([...(spokenTo ? [spokenTo] : []), ...this.meant(question), ...open])].slice(0, MOST_IN_FULL);
+    const inFull = [...new Set([...this.meant(question), ...open])].slice(0, MOST_IN_FULL);
     if (inFull.length === 0) return { text: `[The user's widgets, put away: ${names(all.slice(0, 20))}. ${SHOW_GUIDE}]\n\n`, told: new Map() };
 
     const away = all.filter((widget) => !open.includes(widget)).slice(0, 20);
     const told: Told = new Map(await Promise.all(inFull.map(async ({ id, program, state }) => [id, await Live.start(program, state)] as const)));
     const parts = [
       `The user's widgets, which you wrote. On the screen: ${names(open) || "none"}. Put away: ${names(away) || "none"}.`,
-      ...(spokenTo ? [`They pressed the microphone on "${spokenTo.name}", so their words are for it.`] : []),
       ...inFull.map((widget) => describe(widget, told.get(widget.id)!.look())),
       ACT_GUIDE,
     ];

@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- widget-desk.html: a pretend Mac screen for dev/widgets.mjs. It does what KeptWidgets.swift does: one small
-     window for each widget, with ✕, a microphone where it has a text field, and it keeps what the page reports. Development only. -->
+     window for each widget, with ✕, and it keeps what the page reports. Development only. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -18,9 +18,6 @@
       .bar { position: absolute; top: 14px; left: 18px; right: 18px; height: 34px; pointer-events: none; }
       .bar svg { position: absolute; top: 10px; width: 14px; height: 14px; stroke: #85858b; fill: none; stroke-width: 2; stroke-linecap: round; }
       .bar svg:first-child { left: 13px; }
-      .bar svg:last-child { right: 13px; }
-      .bar:not(.writes, .on) svg:last-child { display: none; }
-      .bar.on svg:last-child { stroke: #ff3b30; }
     </style>
   </head>
   <body>
@@ -46,7 +43,7 @@
             own = document.createElement("div");
             own.className = "window away";
             Object.assign(own.style, { left: `${x}px`, top: `${y}px`, width: `${width}px` });
-            own.innerHTML = '<iframe></iframe><div class="bar"><svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg><svg viewBox="0 0 14 14"><rect x="5" y="1" width="4" height="7" rx="2"/><path d="M2.5 6.5a4.5 4.5 0 0 0 9 0M7 11v2"/></svg></div>';
+            own.innerHTML = '<iframe></iframe><div class="bar"><svg viewBox="0 0 14 14"><path d="M3 3l8 8M11 3l-8 8"/></svg></div>';
             windows.set(name, own);
             const frame = own.firstChild;
             frame.src = "/widget.html";
@@ -56,7 +53,6 @@
               if (note.state) desk.saved[name] = note.state;
               if (note.asked) desk.asked.push(note.asked);
               if ("typing" in note) desk.typing = note.typing;
-              if ("writes" in note) own.lastChild.classList.toggle("writes", note.writes);
               window.heard?.(name, note); // helper/dev/try-partner.ts listens, as the Mac app would
               if (note.height) frame.style.height = `${note.height}px`;
             };
@@ -73,7 +69,6 @@
           await later(200);
           own.remove();
         },
-        listening: (name, on) => windows.get(name).lastChild.classList.toggle("on", on),
         frame: (name) => windows.get(name).firstChild,
       };
 

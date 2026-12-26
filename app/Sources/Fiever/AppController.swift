@@ -205,7 +205,6 @@ final class AppController {
       case .retry: _ = self.helper.send(.widgetRetry(id: id))
       }
     }
-    kept.onMicrophone = { [weak self] in self?.talk(to: $0) }
     video.onMessage = { [weak self] in self?.show($0) }
     live.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: id)) }
     dock.actions.press = { [weak self] id, button in _ = self?.helper.send(.jobDo(id: id, button: button)) }
@@ -474,17 +473,7 @@ final class AppController {
     helper.shutDown()
   }
 
-  /// The microphone on one of the user's widgets: a click begins listening, and the next one ends it. The words
-  /// go the same way as any others. The helper only knows which widget they are for.
-  private func talk(to widget: String) {
-    guard machine.state != .listening else { return hotkeyAction(.commit) }
-    helper.wakeIfStopped()
-    _ = helper.send(.widgetSpeak(id: widget))
-    hotkeyAction(.start, isForWidget: true)
-    if machine.state == .listening { kept.listening(widget) }
-  }
-
-  private func hotkeyAction(_ action: HotkeyAction, isForWidget: Bool = false) {
+  private func hotkeyAction(_ action: HotkeyAction) {
     lastWords?.cancel()
     guard action == .commit else {
       guard action == .start else { return handle(.hotkey(action)) }
@@ -494,7 +483,7 @@ final class AppController {
       // The user is asking something. The walkthrough waits: the answer may carry it on, or end it.
       walker.stop()
       // With a robot's question open in the dock, the words answer that robot.
-      let answering = isForWidget ? nil : dock.answering
+      let answering = dock.answering
       dock.closeHome()  // the listening island needs the space
       // Listening starts first. Finding the text box asks the front app over Accessibility, which a
       // slow app can stretch out, and the user's first word must not wait for that.
@@ -529,7 +518,6 @@ final class AppController {
         video.fiever(isBusy: state != .idle)
         // The spotlight lasts while Fiever talks about the thing. The rest of the pen stays.
         if state == .idle { canvas.answerEnded() }
-        if state != .listening { kept.listening(nil) }
       }
       for effect in effects { perform(effect) }
     }

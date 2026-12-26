@@ -25,7 +25,7 @@ body {
 }
 
 /* ---------- it waits for Fiever ---------- */
-/* In the top edge of the card, between the close button and the microphone, where nothing else is. */
+/* In the top edge of the card, beside the close button, where nothing else is. */
 #waiting {
   position: absolute;
   top: 14px;
@@ -111,7 +111,7 @@ body .openui-three-root {
   --fv-fill-hover: color-mix(in srgb, var(--oui3-ink) 10%, transparent);
   --fv-fill-press: color-mix(in srgb, var(--oui3-ink) 15%, transparent);
 
-  padding: 32px 16px 16px; /* the close button and the microphone sit on top */
+  padding: 32px 16px 16px; /* the close button sits on top */
   border: 0.5px solid var(--fv-line);
   border-radius: 20px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2), 0 1px 4px rgba(0, 0, 0, 0.1); /* has to fit in the room around it */

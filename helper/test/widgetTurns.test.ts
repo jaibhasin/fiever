@@ -222,15 +222,6 @@ describe("using one", () => {
     expect(t.calls).toHaveLength(2);
   });
 
-  it("knows which one is meant when its microphone was pressed", async () => {
-    const t = await made();
-    t.keeper.closed(`kept:${t.id}`);
-    expect((await t.say("Add eggs")).user).not.toContain("$items");
-    t.keeper.speakTo(t.id);
-    expect((await t.say("Add eggs")).user).toContain('They pressed the microphone on "Shopping list"');
-    expect((await t.say("And the weather?")).user).not.toContain("pressed the microphone"); // only once
-  });
-
   it("puts it away and brings it back with the same things in it, also after a restart", async () => {
     const t = await made();
     t.keeper.changed(t.id, JSON.stringify({ $items: items("Milk") }));

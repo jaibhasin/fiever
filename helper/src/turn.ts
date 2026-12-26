@@ -220,8 +220,6 @@ interface Turn {
   card?: boolean;
   /** What the user touched, if this turn answers that. Nobody asked anything. */
   play?: string;
-  /** The widget whose microphone was pressed, so these words are for it. */
-  spokenTo?: string;
   /** These words are to be said, so the model isn't asked. */
   words?: string;
   /** What this answer does with the user's widgets. */
@@ -303,8 +301,6 @@ export class TurnRunner {
       spots: new Map(),
       penLines: [],
     };
-    const spokenTo = this.deps.widgets?.takeSpokenTo();
-    if (spokenTo) turn.spokenTo = spokenTo;
     this.live = turn;
     if (typed !== undefined) {
       // Nothing to hear: the words are already there.
@@ -716,7 +712,7 @@ export class TurnRunner {
     // The groups that come with this question, and what the model should know of the user's widgets.
     const { abilities } = this.deps;
     const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
-    const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question, turn.spokenTo);
+    const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question);
     turn.stop.signal.throwIfAborted();
     const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Map()));
     const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
