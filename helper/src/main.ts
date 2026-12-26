@@ -245,7 +245,15 @@ function logWalk(what: string): void {
 const widgets = new WidgetKeeper({
   store: new WidgetStore(process.env.FIEVER_WIDGETS_DIR ?? join(homedir(), "Library", "Application Support", "Fiever", "widgets")),
   send,
+  // Fiever takes part with the model that the user chose, at its lowest effort.
+  partner: {
+    model: () => createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
+    say: (name, asked, words) => send({ type: "widget.say", did: `asked this in the widget "${name}": ${asked}`.slice(0, 300), text: words.slice(0, 1000) }),
+    log: (event, ms) => log(`${event} ${Math.round(ms)} ms`),
+  },
 });
+/** What Fiever was thinking about when the app stopped. It needs the keys, so it waits for the settings. */
+let resumed = false;
 
 /** When the chosen voice doesn't answer, the Mac's own voice reads the rest. */
 const backup = new VoiceBackup({
@@ -355,6 +363,8 @@ function handle(message: AppMessage): void {
       city = message.city;
       learns = message.learn ?? true;
       backup.reset(); // perhaps there is a new key
+      if (!resumed) void widgets.partner?.resume();
+      resumed = true;
       break;
     case "turn.start":
       runner.start(message.turnId, message.jobId);
@@ -375,6 +385,9 @@ function handle(message: AppMessage): void {
     case "turn.play":
       void runner.played(message.turnId, message.did);
       break;
+    case "turn.say":
+      void runner.say(message.turnId, message.did, message.text);
+      break;
     case "play.changed":
       runner.playChanged(message.note);
       break;
@@ -386,6 +399,12 @@ function handle(message: AppMessage): void {
       break;
     case "widget.speak":
       widgets.speakTo(message.id);
+      break;
+    case "widget.asked":
+      void widgets.partner?.asked(message.id, message.words);
+      break;
+    case "widget.retry":
+      void widgets.partner?.retry(message.id);
       break;
     case "history.clear":
       conversations.clear();
