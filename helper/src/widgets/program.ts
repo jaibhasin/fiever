@@ -129,8 +129,8 @@ export class Live {
   private first: State;
   /** What the AI saw last. Nothing yet, if it only knows the widget by name. */
   private seen: Control[] | undefined;
-  /** Ids of rows in a copy that is gone. The AI may still have them in front of it, and here they can mean another row. */
-  private readonly stale = new Set<string>();
+  /** How many copies came before this one. The AI may still have their ids in front of it. */
+  private copies = 0;
 
   private constructor(code: string, program: Program) {
     this.code = code;
@@ -158,7 +158,7 @@ export class Live {
   /** For the AI: from now on, this is what it has seen. */
   look(): View {
     const { waits } = this;
-    this.seen = this.program.controls;
+    this.seen = this.controls;
     return { controls: this.seen, state: this.state, ...(waits ? { waits } : {}) };
   }
 
@@ -207,8 +207,12 @@ export class Live {
       if (i > 0 && (this.waits !== undefined) !== isTurn) {
         throw new Error(`After "${steps[i - 1]!.control}" ${isTurn ? "your turn is over" : "it is your turn, and you are asked for that by itself"}. Leave out "${steps[i]!.control}".`);
       }
+      const off = this.buttons.without;
       const { changed, actions } = await this.program.use(call);
-      const question = actions.filter(({ type }) => type === "continue_conversation").map((action) => action.humanFriendlyMessage?.trim()).findLast(Boolean);
+      const questions = actions.filter(({ type }) => type === "continue_conversation").map((action) => action.humanFriendlyMessage?.trim()).filter(Boolean);
+      const idle = questions.find((words) => off.has(words!) || this.buttons.without.has(words!));
+      if (idle) throw new Error(`"${idle}" can't be used now: it has nothing to do.`);
+      const question = questions.at(-1);
       if (!changed && call.at(-1)!.value === undefined) {
         const name = steps[calls.length > 1 ? i : steps.length - 1]!.control;
         throw new Error(question ? `"${name}" only asks you, so it isn't yours to press.` : `Pressing "${name}" changed nothing, so the widget doesn't allow it now.`);
@@ -226,20 +230,45 @@ export class Live {
    * may have used one. What it didn't see, such as a button that comes up by an earlier step, goes by its name.
    */
   private pick(step: ControlStep): ControlStep {
-    const now = this.program.controls;
+    const now = this.controls;
     let { control } = step;
     // `Delete #rows.2:1`: the name and its id together say the same as the id. `isWith`: do these two belong together?
     const [, name, id] = /^["']?(.+?)["']?\s+(#\S+)$/.exec(control) ?? [];
     const isWith = (one: Control) => one.name === name && (one.id === id || !this.seen);
     if (id && !now.some((one) => one.name === control) && (this.seen ?? now).some(isWith)) control = id;
     const isId = control.startsWith("#") && !now.some(({ name }) => name === control);
-    if (isId && (!this.seen || this.stale.has(control))) throw new Error(`"${control}" is not from the list as it is now. Look at it again.`);
+    if (isId && !this.seen?.some(({ id }) => id === control)) throw new Error(`"${control}" is not from the list as it is now. Look at it again.`);
     const seen = (this.seen ?? now).filter(({ id, name }) => (isId ? id : name) === control);
     if (seen.length > 1 && now.filter(({ name }) => name === control).length !== seen.length) throw new Error(CHANGED);
     if (seen.length !== 1) return { ...step, control };
     const [before, after] = [seen[0]!, now.find(({ id }) => id === seen[0]!.id)];
     if (after && this.wordsOf(after) !== this.wordsOf(before)) throw new Error(CHANGED);
-    return { ...step, control: before.id };
+    return { ...step, control: before.id.endsWith(this.mark) ? before.id.slice(0, before.id.length - this.mark.length) : before.id };
+  }
+
+  /**
+   * Everything that can be used now. In a new copy, an id such as "#rows.2:1" can mean another row than before. So it
+   * gets a mark, "#rows.2:1~1", and an id from the copy before it is in no list any more.
+   */
+  private get controls(): Control[] {
+    const { without, withOne } = this.buttons;
+    return this.program.controls
+      .filter(({ kind, name }) => kind !== "button" || !without.has(name) || withOne.has(name))
+      .map((control) => (control.id.includes(":") ? { ...control, id: control.id + this.mark } : control));
+  }
+
+  private get mark(): string {
+    return this.copies > 0 ? `~${this.copies}` : "";
+  }
+
+  /**
+   * The words on the Buttons, by whether they have an action. In a chat, one without sends its words to the AI. In a
+   * widget it is turned off, and panel/src/controls.ts does the same on the page.
+   */
+  private get buttons(): { without: Set<string>; withOne: Set<string> } {
+    const words = (has: boolean) =>
+      new Set(this.program.elements.filter(({ typeName, props }) => typeName === "Button" && (props.action != null) === has).map(({ props }) => String(props.label ?? "").trim()));
+    return { without: words(false), withOne: words(true) };
   }
 
   /** What stands on a control and next to it. A clock counts, so while one runs, other numbers are no other words. */
@@ -259,7 +288,7 @@ export class Live {
 
   /** Go on with a new copy. The AI has to look again, and the ids of rows that it knows don't count any more. */
   private async restart(state: State): Promise<void> {
-    for (const { id } of this.seen ?? []) if (id.includes(":")) this.stale.add(id);
+    this.copies++;
     this.program.dispose();
     this.program = await start(this.code, state);
     this.first = this.program.state;

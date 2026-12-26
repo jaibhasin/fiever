@@ -147,6 +147,15 @@ b = Box([1, 1, 1], [2, 0, 0], "steel", {name: "right"}, @Set($n, 2))`;
     await expect(use(ignoring, {}, press("More"))).rejects.toThrow(/changed nothing/);
   });
 
+  it("can't press a button without an action, because the page turns it off", async () => {
+    const two = 'root = Card("x", [one, reset])\n$n = 0\none = Button("One", @Set($n, $n + 1))\nreset = Button("Reset", $n > 5 ? @Set($n, 0) : null)';
+    const { live, view } = await seen(two);
+    expect(view.controls.map(({ name }) => name)).toEqual(["One"]);
+    await expect(live.use([press("Reset")])).rejects.toThrow('"Reset" can\'t be used now');
+    await expect(live.use([press("One"), press("Reset")])).rejects.toThrow('"Reset" can\'t be used now'); // and asks nobody
+    expect((await use(two, { $n: 6 }, press("Reset"))).state.$n).toBe(0);
+  });
+
   it("stops at the end of Fiever's own turn, and at the end of the user's", async () => {
     const his = await seen(PLACES, now);
     await expect(his.live.use(his.view.controls.map(({ id }) => press(id)))).rejects.toThrow(/your turn is over/);
@@ -223,9 +232,22 @@ tick = Timer(1, @Set($s, $s + 1))`;
   it("doesn't take ids from a copy that is gone, or from nowhere", async () => {
     const { live, view } = await seen(TWINS);
     await expect(live.follow(`${TWINS}\nmore = null`, { $things: [MILK_2, EGGS] })).rejects.toThrow(/has changed/);
-    live.look();
+    const again = live.look();
     await expect(live.use([press(view.controls[0]!.id)])).rejects.toThrow(/not from the list as it is now/);
+    // What it sees now, it can use.
+    await live.use([press(again.controls[1]!.id)]);
+    expect(live.state.$things).toEqual([MILK_2]);
     await expect((await Live.start(TWINS, {})).use([press(view.controls[0]!.id)])).rejects.toThrow(/not from the list as it is now/);
+  });
+
+  it("doesn't take the id of a row that it never saw", async () => {
+    const { live } = await seen(TWINS, { $things: [MILK_1, MILK_2] });
+    const rows = (await seen(TWINS)).view.controls;
+    await expect(live.use([press(rows[2]!.id)])).rejects.toThrow(/not from the list as it is now/);
+    // The user has added it since then, and a clock may do that without the AI looking again.
+    const clock = await seen(CLOCK, { $things: [MILK_1, MILK_2] });
+    await clock.live.follow(CLOCK, { $things: [MILK_1, MILK_2, EGGS] });
+    await expect(clock.live.use([press(rows[2]!.id)])).rejects.toThrow(/not from the list as it is now/);
   });
 
   it("can put back everything, also what was typed into a Form", async () => {
