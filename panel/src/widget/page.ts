@@ -176,7 +176,7 @@ function reportSoon(): void {
 new ResizeObserver(() => {
   const root = stage.querySelector(".openui-three-root");
   if (root) post({ height: Math.ceil(stage.getBoundingClientRect().height) });
-}).observe(stage);
+}).observe(stage, { box: "border-box" }); // its padding grows for "Try again"
 
 // ---- touching and typing ----
 
