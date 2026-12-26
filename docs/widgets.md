@@ -87,7 +87,7 @@ Fiever (below).
 widget's window takes the keys when you click into a field, and only then. Escape, or a click anywhere else,
 gives them back. The app you were in stays the active one all the time.
 
-**Voice.** Hold the keys and say it, or press the microphone on the widget. The AI uses the widget as you would,
+**Voice.** Hold the keys and say it. A widget with a text field also has a microphone to press. The AI uses the widget as you would,
 with the name of a button or a 3D part, or a value for a field:
 
     ```press To-do

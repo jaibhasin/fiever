@@ -143,6 +143,10 @@ final class KeptWindow: NSPanel {
   private var pointer: PointerWatcher?
   private var pageIsReady = false
   private var takesKeys = false
+  /// There is a text field in it now, so the user may want to say what goes in. The page tells us.
+  private var takesWords = false {
+    didSet { if takesWords != oldValue { refreshMicrophone() } }
+  }
   /// The corner it grows from. Nil once the user has moved it: then its top left corner stays.
   private var corner: WidgetCorner? = .topRight
   private var height: CGFloat = 180
@@ -248,6 +252,7 @@ final class KeptWindow: NSPanel {
 
   private func loadPage() {
     pageIsReady = false
+    takesWords = false  // the new page says so again
     guard let page = Self.page else { return }
     web.loadFileURL(page, allowingReadAccessTo: page.deletingLastPathComponent())
   }
@@ -325,10 +330,12 @@ final class KeptWindow: NSPanel {
     button.setAccessibilityLabel(label)
   }
 
+  /// Only where words go in, such as a list. Everywhere else, such as a stopwatch, it would be one thing too many, and
+  /// holding the keys works for every widget. While it listens it stays, because a click on it ends that.
   private func refreshMicrophone() {
     draw(isListening ? "stop.circle.fill" : "mic.fill", isListening ? "Done talking" : "Talk to \(widget.name)", on: microphone)
     microphone.contentTintColor = isListening ? .systemRed : .secondaryLabelColor
-    microphone.isHidden = widget.writing
+    microphone.isHidden = widget.writing || !(takesWords || isListening)
   }
 
   @objc private func closePressed() { onClosePressed() }
@@ -356,6 +363,8 @@ final class KeptWindow: NSPanel {
       ask(.retry)
     } else if let typing = note["typing"] as? Bool {
       typing ? takeKeys() : giveKeysBack()
+    } else if let writes = note["writes"] as? Bool {
+      takesWords = writes
     } else if let tall = note["height"] as? NSNumber {
       height = min(max(CGFloat(tall.doubleValue), Self.heights.lowerBound), Self.heights.upperBound)
       fit()
