@@ -28,8 +28,8 @@ import { WidgetKeeper } from "../src/widgets/keeper.ts";
 import { WidgetStore } from "../src/widgets/store.ts";
 
 const MODEL = "gpt-6-luna";
-/** Dollars for a million tokens. */
-const PRICE = { input: 0.25, cached: 0.025, output: 2 };
+/** Dollars for a million tokens (OpenAI's price list, 26 December 2026). `written` is input that is kept for the next time. */
+const PRICE = { input: 0.1, cached: 0.01, written: 0.125, output: 0.5 };
 
 const [folder, ...steps] = process.argv.slice(2);
 if (!folder || steps.length === 0) throw new Error("Say which folder, and what to do in it. See the top of this file.");
@@ -50,7 +50,8 @@ const counting: typeof fetch = async (url, init) => {
     const events = text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
     const usage = events.map((event) => event.response?.usage).filter(Boolean).at(-1) ?? {};
     const cached = usage.input_tokens_details?.cached_tokens ?? 0;
-    const cost = ((usage.input_tokens - cached) * PRICE.input + cached * PRICE.cached + usage.output_tokens * PRICE.output) / 1e6;
+    const written = usage.input_tokens_details?.cache_write_tokens ?? 0;
+    const cost = ((usage.input_tokens - cached - written) * PRICE.input + cached * PRICE.cached + written * PRICE.written + usage.output_tokens * PRICE.output) / 1e6;
     const effort = (JSON.parse(String(init?.body)) as { reasoning?: { effort?: string } }).reasoning?.effort;
     console.log(`    request: ${((performance.now() - start) / 1000).toFixed(1)} s, ${usage.input_tokens} in (${cached} cached), ${usage.output_tokens} out, effort ${effort}, $${cost.toFixed(5)}`);
     answers = events.flatMap((event) => (event.type === "response.output_text.delta" ? [event.delta as string] : [])).join("");
