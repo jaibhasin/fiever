@@ -29,7 +29,7 @@ mkdir -p "$new/Contents/MacOS" "$new/Contents/Resources/helper"
 cp "$binary" "$new/Contents/MacOS/Fiever"
 cp app/Info.plist "$new/Contents/Info.plist"
 cp app/Resources/AppIcon.icns app/Resources/MenuBarTemplate*.png "$new/Contents/Resources/"
-cp -R helper/src helper/package.json helper/package-lock.json "$new/Contents/Resources/helper/"
+cp -R helper/src helper/vendor helper/package.json helper/package-lock.json "$new/Contents/Resources/helper/"
 (cd "$new/Contents/Resources/helper" && npm ci --omit=dev --no-audit --no-fund --loglevel=error)
 
 cp -R panel/dist "$new/Contents/Resources/panel"

@@ -802,3 +802,125 @@ private func pen(_ item: CanvasItem, line: Int, turn: String = "t1") -> TurnEven
   #expect(!m.handle(.escape).contains(.send(.turnCard(turnId: "t2"))))
   #expect(m.state == .idle)
 }
+
+// ---- playing in a drawing ----------------------------------------------------------------------
+
+@Test func aTapStartsAnAnswerWithoutTheMicrophone() {
+  var m = makeMachine()
+  #expect(m.handle(.played("played b2")) == [.send(.turnPlay(turnId: "t1", did: "played b2"))])  // the pen's marks stay
+  #expect(m.state == .thinking)
+  #expect(m.handle(.helper(.turnDrawing(turnId: "t1", line: 0, code: "play_t1_1 = Move(\"a1\")"))).contains(.startDrawing))
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  #expect(m.state == .idle)
+}
+
+@Test func quickTapsAreAnsweredTogether() {
+  var m = makeMachine()
+  _ = m.handle(.played("tapped the inlet"))
+  let effects = m.handle(.played("tapped the valve"))
+  #expect(effects.contains(.send(.turnCancel(turnId: "t1", linesPlayed: 0))))
+  #expect(effects.last == .send(.turnPlay(turnId: "t2", did: "tapped the inlet, then tapped the valve")))
+}
+
+@Test func aTapCutsOffTheWordsAboutTheTapBefore() {
+  var m = makeMachine()
+  _ = m.handle(.played("played b2"))
+  _ = m.handle(.helper(.turnSpeech(turnId: "t1", line: 0, pcm: pcm)))
+  _ = m.handle(.playbackStarted)
+  let effects = m.handle(.played("played c3"))
+  #expect(effects.contains(.stopPlayback))
+  #expect(effects.last == .send(.turnPlay(turnId: "t2", did: "played c3")))
+}
+
+@Test func aTapWaitsForTheAnswerToTheUsersOwnQuestion() {
+  var m = speaking()
+  #expect(m.handle(.played("played b2")).isEmpty)
+  #expect(m.state == .speaking)
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  #expect(m.handle(.playbackFinished) == [.send(.turnPlay(turnId: "t2", did: "played b2"))])
+}
+
+// ---- words about a widget ----
+
+private let tip = TurnEvent.toTell(did: "asked for a tip", text: "Start small.")
+private func say(_ id: String) -> TurnEffect { .send(.turnSay(turnId: id, did: "asked for a tip", text: "Start small.")) }
+
+@Test func wordsAboutAWidgetAreSaidAtOnceWhenNobodyTalks() {
+  var m = makeMachine()
+  #expect(m.handle(tip) == [say("t1")])
+  #expect(m.state == .thinking)
+}
+
+@Test func wordsAboutAWidgetNeverCutOffTheUserOrFiever() {
+  var m = listening()
+  #expect(m.handle(tip).isEmpty)
+  #expect(m.state == .listening)
+  _ = m.handle(.hotkey(.commit))
+  _ = m.handle(.helper(.turnSpeech(turnId: "t1", line: 0, pcm: pcm)))
+  _ = m.handle(.playbackStarted)
+  #expect(m.handle(tip).isEmpty)
+  #expect(m.state == .speaking)
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  #expect(m.handle(.playbackFinished) == [say("t2")])  // one after the other
+  #expect(m.handle(.helper(.turnDone(turnId: "t2"))) == [say("t3")])
+  #expect(m.handle(.helper(.turnDone(turnId: "t3"))).isEmpty)  // each only once
+  #expect(m.state == .idle)
+}
+
+@Test func anInterruptedQuestionStillLeavesTheWordsForLaterAndEscDropsThem() {
+  var m = listening()
+  _ = m.handle(tip)
+  _ = m.handle(.hotkey(.start))  // another question
+  #expect(m.state == .listening)
+  #expect(m.handle(.hotkey(.cancel)).last == say("t3"))
+  _ = m.handle(tip)
+  #expect(!m.handle(.escape).contains(say("t4")))
+  #expect(m.state == .idle)
+}
+
+@Test func aTapNeverCutsOffTheUser() {
+  var m = listening()
+  #expect(m.handle(.played("played b2")).isEmpty)
+  #expect(m.state == .listening)
+}
+
+@Test func speakingAgainOrEscForgetsAWaitingTap() {
+  var m = speaking()
+  _ = m.handle(.played("played b2"))
+  _ = m.handle(.hotkey(.start))
+  _ = m.handle(.hotkey(.cancel))
+  #expect(m.state == .idle)
+  m = speaking()
+  _ = m.handle(.played("played b2"))
+  _ = m.handle(.escape)
+  #expect(m.state == .idle)
+}
+
+@Test func closingTheGameStopsTheAnswerThatWouldOpenItAgain() {
+  var m = makeMachine()
+  _ = m.handle(.played("played b2"))
+  #expect(m.handle(.drawingClosed) == [.stopPlayback, .send(.turnCancel(turnId: "t1", linesPlayed: 0))])
+  #expect(m.state == .idle)
+  #expect(m.handle(.helper(.turnDrawing(turnId: "t1", line: 0, code: "play_t1_1 = Move(\"a1\")"))).isEmpty)
+}
+
+@Test func closingAnotherAnswersDrawingLetsFieverFinishItsWords() {
+  var m = speaking()
+  _ = m.handle(.played("played b2"))
+  _ = m.handle(.drawingClosed)
+  #expect(m.state == .speaking)
+  _ = m.handle(.helper(.turnDone(turnId: "t1")))
+  #expect(m.handle(.playbackFinished).isEmpty)  // the tap is forgotten with its drawing
+}
+
+@Test func tooManyTapsKeepTheNewestAndFitTheProtocol() {
+  var m = makeMachine()
+  let long = String(repeating: "\u{915}\u{94D}\u{937}\u{93F}", count: 40)  // 40 letters to a reader, 160 to the protocol
+  for did in [long, long, "played the last one"] { _ = m.handle(.played(did)) }
+  guard case .send(.turnPlay(_, let did)) = m.handle(.played(long)).last else {
+    Issue.record("no turn")
+    return
+  }
+  #expect(did.utf16.count <= 300)
+  #expect(did.hasSuffix(long))
+}

@@ -15,6 +15,8 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
+  /// The user tapped a part of the drawing. note: which one. did: what Fiever should answer, once they ask.
+  var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
 
@@ -39,6 +41,7 @@ final class DrawingPanel {
       let window = WidgetWindow(corner: corner)
       window.onClosed = { [weak self] in self?.slotClosed(corner.rawValue) }
       window.onOpen = { [weak self] in self?.onOpen($0) }
+      window.onPlay = { [weak self] in self?.onPlay($0, $1) }
       window.onAnchorsChanged = { [weak self] in self?.onAnchorsChanged() }
       return window
     }
@@ -318,6 +321,7 @@ final class DrawingPanel {
 private final class WidgetWindow: NSPanel {
   var onClosed: () -> Void = {}
   var onOpen: (Int) -> Void = { _ in }
+  var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
 
   /// Frames this window must not cover, given by DrawingPanel.
   var taken: () -> [CGRect] = { [] }
@@ -357,6 +361,8 @@ private final class WidgetWindow: NSPanel {
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
   private var moveWatch: [NSObjectProtocol] = []
+  /// Tells the page where the pointer is, so 3D parts can light up under it.
+  private var pointer: PointerWatcher?
 
   private struct Call {
     let script: String
@@ -549,6 +555,12 @@ private final class WidgetWindow: NSPanel {
     web.underPageBackgroundColor = .clear
     web.setValue(false, forKey: "drawsBackground")
 
+    pointer = PointerWatcher(over: web) { [weak self] point in
+      // Only a 3D figure has anything that lights up.
+      guard let self, self.lastLoneFigure, self.pageIsReady, !self.crashed else { return }
+      self.run(Call(script: "window.fiever.hover(x, y)", values: ["x": Double(point?.x ?? -1), "y": Double(point?.y ?? -1)]))
+    }
+
     let bar = DragBar(
       frame: CGRect(x: 0, y: content.bounds.maxY - Self.barHeight, width: content.bounds.width, height: Self.barHeight))
     bar.autoresizingMask = [.width, .minYMargin]
@@ -658,6 +670,12 @@ extension WidgetWindow: WKScriptMessageHandler {
     if let note = message.body as? [String: Any] {
       if let number = note["open"] as? Int {
         onOpen(number)
+        return
+      }
+      if let play = note["play"] as? [String: Any], let now = play["note"] as? String {
+        let did = (play["did"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        // A last word of a drawing the user has just closed: nobody can see it any more.
+        if isVisible { onPlay(now, did) }
         return
       }
       if let parts = note["anchors"] as? [String: Any] {

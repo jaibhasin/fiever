@@ -1,0 +1,19 @@
+Five on the planets. No peeking out of the window.
+```widget Planets quiz
+root = Card("The planets", [progress, question, answers, feedback, next])
+$at = 0
+$picked = ""
+$score = 0
+questions = [{q: "Which planet is the largest?", a: ["Saturn", "Jupiter", "Neptune"], right: "Jupiter", why: "Eleven Earths fit across it."}, {q: "Which one is closest to the Sun?", a: ["Venus", "Mars", "Mercury"], right: "Mercury", why: "Its year lasts only 88 days."}, {q: "Which one is the hottest?", a: ["Venus", "Mercury", "Mars"], right: "Venus", why: "Its thick air traps the heat, about 465 °C."}, {q: "What are Saturn's rings mostly made of?", a: ["Ice", "Gas", "Iron"], right: "Ice", why: "From dust to pieces the size of a house."}, {q: "Which one spins on its side?", a: ["Uranus", "Earth", "Jupiter"], right: "Uranus", why: "Something big may have knocked it over long ago."}]
+total = @Count(questions)
+done = $at >= total
+now = done ? questions[0] : questions[$at]
+progress = Tag(done ? "Finished" : $at + 1 + " of " + total)
+question = Text(done ? "You got " + $score + " of " + total : now.q, "heading")
+answers = done ? null : Stack(@Each(now.a, "o", Button(($picked != "" && o == now.right ? "✓ " : $picked == o ? "✕ " : "") + o, $picked != "" ? Action([]) : Action([@Set($picked, o), @Set($score, o == now.right ? $score + 1 : $score)]), $picked != "" && o == now.right ? "primary" : "secondary")))
+feedback = $picked == "" ? null : Text(($picked == now.right ? "Yes! " : "It's " + now.right + ". ") + now.why)
+next = done ? Button("Try again", @Reset($at, $picked, $score)) : Button("Next", $picked == "" ? Action([]) : Action([@Set($at, $at + 1), @Reset($picked)]))
+right = Check("a right answer counts", {}, ["Jupiter"], $score == 1)
+wrong = Check("a wrong one doesn't", {}, ["Saturn", "Next"], $score == 0 && $at == 1)
+ends = Check("it ends after the last question", {at: 4}, ["Uranus", "Next"], done && $score == 1)
+```

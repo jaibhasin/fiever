@@ -30,11 +30,12 @@ afterEach(() => stop());
 /** Start the helper with a nearly empty environment, so no real key can reach it. */
 function startHelper(envFile?: string) {
   const child = spawn(process.execPath, [main], {
-    // Robots are saved in a throwaway folder, never in the real Library.
+    // Everything is saved in throwaway folders, never in the real Library.
     env: {
       FIEVER_JOBS_DIR: mkdtempSync(join(tmpdir(), "fiever-jobs-")),
       FIEVER_HISTORY_DIR: mkdtempSync(join(tmpdir(), "fiever-history-")),
       FIEVER_MEMORY_DIR: mkdtempSync(join(tmpdir(), "fiever-memory-")),
+      FIEVER_WIDGETS_DIR: mkdtempSync(join(tmpdir(), "fiever-widgets-")),
       ...(envFile ? { FIEVER_ENV_FILE: envFile } : {}),
     },
   });

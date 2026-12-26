@@ -28,6 +28,9 @@
  *      the model may also stop to look something up ("Let me check." then a search). We run the
  *      ability, give the model what it found, and it goes on writing. See writeLines().
  *      The tools for apps are opened by the model when it needs them. See abilities/groups.ts.
+ *
+ *      a ``` block writes a widget, or does something in one. It is tried out when the model stops writing. If it
+ *      has mistakes, the model hears them and writes again, without a word. See widgets/keeper.ts.
  *                                      │
  *                                      ▼
  *                            turn.done, or turn.failed
@@ -38,7 +41,7 @@
  *    may still arrive after that, because they download on their own.
  *  - No promise may fail unnoticed, because Node would then stop the whole helper.
  */
-import { alreadyOpen, OPEN_TOOLS, openGroups, openTool } from "./abilities/groups.ts";
+import { alreadyOpen, guidesOf, OPEN_TOOLS, openGroups, openTool } from "./abilities/groups.ts";
 import type { GroupName } from "./abilities/groups.ts";
 import { runAbility, toGuidedTool } from "./abilities/index.ts";
 import { ResultMemory } from "./abilities/results.ts";
@@ -51,6 +54,7 @@ import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
 import { closingQuestion, isChoices, readChoices } from "./drawing/choices.ts";
 import { isPlacement, readPlacement } from "./drawing/placement.ts";
+import { askAfterTap } from "./drawing/taps.ts";
 import { isCanvas, readCanvas } from "./drawing/canvas.ts";
 import type { Box } from "./drawing/canvas.ts";
 import { CardTiming } from "./drawing/timing.ts";
@@ -70,6 +74,8 @@ import type { DownloadPhoto, FindSightPhoto } from "./photos.ts";
 import type { SpeechToText, SttSession, TextToSpeech } from "./speech/types.ts";
 import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
+import { SentenceSplitter } from "./sentences.ts";
+import type { WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
 const FIRST_TEXT_MS = 60_000;
@@ -82,6 +88,8 @@ export const SCREEN_WAIT_MS = 2_000;
 export const WALK_SCREEN_WAIT_MS = 4_000;
 /** One exchange is a question and its answer, so 10 exchanges are 20 messages. */
 const MAX_EXCHANGES = 10;
+/** Of taps that asked for an answer, only the last few are remembered, or they would push out the real talk. */
+const MAX_PLAYED = 3;
 /** After this long with no question, the old conversation is dropped and the next one starts fresh. */
 export const IDLE_RESET_MS = 15 * 60_000;
 /**
@@ -92,6 +100,19 @@ export const MAX_ROUNDS = 4;
 export const MAX_CALLS = 4;
 /** Opening tools doesn't count as looking something up, but a model that only opens must stop too. */
 export const MAX_OPENINGS = 2;
+
+/** How often the model may put a widget right before the user gets it as it is. */
+export const MAX_REPAIRS = 2;
+const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
+const REPAIR = (wrong: string[], heardNothing: boolean) =>
+  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again. In a widget block, only the lines that change. A block that isn't named here has worked, so don't repeat it. ${heardNothing ? "The user has heard nothing yet, so say one short sentence before it." : "The user doesn't know about this, so say nothing."}]`;
+const NOT_REPAIRED = (wrong: string[]) =>
+  `[It still isn't right:\n${list(wrong)}\nLeave it now. Tell the user in one short spoken sentence, in plain words, what doesn't work yet. Write no block.]`;
+
+/** Code that stood in no block and was no drawing. The user neither heard nor saw it (reply.ts). */
+const LOST_CODE = "What you wrote was code outside a block, so nothing was made or changed. The block begins with a line ```widget <Name> (or ```press, ```do) and ends with a line ```. Write all of it again.";
+const NO_WIDGET = "You opened the guide for widgets, but there is no block in your answer, so the user got no widget. Write it now, in its block.";
+const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
 const AFTER_CARD =
@@ -142,6 +163,8 @@ export interface TurnDeps {
   answerRobot?(jobId: string, words: string): { ok: boolean; robot: string };
   /** Guided walkthroughs. Left out, a walk.next only ends the walkthrough on the Mac. */
   walk?: WalkGuide;
+  /** The user's own widgets. Left out, the model's blocks for them do nothing. */
+  widgets?: WidgetKeeper;
   send(message: HelperMessage): void;
   /** The time in milliseconds, for the fresh start after a quiet spell. Date.now unless a test sets it. */
   now?(): number;
@@ -161,6 +184,10 @@ interface Exchange {
   readOutside?: boolean;
   /** Fiever spoke by itself after a card ran: the question isn't the user's own words. */
   card?: boolean;
+  /** The user touched something that asks for an answer. The question isn't their own words either. */
+  play?: boolean;
+  /** The names of the widgets it wrote. */
+  widgets?: string[];
   /** Its first line is an opening line, written apart from the answer itself. */
   opened?: boolean;
 }
@@ -191,6 +218,14 @@ interface Turn {
   typed?: boolean;
   /** A clicked card finished, and this turn says what came of it. Nobody asked anything. */
   card?: boolean;
+  /** What the user touched, if this turn answers that. Nobody asked anything. */
+  play?: string;
+  /** These words are to be said, so the model isn't asked. */
+  words?: string;
+  /** What this answer does with the user's widgets. */
+  widgets?: WidgetAnswer;
+  /** It made or used a widget, which is an answer also without a word. */
+  wroteBlock?: boolean;
   /** The line to speak while the answer is planned, if this question gets one. See opening.ts. */
   opening?: Opening;
   /** An ability read words other people wrote (a mail, a page). See abilities/outside.ts. */
@@ -218,6 +253,8 @@ export class TurnRunner {
   private history: Exchange[] = [];
   /** The 3D drawing on the panel, so a later question can be about it or change it. */
   private readonly drawing = new DrawingMemory();
+  /** Which of its parts the user tapped last, so "this" has a meaning. */
+  private tapped = "";
   /** Everything the agent found lately, by number, so the user can ask about "the second one". */
   private readonly results = new ResultMemory();
   /** Stops the downloads of the previous answer's pictures when a new question starts. */
@@ -300,6 +337,33 @@ export class TurnRunner {
     await this.end(turnId);
   }
 
+  /**
+   * The user touched something that Fiever should answer. Like a clicked card, this turn can only talk, draw and
+   * act in a widget: its tools are off, because the words of a tap come from the drawing and not from the user.
+   */
+  async played(turnId: string, did: string): Promise<void> {
+    this.start(turnId, undefined, did);
+    const turn = this.live;
+    if (turn?.id !== turnId) return;
+    turn.play = did;
+    await this.end(turnId);
+  }
+
+  /** Say words that are ready: what Fiever has to tell about a widget (widgets/partner.ts). No AI is asked. */
+  async say(turnId: string, did: string, text: string): Promise<void> {
+    this.start(turnId, undefined, did);
+    const turn = this.live;
+    if (turn?.id !== turnId) return;
+    turn.play = did;
+    turn.words = text;
+    await this.end(turnId);
+  }
+
+  /** The page says which part was tapped. The next question or tap brings it to the AI. */
+  playChanged(note: string): void {
+    this.tapped = note ? `[${plain(note)}]\n\n` : "";
+  }
+
   private isWaitingForReply(): boolean {
     // The question may still be in the notch, and "the red one" means nothing without it.
     return closingQuestion(this.history.at(-1)?.lines ?? []) !== undefined;
@@ -358,6 +422,7 @@ export class TurnRunner {
   resetSession(): void {
     this.history = [];
     this.drawing.clear();
+    this.tapped = "";
     this.results.forget();
     this.lastReadOutside = false;
     this.lastHeld = [];
@@ -367,6 +432,7 @@ export class TurnRunner {
   /** The user closed the drawing on the Mac (✕, Esc, Clear or by voice), so stop talking about it. */
   drawingClosed(): void {
     this.drawing.close();
+    this.tapped = "";
   }
 
   /**
@@ -444,8 +510,8 @@ export class TurnRunner {
   private finish(turn: Turn, final: HelperMessage, heard: number): void {
     if (this.live !== turn) return;
     const walk = this.deps.walk;
-    // Saying what came of a card leaves a walkthrough as it is.
-    if (walk && !turn.jobId && !turn.card) {
+    // Saying what came of a card or a tap leaves a walkthrough as it is.
+    if (walk && !turn.jobId && !turn.card && turn.play === undefined) {
       walk.spoke(turn.id, turn.lines.slice(0, heard));
       // A question that was answered while a walkthrough was on but left it alone means the user moved
       // on. A step that went wrong, or a question nobody could hear, doesn't: the app circles the
@@ -464,9 +530,9 @@ export class TurnRunner {
    */
   private stopQuietly(turn: Turn, heard: number): void {
     this.live = undefined;
-    // An answer to a robot runs no model, and a walkthrough step reads nothing outside, so neither
-    // changes what the next question is guarded by.
-    if (!turn.jobId && !turn.walk) {
+    // An answer to a robot runs no model, and a walkthrough step or a tap reads nothing outside, so none
+    // of them changes what the next question is guarded by.
+    if (!turn.jobId && !turn.walk && turn.play === undefined) {
       this.lastReadOutside = turn.readOutside === true;
       this.lastHeld = turn.held ?? [];
       // Saying what came of a card uses no tools, but "yes, do that" after it may need the same ones.
@@ -474,6 +540,7 @@ export class TurnRunner {
     }
     this.drawing.keepUpTo(turn.id, Math.min(heard, turn.lines.length - 1));
     turn.stop.abort();
+    turn.widgets?.stop();
     // A walkthrough step is not a conversation: its goal and steps live in walk/guide.ts instead.
     if (turn.walk) return;
     this.remember({
@@ -484,6 +551,8 @@ export class TurnRunner {
       penLines: turn.penLines,
       readOutside: turn.readOutside === true,
       ...(turn.card ? { card: true } : {}),
+      ...(turn.play !== undefined ? { play: true } : {}),
+      ...(turn.widgets?.wrote.size ? { widgets: [...turn.widgets.wrote] } : {}),
       ...(turn.opening?.text ? { opened: true } : {}),
     });
   }
@@ -494,7 +563,8 @@ export class TurnRunner {
    */
   private remember(exchange: Exchange): void {
     // The learning pass also hears a question whose answer was cut off: what the user said counts.
-    if (exchange.question) {
+    // A tap is not something the user said.
+    if (exchange.question && !exchange.play) {
       const { turnId, question, lines } = exchange;
       try {
         this.deps.said?.({ turnId, question, lines });
@@ -512,7 +582,8 @@ export class TurnRunner {
     this.lastTalk = this.deps.now?.() ?? Date.now();
     if (exchange.lines.length === 0) return;
     this.history.push(exchange);
-    this.history = this.history.slice(-MAX_EXCHANGES);
+    const played = this.history.filter(({ play }) => play).slice(0, -MAX_PLAYED);
+    this.history = this.history.filter((past) => !played.includes(past)).slice(-MAX_EXCHANGES);
   }
 
   // ── Answering ────────────────────────────────────────────────────────────────────────────────
@@ -536,20 +607,28 @@ export class TurnRunner {
 
     // Pick the services once, so changing Settings mid-answer can't mix two voices or models.
     const voice = this.deps.tts();
-    const lines = this.writeLines(turn, this.deps.model(), this.deps.modelService());
+    const lines = turn.words ? linesOf(sentencesOf(turn.words)) : await this.writeLines(turn, this.deps.model(), this.deps.modelService());
     await this.speakLines(turn, voice, lines);
 
     // The opening line was written apart, so it alone is no answer.
-    if (turn.lines.length === (turn.opening?.text ? 1 : 0)) throw new Error("the model wrote nothing");
+    if (turn.lines.length === (turn.opening?.text ? 1 : 0) && !turn.wroteBlock) throw new Error("the model wrote nothing");
     const asks = closingQuestion(turn.lines);
     if (asks) this.send(turn, { type: "turn.question", turnId: turn.id, text: asks, options: turn.choices });
     return { type: "turn.done", turnId: turn.id };
   }
 
+  /** What the model is asked, with the pictures that belong to it. */
+  private ask(turn: Turn): { content: string; images: ReturnType<typeof describeScreen>["images"] } {
+    if (turn.card) return { content: AFTER_CARD, images: [] };
+    if (turn.play !== undefined) return { content: askAfterTap(turn.play), images: [] };
+    if (turn.typed) return { content: `The user replied: ${turn.question}`, images: [] };
+    return describeScreen(turn.screen, turn.question);
+  }
+
   /** Ask for an opening line if this answer is likely to be drawn. It must never hold the turn up. */
   private startOpening(turn: Turn): void {
     const write = this.deps.opening;
-    if (!write || turn.card || !mayNeedOpening(turn.question)) return;
+    if (!write || turn.card || turn.play !== undefined || !mayNeedOpening(turn.question)) return;
     const past = this.history.slice(-2).flatMap(pastExchange);
     const used = this.history.filter(({ opened }) => opened).slice(-3).map(({ lines }) => lines[0]!);
     turn.opening = new Opening((signal) => write({ question: turn.question, past, used }, signal), turn.stop.signal);
@@ -573,7 +652,7 @@ export class TurnRunner {
       return { type: "turn.failed", turnId: turn.id, message: "I couldn't see the screen for the next step." };
     }
     turn.question = guide.noteForStep(soFar);
-    const lines = this.writeLines(turn, this.deps.model(), this.deps.modelService());
+    const lines = await this.writeLines(turn, this.deps.model(), this.deps.modelService());
     await this.speakLines(turn, voice, lines);
     if (turn.lines.length === 0) throw new Error("the model wrote nothing");
     return { type: "turn.done", turnId: turn.id };
@@ -619,7 +698,7 @@ export class TurnRunner {
    *
    *   "Let me check." + search ──▶ results ──▶ "The big story is..." + cards ──▶ done
    */
-  private writeLines(turn: Turn, model: ChatModel, service: Service): AsyncIterator<string> {
+  private async writeLines(turn: Turn, model: ChatModel, service: Service): Promise<AsyncIterator<string>> {
     // The history keeps just the words. Answers that drew something say so, or the model would
     // think it only ever talks, and copy that.
     // A walkthrough step needs only its own note and the new picture: no old talk, so it is quick.
@@ -627,22 +706,31 @@ export class TurnRunner {
     const messages: ChatMessage[] = past.flatMap(pastExchange);
     // Only the newest question carries the screen and the drawing as it looks now, so old
     // snapshots and drawings are neither sent nor paid for again.
-    const { content, images } = turn.card ? { content: AFTER_CARD, images: [] } : turn.typed ? { content: `The user replied: ${turn.question}`, images: [] } : describeScreen(turn.screen, turn.question);
+    const { content, images } = this.ask(turn);
     const drawing = this.drawing.statements();
     const onPanel = drawing.length > 0 ? `[Your drawing on the panel now:\n${drawing.join("\n")}]\n\n` : "";
+    // The groups that come with this question, and what the model should know of the user's widgets.
+    const { abilities } = this.deps;
+    const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
+    const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question);
+    turn.stop.signal.throwIfAborted();
+    const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Map()));
+    const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
     if (turn.walk) {
       messages.push({ role: "user", content: turn.question, images });
+    } else if (turn.play !== undefined) {
+      // Nothing about the day, the user or old results: a tap needs a quick answer.
+      messages.push({ role: "user", content: `${onPanel}${touch}${content}`, images });
     } else {
       const app = turn.screen?.status === "shown" ? turn.screen.app : undefined;
       const walk = this.deps.walk?.noteForQuestion(app) ?? "";
       messages.push({
         role: "user",
-        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${turn.opening ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
+        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${turn.card ? "" : touch}${turn.opening ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
         images,
       });
     }
 
-    const { abilities } = this.deps;
     const system = SYSTEM_PROMPT;
     // These are the same for every question, so the AI company can read them back from its cache.
     // Whatever this question needs on top is added behind it, never here.
@@ -652,15 +740,18 @@ export class TurnRunner {
       const added = new Set([...names].filter((name) => !turn.open.has(name)));
       if (added.size === 0) return;
       for (const name of added) turn.open.add(name);
-      messages.push({ role: "opened", tools: abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool) });
+      const tools = abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool);
+      if (tools.length > 0) messages.push({ role: "opened", tools }); // a guide brings none
     };
-    // After a card the tools are off, and a walkthrough step has its tools already: nothing to open.
-    if (!turn.card && !turn.walk) open(alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets));
+    // After a card or a tap the tools are off, and a walkthrough step has its tools already.
+    if (turn.play === undefined) open(ready);
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
     const effort = (round: number) =>
-      turn.walk || turn.card ? "low" : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0 });
+      turn.walk || turn.card || turn.play !== undefined
+        ? "low"
+        : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0, writesWidget: turn.open.has("make_widget") });
     // After the last round the tools stay listed but are off, so the model has to answer.
     const ask = (round: number) =>
       withTimeLimit({
@@ -669,7 +760,7 @@ export class TurnRunner {
             system,
             messages,
             tools,
-            toolsOff: round >= MAX_ROUNDS || turn.card === true,
+            toolsOff: round >= MAX_ROUNDS || turn.card === true || turn.play !== undefined,
             effort: effort(round),
             signal,
             onActivity: alive,
@@ -689,6 +780,9 @@ export class TurnRunner {
     // A walkthrough step without a circle leaves the user stuck, so the model may not stop there.
     const owesStep = () => turn.walk !== undefined && this.deps.walk?.owesStep(turn.id) === true;
 
+    /** Can this answer hold blocks? Then code in it was most likely meant for one. */
+    const writesWidgets = () => turn.play === undefined && (turn.open.has("make_widget") || (known?.told.size ?? 0) > 0);
+
     const logTime = () => this.logTime(turn, "first_text");
     // The model counts its own sentences from 0. With an opening line in front, they are all one later.
     let before = 0;
@@ -707,6 +801,7 @@ export class TurnRunner {
       this.send(turn, { type: "turn.drawing", turnId: turn.id, line, code: filled.code });
       // We remember the short Show(3), not the whole card: the model gets it back with every
       // later question, and has to pay for each word.
+      if (/^\s*root\s*=/.test(code)) this.tapped = ""; // another drawing, with other parts
       this.drawing.add(turn.id, line, code);
     };
     // `place = Place(...)` says where the widgets go. It is for the app, never for the panel.
@@ -734,13 +829,47 @@ export class TurnRunner {
       let said = 0;
       let first = true;
       let reminded = false;
+      let repairs = 0;
+      let silent = false;
+      let blocks = 0;
+      let reminders = 0;
+      // The model likes to say the same again in other words: with each tool it opens, and once more behind a
+      // widget. So what it says after it opened the guide waits until the widget begins, and is dropped if it only
+      // opened more. Behind a widget nothing is said, unless there was nothing before it.
+      let saidNow = 0; // since it was asked last
+      let held: string[] | undefined;
+      let afterWidget = false;
+      const spoken = new Set<string>();
+      function* speak(sentences: string[]): Generator<string> {
+        for (const sentence of sentences) {
+          if (spoken.has(sentence) && writesWidgets()) continue; // the same words, once before a lookup and once after
+          spoken.add(sentence);
+          said++;
+          saidNow++;
+          yield sentence;
+        }
+      }
+      function* letGo(): Generator<string> {
+        const waiting = held ?? [];
+        held = undefined;
+        yield* speak(waiting);
+      }
       /** Sentences are returned, to be spoken. Drawing lines go to the panel. */
       function* sort(parts: ReplyPart[]): Generator<string> {
         for (const part of parts) {
-          if ("say" in part) {
-            said++;
-            yield part.say;
-          } else if (isCanvas(part.draw)) pen(part.draw, part.line);
+          if ("block" in part) {
+            yield* letGo();
+            widgets?.take(part.block);
+            if (!part.block.done) continue;
+            blocks++;
+            turn.wroteBlock = true;
+            if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
+          } else if ("say" in part) {
+            if (silent || afterWidget) continue; // silent: it is only putting a widget right
+            if (held) held.push(part.say);
+            else yield* speak([part.say]);
+          } else if (turn.used.has("make_widget")) splitter.lostCode = true; // the program, not a drawing: keep it off the panel
+          else if (isCanvas(part.draw)) pen(part.draw, part.line);
           else if (isPlacement(part.draw)) place(part.draw);
           else if (isChoices(part.draw)) turn.choices = readChoices(part.draw);
           else timing.place(part.draw, part.line).forEach(draw);
@@ -751,6 +880,10 @@ export class TurnRunner {
         let asked: ToolCalls | undefined;
         let wrote = "";
         timing.startRound(said);
+        saidNow = 0;
+        afterWidget = false;
+        held = openings > 0 && turn.used.has("make_widget") ? [] : undefined;
+        splitter.lostCode = false;
         for await (const piece of ask(round)) {
           if (first) logTime();
           first = false;
@@ -765,18 +898,44 @@ export class TurnRunner {
         }
         // Also before a lookup, so "Let me check" is spoken while we are searching.
         yield* sort(splitter.flush());
+        const onlyOpens = asked?.calls.every(({ name }) => name === OPEN_TOOLS) === true;
+        if (onlyOpens && said > 0) held = undefined;
+        yield* letGo();
         timing.flush().forEach(draw);
+        if (!asked || round === MAX_ROUNDS) {
+          // Everything is written: try the widgets out, before the user can touch them.
+          const giveUp = repairs === MAX_REPAIRS || round >= MAX_ROUNDS;
+          const wrong = repairs > MAX_REPAIRS ? [] : ((await widgets?.settle(giveUp)) ?? []);
+          if (repairs <= MAX_REPAIRS && blocks === 0 && writesWidgets()) {
+            if (splitter.lostCode) wrong.push(LOST_CODE);
+            // It may have good reason to write none, such as a question first. So it hears this once at most.
+            else if (turn.used.has("make_widget") && !closingQuestion([wrote.trim()]) && reminders++ === 0) wrong.push(NO_WIDGET);
+          }
+          if (wrong.length > 0) {
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: giveUp ? NOT_REPAIRED(wrong) : REPAIR(wrong, said === 0) });
+            repairs = giveUp ? MAX_REPAIRS + 1 : repairs + 1;
+            silent = !giveUp && said > 0;
+            round = Math.min(round, MAX_ROUNDS - 1); // a repair looks nothing up, so it doesn't count
+            if (!giveUp) round--;
+            continue;
+          }
+        }
         if (round === MAX_ROUNDS) return;
         if (!asked) {
+          if (said === 0 && blocks === 0 && splitter.lostCode && reminders++ === 0 && round < MAX_ROUNDS) {
+            messages.push({ role: "assistant", content: wrote.trim() }, { role: "user", content: SAY_IT });
+            continue;
+          }
           // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.
           if (reminded || !wrote.trim() || !owesStep()) return;
           reminded = true;
           messages.push({ role: "assistant", content: wrote }, { role: "user", content: `[${STEP_OWED}]` });
           continue;
         }
+        silent = false;
         await lookUp(asked);
         // Nothing was looked up yet, so the model still has all its rounds.
-        if (asked.calls.every(({ name }) => name === OPEN_TOOLS) && openings++ < MAX_OPENINGS) round--;
+        if (onlyOpens && openings++ < MAX_OPENINGS) round--;
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
         if (said > 0 && asked.calls.every(({ name }) => finalAbility(name)) && !owesStep()) return;
       }
@@ -927,11 +1086,12 @@ export class TurnRunner {
  * One remembered exchange as the model gets it back. The opening line is left out: the model didn't
  * write it, and would start copying it into its own answers. It stays only if nothing else was heard.
  */
-function pastExchange({ question, lines, drew, penLines, opened }: Exchange): ChatMessage[] {
+function pastExchange({ question, lines, drew, penLines, opened, play, widgets }: Exchange): ChatMessage[] {
   const own = opened && lines.length > 1 ? lines.slice(1) : lines;
   return [
-    { role: "user", content: question },
-    { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) },
+    // The words of a tap come from the drawing, so they must never look like something the user said.
+    { role: "user", content: play ? `[The user touched something you made. They ${plain(question)}.]` : question },
+    { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) + (widgets ? `\n\n[You also wrote the widget ${widgets.map((name) => `"${name}"`).join(" and ")}, in a block.]` : "") },
   ];
 }
 
@@ -965,6 +1125,11 @@ function drewNote(drew: boolean, heard: number, penLines: number[] = []): string
 // ── Small tools for streams ────────────────────────────────────────────────────────────────────
 
 /** Lines that are already known, as the iterator speakLines() reads. */
+function sentencesOf(text: string): string[] {
+  const splitter = new SentenceSplitter();
+  return [...splitter.push(text), ...splitter.flush()];
+}
+
 function linesOf(lines: string[]): AsyncIterator<string> {
   let next = 0;
   return {

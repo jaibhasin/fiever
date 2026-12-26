@@ -21,11 +21,16 @@
  * instead, because the model can't see that group's tools. So "play Levels" doesn't go to Spotify, and
  * "is my build passing?" isn't answered with a terminal command.
  *
+ * A group can also be a guide instead of tools: text that teaches the model something it seldom needs, such
+ * as writing a widget. It is the answer to open_tools, and says that it is no tool: a model that looks for one with
+ * that name, and doesn't find it, opens the guide again and again.
+ *
  * To add a group: one line in GROUPS, and `group` on each of its abilities. To make a tool always
  * there, leave its `group` out.
  */
 import { z } from "zod";
 import type { Tool } from "../models/types.ts";
+import { WRITE_GUIDE } from "../widgets/guide.ts";
 import type { Ability, AbilityContext } from "./types.ts";
 
 interface Group {
@@ -33,6 +38,8 @@ interface Group {
   about: string;
   /** Questions that always need this group, so it is open from the start. Only for clear cases. */
   asks?: RegExp;
+  /** What the model reads when the group is open. For a group without tools of its own. */
+  guide?: string;
 }
 
 export const GROUPS = {
@@ -47,6 +54,10 @@ export const GROUPS = {
   video: { about: "find and play YouTube videos, also when the user asks for a song without naming Spotify" },
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
+  make_widget: {
+    about: "write a widget that the user can tap, type into and keep: a list, a game, a quiz, a calculator, a timer, a simulation with sliders, a tracker, anything interactive",
+    guide: WRITE_GUIDE,
+  },
 } satisfies Record<string, Group>;
 
 export type GroupName = keyof typeof GROUPS;
@@ -55,9 +66,20 @@ export type GroupName = keyof typeof GROUPS;
 export const OPEN_TOOLS = "open_tools";
 const openInput = z.object({ groups: z.array(z.string()).min(1).max(4) });
 
-/** The groups that have at least one ability here. Without Gmail, say, nobody is told about mail. */
+const guideOf = (name: GroupName): string | undefined => (GROUPS[name] as Group).guide;
+
+/**
+ * The groups that have at least one ability here. Without Gmail, say, nobody is told about mail. A guide
+ * needs no ability of its own, but it doesn't bring open_tools along where nothing else has to be opened.
+ */
 export function groupsIn(abilities: Ability<any>[]): GroupName[] {
-  return (Object.keys(GROUPS) as GroupName[]).filter((name) => abilities.some(({ group }) => group === name));
+  if (!abilities.some(({ group }) => group)) return [];
+  return (Object.keys(GROUPS) as GroupName[]).filter((name) => guideOf(name) || abilities.some(({ group }) => group === name));
+}
+
+/** The guides of these groups, to go with a question. */
+export function guidesOf(names: Iterable<GroupName>): string {
+  return [...names].flatMap((name) => guideOf(name) ?? []).map((guide) => `[For this answer:\n${guide}]\n\n`).join("");
 }
 
 /** open_tools as the model sees it, or undefined when there is nothing to open. */
@@ -96,9 +118,12 @@ export function openGroups(abilities: Ability<any>[], input: unknown, open: Read
   const asked = openInput.safeParse(input).data?.groups ?? [];
   const known = names.filter((name) => asked.includes(name));
   if (known.length === 0) return { opened: [], text: `Not done: there is no such group. The groups are: ${names.join(", ")}.` };
-  const tools = abilities.filter(({ group }) => group && known.includes(group)).map(({ name }) => name);
+  const added = known.filter((name) => !open.has(name));
+  if (added.length === 0) return { opened: [], text: `Already open: ${known.join(", ")}. You have all of it, so don't open it again. Do what the user asked now.` };
+  const tools = abilities.filter(({ group }) => group && added.includes(group)).map(({ name }) => name);
+  const guides = added.flatMap((name) => (guideOf(name) ? [`${name} is no tool but this guide. There is nothing more to open or to call for it: write your answer now, as it says.\n\n${guideOf(name)}`] : []));
   return {
-    opened: known.filter((name) => !open.has(name)),
-    text: `Open now: ${tools.join(", ")}. Go on with what the user asked, and don't mention opening anything.`,
+    opened: added,
+    text: [...(tools.length > 0 ? [`Open now: ${tools.join(", ")}. Go on with what the user asked, and don't mention opening anything.`] : []), ...guides].join("\n\n"),
   };
 }

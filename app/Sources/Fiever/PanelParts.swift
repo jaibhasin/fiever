@@ -53,6 +53,34 @@ final class PanelWebView: WKWebView {
   }
 }
 
+/// Says where the pointer is over a view, also while another app is in front, and one always is. A web view
+/// by itself only hears of the pointer when its window is the one being typed in.
+final class PointerWatcher: NSResponder {
+  private weak var view: NSView?
+  private let report: (CGPoint?) -> Void
+  private var last = 0.0
+
+  /// `report` gets points from the view's top left, about 30 times a second at most, and nil when it leaves.
+  init(over view: NSView, report: @escaping (CGPoint?) -> Void) {
+    self.view = view
+    self.report = report
+    super.init()
+    let options: NSTrackingArea.Options = [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect]
+    view.addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self))
+  }
+
+  required init?(coder: NSCoder) { return nil }
+
+  override func mouseMoved(with event: NSEvent) {
+    guard let view, event.timestamp - last > 0.03 else { return }
+    last = event.timestamp
+    let point = view.convert(event.locationInWindow, from: nil)
+    report(CGPoint(x: point.x, y: view.isFlipped ? point.y : view.bounds.height - point.y))
+  }
+
+  override func mouseExited(with event: NSEvent) { report(nil) }
+}
+
 final class FirstClickButton: NSButton {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }

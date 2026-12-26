@@ -1,0 +1,13 @@
+Your list is ready. Type the first one, or just tell me.
+```widget To-do
+root = Card("To-do", [add, list, left])
+$todos = []
+$draft = ""
+add = Form("add", [Stack([Input("draft", "Add a task", $draft), addButton], "row")])
+addButton = Button("Add", $draft == "" ? Action([]) : Action([@Set($todos, @Concat($todos, {id: @Max(@Concat($todos.id, 0)) + 1, text: $draft, done: false})), @Reset($draft)]))
+list = Stack(@Each($todos, "t", Stack([Toggle("done", t.text, t.done, @Set($todos, @Each($todos, "x", x.id == t.id ? @Merge(x, {done: !x.done}) : x))), Button("✕", @Set($todos, @Filter($todos, "id", "!=", t.id)), "secondary")], "row")))
+left = Text(@Count($todos) == 0 ? "Nothing to do yet" : @Count(@Filter($todos, "done", "==", false)) + " left")
+adding = Check("Add puts what is typed on the list, and empties the field", {draft: "Milk"}, ["Add"], $todos[0].text == "Milk" && $draft == "")
+ticking = Check("a tap ticks one off", {todos: [{id: 1, text: "Milk", done: false}, {id: 2, text: "Bread", done: false}]}, ["Bread"], $todos[1].done && !$todos[0].done)
+removing = Check("the cross takes one away", {todos: [{id: 1, text: "Milk", done: false}, {id: 2, text: "Bread", done: false}]}, ["✕"], @Count($todos) == 1 && $todos[0].text == "Bread")
+```

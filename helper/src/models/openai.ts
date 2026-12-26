@@ -165,10 +165,16 @@ export function createOpenAIModel(
           },
           { signal },
         );
+        let wrote = false;
         for await (const event of stream) {
           onActivity?.();
-          if (event.type === "response.output_text.delta") {
+          if (event.type === "response.output_item.added" && event.item.type === "message" && wrote) {
+            // One answer can hold two messages: what it is about to do, then the answer. Without a line break
+            // the second would go on in the last line of the first, and a block has to begin on its own line.
+            yield "\n";
+          } else if (event.type === "response.output_text.delta") {
             if (event.delta) yield event.delta;
+            wrote ||= event.delta !== "";
           } else if (event.type === "response.completed") {
             const calls = toToolCalls(event.response.output);
             if (calls) yield calls; // Always the last thing yielded.

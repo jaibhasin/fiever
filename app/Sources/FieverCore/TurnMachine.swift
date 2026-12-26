@@ -56,6 +56,16 @@
 //   walk.look    -> lookForWalk(turnId)              one picture, sent back as turn.screen
 //   walk.end     -> walkEnded                        at any time, because it can come after its turn
 //
+// Asking with a tap on a part of a drawing:
+//   .played(did) -> a new turn with no microphone, straight to thinking, that says what the user did
+//   It cuts off Fiever's words about the tap before, because the user has moved on. But it waits for an
+//   answer to the user's own question, which may still be drawing. While the user is talking it is
+//   dropped: how things stand goes to the helper anyway, and comes with their words.
+//
+// When a widget asks Fiever, that is no turn: Fiever does its part in silence (helper/src/widgets/partner.ts). Only if
+// it has something to tell, there is one, and it never cuts anyone off:
+//   .toTell(did, text) -> turn.say, now or when the user and Fiever have finished. Esc drops what still waits.
+//
 // Turn IDs: every turn gets a fresh ID. Helper messages carrying any other ID are old news (for
 // example sound from an answer the user already interrupted) and are ignored, so they never play.
 
@@ -110,6 +120,10 @@ public enum TurnEvent: Equatable, Sendable {
   case walk(WalkReport)
   /// The user clicked a card and what it does is over. Fiever tells them what came of it.
   case cardFinished
+  /// The user touched something and wants an answer, such as "tapped the turbine and wants to know about it".
+  case played(String)
+  /// Fiever has words about what one of the user's widgets asked. did: what they answer.
+  case toTell(did: String, text: String)
 }
 
 /// Things the app must now do, in this order.
@@ -206,6 +220,12 @@ public struct TurnMachine: Sendable {
   /// A clicked card has finished, and Fiever still has to say what came of it. It waits while the
   /// user talks or another answer is going on, so it never cuts anyone off.
   private var cardToTell = false
+  /// What the user did in the drawing, when this turn answers that. Empty for every other turn.
+  private var taps: [String] = []
+  /// Taps that wait until the answer to the user's own question is over.
+  private var tapsToTell: [String] = []
+  /// Ready words from widgets, the oldest first. They wait until nobody is talking.
+  private var wordsToTell: [(did: String, text: String)] = []
 
   public init(makeId: @escaping @Sendable () -> String) {
     self.makeId = makeId
@@ -228,6 +248,8 @@ public struct TurnMachine: Sendable {
       answerIsOver = false
     }
     if cardToTell, state == .idle { effects += tellAboutCard() }
+    if !tapsToTell.isEmpty, state == .idle { effects += answerTaps(tapsToTell) }
+    if !wordsToTell.isEmpty, state == .idle { effects += tellWords() }
     return effects
   }
 
@@ -239,7 +261,13 @@ public struct TurnMachine: Sendable {
       return []
     case .escape:
       cardToTell = false  // Esc means quiet. The result still comes with the next question.
+      tapsToTell = []
+      wordsToTell = []
       return handleEscape()
+    case .played(let did): return handlePlayed(did)
+    case .toTell(let did, let text):
+      wordsToTell.append((did, text))
+      return []
     case .reply(let text):
       // The same beginning as a spoken turn, but the words are ready, so it goes straight to thinking.
       let effects = beginTurn(answering: nil)
@@ -305,6 +333,8 @@ public struct TurnMachine: Sendable {
       guard state == .thinking, id == turnId else { return [] }
       return [.send(.turnScreen(turnId: id, screen: screen))]
     case .drawingClosed:
+      tapsToTell = []
+      if !taps.isEmpty, state != .idle { return dropTaps() }
       // Also remembered after the answer, so a late photo is not sent to a panel the user closed.
       if state == .idle || drawing == .open { panelClosed = true }
       guard drawing == .open else { return [] }
@@ -363,6 +393,8 @@ public struct TurnMachine: Sendable {
     orders = []
     drawing = .none
     panelClosed = false
+    taps = []
+    tapsToTell = []  // they come with the words of the new turn, in how the drawing stands
   }
 
   private mutating func handleEscape() -> [TurnEffect] {
@@ -402,6 +434,52 @@ public struct TurnMachine: Sendable {
     answering = nil
     state = .thinking
     return [.send(.turnCard(turnId: turnId))]
+  }
+
+  /// The same for the oldest words that a widget is waiting to have said.
+  private mutating func tellWords() -> [TurnEffect] {
+    let (did, text) = wordsToTell.removeFirst()
+    resetForNewTurn()
+    answering = nil
+    state = .thinking
+    return [.send(.turnSay(turnId: turnId, did: did, text: text))]
+  }
+
+  /// The user did something in the drawing that Fiever should answer.
+  private mutating func handlePlayed(_ did: String) -> [TurnEffect] {
+    switch state {
+    case .listening: return []
+    case .thinking, .speaking:
+      guard !taps.isEmpty else {
+        tapsToTell.append(did)
+        return []
+      }
+      // Still thinking about the tap before: then the answer is about both.
+      return answerTaps((state == .thinking ? taps : []) + [did])
+    case .idle: return answerTaps([did])
+    }
+  }
+
+  /// A turn about these taps, straight to thinking. The pen's marks stay, as they may belong to a walkthrough.
+  private mutating func answerTaps(_ new: [String]) -> [TurnEffect] {
+    let effects = beginTurn(answering: nil).filter { $0 != .clearHighlights }
+    taps = new
+    // The protocol takes 300 UTF-16 units. When there are many, the newest ones count.
+    while taps.count > 1, taps.joined(separator: ", then ").utf16.count > 300 { taps.removeFirst() }
+    var did = taps.joined(separator: ", then ")
+    while did.utf16.count > 300 { did.removeLast() }
+    state = .thinking
+    return effects + [.send(.turnPlay(turnId: turnId, did: did))]
+  }
+
+  /// The user closed the drawing while Fiever was answering a tap in it. The answer would open it again.
+  private mutating func dropTaps() -> [TurnEffect] {
+    let finish: [TurnEffect] = drawing == .open ? [.finishDrawing] : []
+    drawing = .closed
+    panelClosed = true
+    taps = []
+    state = .idle
+    return finish + [.stopPlayback, .send(.turnCancel(turnId: turnId, linesPlayed: linesHeard.count))]
   }
 
   /// Stops recording and throws the turn away, with no message.
@@ -465,7 +543,8 @@ public struct TurnMachine: Sendable {
     case .widgetPlace(let id, let anchor, let besideVideo, let size):
       guard id == turnId, !panelClosed else { return [] }
       return [.placeWidgets(anchor, besideVideo: besideVideo, size)]
-    case .notice, .placesFind, .placesCancel, .widgetUpdate, .jobs, .history, .appDo, .appCancel:
+    case .notice, .placesFind, .placesCancel, .widgetUpdate, .widgetShow, .widgetHide, .widgetSay, .widgets, .jobs, .history,
+      .appDo, .appCancel:
       return []  // AppController handles these itself. They don't change the turn.
     case .keyChecked, .voiceSample, .voiceSampleEnd:
       return []  // for the Settings window

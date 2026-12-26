@@ -32,6 +32,8 @@ final class DockModel {
   var selected: String?
   /// True once the user closes the open row, so no row opens by itself until the home reopens.
   var allClosed = false
+  /// The user's own widgets, the last used first.
+  var widgets: [WidgetName] = []
   var entries: [ConversationEntry] = []
   /// The 3D answers among them, which can be saved as clips.
   var clips: ClipLibrary?
@@ -69,6 +71,8 @@ final class DockActions {
   var openSettings: () -> Void = {}
   var clearHistory: () -> Void = {}
   var newSession: () -> Void = {}
+  /// Show this one of the user's widgets again.
+  var openWidget: (String) -> Void = { _ in }
   /// Open the home, with this robot's row open.
   var open: (String?) -> Void = { _ in }
 }
