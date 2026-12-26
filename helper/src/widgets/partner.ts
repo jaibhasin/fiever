@@ -7,7 +7,7 @@
  *   a tap on "Help me", or the program waits for Fiever   ──▶ asked() / check()
  *      └─▶ saved as "waiting", so the widget shows that Fiever is thinking, also after a restart
  *            └─▶ the AI gets this one widget and what can be pressed in it now
- *                  └─▶ ```press or ```do ──▶ keeper.use() runs it on what is saved ──▶ the widget goes on
+ *                  └─▶ the tool act: press, change ──▶ keeper.use() runs it on what is saved ──▶ the widget goes on
  *                                                  └─ not allowed ──▶ the AI hears why, twice at most
  *
  * There are two ways to be asked, and the program says which:
@@ -18,12 +18,11 @@
  * sends the whole conversation. This happens beside it, in silence. Only words that were asked for go to the voice,
  * and the app speaks them when nobody else is talking.
  */
+import { z } from "zod";
 import { messageFor, ServiceError } from "../errors.ts";
-import type { ChatMessage, ChatModel } from "../models/types.ts";
-import { ReplySplitter } from "../reply.ts";
-import type { WidgetBlock } from "../reply.ts";
+import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../models/types.ts";
 import { unlessAborted } from "../streams.ts";
-import { PARTNER_GUIDE, PARTNER_HELPS, PARTNER_TURN } from "./guide.ts";
+import { HELP_TOOL, PARTNER_GUIDE, TURN_TOOL } from "./guide.ts";
 import type { WidgetKeeper } from "./keeper.ts";
 import { look } from "./program.ts";
 import { inIt } from "./words.ts";
@@ -34,6 +33,9 @@ const MOST_TRIES = 3;
 const MOST_IN_A_ROW = 10;
 /** One answer may take this long, with everything. The model thinks little, so normally it is a few seconds. */
 const LIMIT_MS = 45_000;
+
+/** What the AI gives the tool. Its words are for the voice, so they stay short. */
+const Act = z.object({ press: z.array(z.string()).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
 
 class TooLate extends Error {}
 class NotAllowed extends Error {}
@@ -148,48 +150,48 @@ export class Partner {
       const first = await look(widget.program, widget.state);
       const isTurn = first.waits !== undefined;
       // The same for every turn in this widget, so the AI company can read it back from its cache.
-      const system = `${PARTNER_GUIDE}\n${isTurn ? PARTNER_TURN : PARTNER_HELPS}\n\nThe widget "${widget.name}" is this program:\n${widget.program}`;
-      const messages: ChatMessage[] = [{ role: "user", content: `${inIt(first)}\n\nThe widget asks you: ${asked}` }];
+      const system = `${PARTNER_GUIDE}\n\nThe widget "${widget.name}" is this program:\n${widget.program}`;
+      const tool = isTurn ? TURN_TOOL : HELP_TOOL;
+      const messages: ChatMessage[] = [{ role: "user", content: `${inIt(first)}\n\n${isTurn ? "It is your turn" : "The user pressed a button that asks you"}: ${asked}` }];
       for (let n = 1; ; n++) {
-        const { text, words, blocks } = await this.read(system, messages, signal);
-        const problem = await this.carryOut(id, isTurn, blocks, words, signal);
-        if (problem === undefined) return words;
+        const { text, asked: calls } = await this.read(system, messages, tool, signal);
+        const act = Act.safeParse(calls?.calls[0]?.input).data;
+        const problem = act ? await this.carryOut(id, isTurn, act, signal) : "Use the tool act, once.";
+        if (problem === undefined) return act!.say;
         if (n === MOST_TRIES) throw new NotAllowed();
         const now = this.keeper.get(id)!;
-        messages.push(
-          { role: "assistant", content: text.trim() || "…" },
-          { role: "user", content: `[That didn't count: ${problem}\n${inIt(await look(now.program, now.state))}\nWrite it again, right this time.]` },
-        );
+        const why = `That didn't count, and nothing has changed: ${problem}\n${inIt(await look(now.program, now.state))}\nDo it again, right this time.`;
+        if (calls) messages.push({ role: "tools", asked: calls, results: calls.calls.map((call) => ({ id: call.id, text: why })) });
+        else messages.push({ role: "assistant", content: text.trim() || "…" }, { role: "user", content: `[${why}]` });
       }
     } finally {
       clearTimeout(timer);
     }
   }
 
-  private async read(system: string, messages: ChatMessage[], signal: AbortSignal): Promise<{ text: string; words: string; blocks: WidgetBlock[] }> {
-    const splitter = new ReplySplitter();
+  /** One answer of the AI: the tool it uses, and any text besides, which nobody gets to hear. */
+  private async read(system: string, messages: ChatMessage[], tool: Tool, signal: AbortSignal): Promise<{ text: string; asked: ToolCalls | undefined }> {
+    const pieces = this.options.model().stream({ system, messages, tools: [tool], effort: "low", signal })[Symbol.asyncIterator]();
     let text = "";
-    const pieces = this.options.model().stream({ system, messages, effort: "low", signal })[Symbol.asyncIterator]();
+    let asked: ToolCalls | undefined;
     while (true) {
       const next = await unlessAborted(pieces.next(), signal);
       signal.throwIfAborted(); // a service ends quietly when it is stopped, and that is no answer
-      if (next.done) break;
+      if (next.done) return { text, asked };
       if (typeof next.value === "string") text += next.value;
+      else asked = next.value;
     }
-    const parts = [...splitter.push(text), ...splitter.flush()];
-    return {
-      text,
-      words: parts.flatMap((part) => ("say" in part ? [part.say] : [])).join(" "),
-      blocks: parts.flatMap((part) => ("block" in part && part.block.done ? [part.block] : [])),
-    };
   }
 
   /** Gives what was wrong, for the AI, or nothing when it counts. */
-  private async carryOut(id: string, isTurn: boolean, blocks: WidgetBlock[], words: string, signal: AbortSignal): Promise<string | undefined> {
-    const acts = blocks.filter(({ verb }) => verb === "press" || verb === "do");
+  private async carryOut(id: string, isTurn: boolean, { press, change, say }: z.infer<typeof Act>, signal: AbortSignal): Promise<string | undefined> {
+    const acts = [
+      ...(press.length > 0 ? [{ verb: "press" as const, text: press.join("\n") }] : []),
+      ...(change.length > 0 ? [{ verb: "do" as const, text: change.join("\n") }] : []),
+    ];
     if (acts.length === 0) {
-      if (isTurn) return "It is your turn, so the widget waits until you press something. Write a press block.";
-      return words ? undefined : "You wrote nothing that can be used.";
+      if (isTurn) return "It is your turn, so the widget waits until you press something.";
+      return say ? undefined : "You did nothing.";
     }
     try {
       await this.keeper.use(id, acts, () => !signal.aborted);

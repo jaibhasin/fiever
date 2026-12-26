@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServiceError } from "../src/errors.ts";
-import type { ChatMessage, ChatModel } from "../src/models/types.ts";
+import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../src/models/types.ts";
 import { AppMessage, HelperMessage } from "../src/protocol.ts";
 import { WidgetKeeper } from "../src/widgets/keeper.ts";
 import { WidgetStore } from "../src/widgets/store.ts";
@@ -33,20 +33,26 @@ sort = Button("Best order", @ToAssistant("Put the tasks in the best order."))
 hint = Button("Tip", @ToAssistant("Give a tip in words."))`;
 const PACK_FIRST = '@Set($tasks, @Each([2, 0, 1], "i", $tasks[i]))';
 
-type Step = string | Error | Promise<string>;
+/** What the AI gives the tool, or only text. */
+type Act = { press?: string[]; change?: string[]; say?: string };
+type Answer = string | Act;
+type Step = Answer | Error | Promise<Answer>;
+const call = (input: Act): ToolCalls => ({ calls: [{ id: "c1", name: "act", input }], replay: [] });
+const press = (...press: string[]): Act => ({ press });
+const change = (...change: string[]): Act => ({ change });
 const block = (verb: string, text: string, name = "W") => `\`\`\`${verb} ${name}\n${text}\n\`\`\`\n`;
 
 /** A keeper with one saved widget, and an AI that gives these answers, one for each time it is asked. */
 function setup(program: string, state: Record<string, unknown> = {}, ...answers: Step[]) {
   const sent: HelperMessage[] = [];
-  const calls: { system: string; messages: ChatMessage[]; effort: string | undefined; tools: unknown }[] = [];
+  const calls: { system: string; messages: ChatMessage[]; effort: string | undefined; tools: Tool[] | undefined }[] = [];
   const said: string[] = [];
   const model: ChatModel = {
     async *stream({ system, messages, effort, tools }) {
       calls.push({ system, messages: [...messages], effort, tools });
       const answer = await (answers.shift() ?? "");
       if (answer instanceof Error) throw answer;
-      yield answer;
+      yield typeof answer === "string" ? answer : call(answer);
     },
   };
   const start = () => {
@@ -60,11 +66,15 @@ function setup(program: string, state: Record<string, unknown> = {}, ...answers:
   const shown = () => sent.filter((m) => m.type === "widget.show");
   return { id, sent, calls, said, answers, start, saved, shown, ...start() };
 }
-const asks = (call: { messages: ChatMessage[] }) => (call.messages.at(-1) as { content: string }).content;
+/** What the AI heard last: the question, or why its action didn't count. */
+const asks = ({ messages }: { messages: ChatMessage[] }) => {
+  const last = messages.at(-1)!;
+  return last.role === "tools" ? last.results[0]!.text : (last as { content: string }).content;
+};
 /** An answer that comes when the test says so. */
 function later() {
-  let give!: (text: string) => void;
-  const answer = new Promise<string>((resolve) => (give = resolve));
+  let give!: (answer: Answer) => void;
+  const answer = new Promise<Answer>((resolve) => (give = resolve));
   return { answer, give };
 }
 
@@ -72,7 +82,7 @@ const HIS_TURN = { $taken: ["me", "", "", ""], $turn: "Fiever" };
 
 describe("Fiever's turn", () => {
   it("is a press, checked by the widget's own rules, in silence", async () => {
-    const t = setup(PLACES, HIS_TURN, block("press", "Place 3"));
+    const t = setup(PLACES, HIS_TURN, press("Place 3"));
     t.keeper.openById(t.id);
     await t.partner.asked(t.id, "Take a free place.");
     expect(t.saved()).toMatchObject({ state: { $taken: ["me", "", "Fiever", ""], $turn: "me" } });
@@ -84,10 +94,10 @@ describe("Fiever's turn", () => {
   });
 
   it("sends only this widget and what is in it, at low effort", async () => {
-    const t = setup(PLACES, HIS_TURN, block("press", "#2"));
+    const t = setup(PLACES, HIS_TURN, press("#2"));
     await t.partner.asked(t.id, "Take a free place.");
     const [call] = t.calls;
-    expect(call).toMatchObject({ effort: "low", tools: undefined });
+    expect(call).toMatchObject({ effort: "low", tools: [{ name: "act" }] });
     expect(call!.system).toContain(PLACES);
     expect(call!.messages).toHaveLength(1);
     expect(asks(call!)).toContain('Can be pressed now: #2 "Place 2", #3 "Place 3", #4 "Place 4".');
@@ -95,14 +105,14 @@ describe("Fiever's turn", () => {
   });
 
   it("changes nothing when a press isn't allowed, and says why", async () => {
-    const t = setup(PLACES, HIS_TURN, block("press", "#1"), block("press", "Place 4"));
+    const t = setup(PLACES, HIS_TURN, press("#1"), press("Place 4"));
     await t.partner.asked(t.id, "Take a free place.");
     expect(asks(t.calls[1]!)).toContain(`"#1" can't be pressed now. Can be pressed now: #2 "Place 2"`);
     expect(t.saved().state).toEqual({ $taken: ["me", "", "", "Fiever"], $turn: "me" });
   });
 
   it("gives up after two more tries, and offers to try again", async () => {
-    const t = setup(PLACES, HIS_TURN, block("press", "#1"), block("press", "me"), block("press", "#1"), block("press", "#2"));
+    const t = setup(PLACES, HIS_TURN, press("#1"), press("me"), press("#1"), press("#2"));
     await t.partner.asked(t.id, "Take a free place.");
     expect(t.calls).toHaveLength(3);
     expect(t.saved()).toMatchObject({ state: HIS_TURN, waiting: { turn: true, failed: "That didn't work." } });
@@ -114,26 +124,27 @@ describe("Fiever's turn", () => {
   });
 
   it("can't be got round by changing values, or by talking", async () => {
-    const t = setup(PLACES, HIS_TURN, block("do", '@Set($taken, ["Fiever", "Fiever", "Fiever", "Fiever"])'), "I take the second one.", block("press", "#2"));
+    const t = setup(PLACES, HIS_TURN, change('@Set($taken, ["Fiever", "Fiever", "Fiever", "Fiever"])'), "I take the second one.", press("#2"));
     await t.partner.asked(t.id, "Take a free place.");
     expect(asks(t.calls[1]!)).toContain("you can only press what is on the page");
-    expect(asks(t.calls[2]!)).toContain("the widget waits until you press something");
+    expect(asks(t.calls[2]!)).toContain("Use the tool act");
     expect(t.saved().state.$taken).toEqual(["me", "Fiever", "", ""]);
   });
 
-  it("ends when it is over: a second block doesn't move for the user", async () => {
-    const t = setup(PLACES, HIS_TURN, block("press", "#2") + block("press", "#3"));
+  it("ends when it is over: Fiever can't move for the user too", async () => {
+    const t = setup(PLACES, HIS_TURN, press("#2", "#3"), press("#2"));
     await t.partner.asked(t.id, "Take a free place.");
+    expect(asks(t.calls[1]!)).toContain('After "#2" your turn is over. Leave out "#3".');
     expect(t.saved().state).toEqual({ $taken: ["me", "Fiever", "", ""], $turn: "me" });
   });
 
   it("goes on while the program still waits, but not for ever", async () => {
     const twice = PLACES.replace('$turn == "me" ? "Fiever" : "me"', '@Count(@Filter($taken, "", "==", "Fiever")) >= 2 ? "me" : "Fiever"');
-    const t = setup(twice, HIS_TURN, block("press", "Place 2"), block("press", "Place 3"), block("press", "Place 4"));
+    const t = setup(twice, HIS_TURN, press("Place 2"), press("Place 3"), press("Place 4"));
     await t.partner.asked(t.id, "Go.");
     expect(t.calls.length).toBeGreaterThan(1);
     const endless = 'root = Card("x", [b, y])\n$n = 0\nb = Button("More", @Set($n, $n + 1))\ny = Timer(0, @ToAssistant("Go on"), true)';
-    const e = setup(endless, {}, ...Array.from({ length: 30 }, () => block("press", "More")));
+    const e = setup(endless, {}, ...Array.from({ length: 30 }, () => press("More")));
     await e.partner.asked(e.id, "Go on");
     expect(e.calls).toHaveLength(10);
     expect(e.saved().waiting?.failed).toBeDefined();
@@ -151,7 +162,7 @@ describe("while Fiever thinks", () => {
     voice.take({ verb: "press", name: "W", text: "Place 2", done: true });
     expect(await voice.settle(true)).toEqual([expect.stringContaining("nothing else can be done in it now")]);
     expect((await t.keeper.note("What's on W?")).text).toContain("You are thinking about what it asked you right now");
-    give(block("press", "Place 3"));
+    give(press("Place 3"));
     await thinking;
     expect(t.calls).toHaveLength(1);
     expect(t.saved().state.$taken).toEqual(["me", "", "Fiever", ""]);
@@ -163,7 +174,7 @@ describe("while Fiever thinks", () => {
     const thinking = t.partner.asked(t.id, "Take a free place.");
     await vi.waitFor(() => expect(t.calls).toHaveLength(1));
     t.keeper.changed(t.id, JSON.stringify({ ...HIS_TURN, $left: 57 }));
-    give(block("press", "Place 3"));
+    give(press("Place 3"));
     await thinking;
     expect(t.saved().state).toEqual({ $taken: ["me", "", "Fiever", ""], $turn: "me", $left: 57 });
   });
@@ -179,7 +190,7 @@ describe("while Fiever thinks", () => {
     expect(t.shown().at(-1)!.waiting).toEqual({ locked: true });
     t.keeper.closed(`kept:${t.id}`);
     const before = t.shown().length;
-    give(block("press", "Place 3"));
+    give(press("Place 3"));
     await thinking;
     expect(t.shown()).toHaveLength(before); // it doesn't pop up by itself
     t.keeper.openById(t.id);
@@ -188,7 +199,7 @@ describe("while Fiever thinks", () => {
   });
 
   it("a restart carries on where it was", async () => {
-    const t = setup(PLACES, HIS_TURN, new Promise<string>(() => {}), block("press", "Place 3"));
+    const t = setup(PLACES, HIS_TURN, new Promise<string>(() => {}), press("Place 3"));
     void t.partner.asked(t.id, "Take a free place.");
     await vi.waitFor(() => expect(t.calls).toHaveLength(1));
     expect(t.saved().waiting).toEqual({ words: "Take a free place.", turn: true });
@@ -207,7 +218,7 @@ describe("while Fiever thinks", () => {
     const voice = t.keeper.answer(new Set([t.id]));
     voice.take({ verb: "delete", name: "W", text: "", done: true });
     await voice.settle(true);
-    give(block("press", "Place 3"));
+    give(press("Place 3"));
     await thinking;
     expect(new WidgetStore(folder).list()).toEqual([]);
   });
@@ -219,7 +230,7 @@ describe("when it goes wrong", () => {
     ["something unexpected", new Error("secret detail"), "That didn't work."],
     ["no answer in time", new Promise<string>(() => {}), "That took too long."],
   ])("%s: the widget says so, keeps everything, and can try again", async (_, step, failed) => {
-    const t = setup(PLACES, HIS_TURN, step, block("press", "Place 2"));
+    const t = setup(PLACES, HIS_TURN, step, press("Place 2"));
     await t.partner.asked(t.id, "Take a free place.");
     expect(t.saved()).toMatchObject({ state: HIS_TURN, waiting: { words: "Take a free place.", turn: true, failed } });
     await t.start().partner.resume(); // a restart doesn't try by itself what failed
@@ -237,7 +248,7 @@ describe("when it goes wrong", () => {
 });
 
 it("a move that can't be saved doesn't take the helper down", async () => {
-  const t = setup(PLACES, HIS_TURN, block("press", "Place 2"));
+  const t = setup(PLACES, HIS_TURN, press("Place 2"));
   rmSync(folder, { recursive: true });
   await expect(t.partner.asked(t.id, "Take a free place.")).resolves.toBeUndefined();
   expect(t.partner.isThinking(t.id)).toBe(false);
@@ -245,15 +256,15 @@ it("a move that can't be saved doesn't take the helper down", async () => {
 
 describe("help from a button in the widget", () => {
   it("can put a list in another order, without a press", async () => {
-    const t = setup(TASKS, {}, block("do", PACK_FIRST));
+    const t = setup(TASKS, {}, change(PACK_FIRST));
     await t.partner.asked(t.id, "Put the tasks in the best order.");
     expect((t.saved().state.$tasks as { text: string }[]).map(({ text }) => text)).toEqual(["Pack", "Call", "Pay"]);
-    expect(t.calls[0]!.system).toContain("When nothing on the page can do it");
+    expect(t.calls[0]!.tools).toMatchObject([{ parameters: { properties: { change: {} } } }]);
     expect(t.said).toEqual([]);
   });
 
   it("never loses or doubles anything in it", async () => {
-    const t = setup(TASKS, {}, block("do", '@Set($tasks, [{id: 3, text: "Pack"}, {id: 1, text: "Call"}])'), block("do", '@Set($tasks, @Each([2, 2, 0, 1], "i", $tasks[i]))'), block("do", PACK_FIRST));
+    const t = setup(TASKS, {}, change('@Set($tasks, [{id: 3, text: "Pack"}, {id: 1, text: "Call"}])'), change('@Set($tasks, @Each([2, 2, 0, 1], "i", $tasks[i]))'), change(PACK_FIRST));
     await t.partner.asked(t.id, "Put the tasks in the best order.");
     expect(asks(t.calls[1]!)).toContain('$tasks would lose {"id":2,"text":"Pay"}.');
     expect(asks(t.calls[2]!)).toContain('$tasks would have {"id":3,"text":"Pack"} twice.');
@@ -262,13 +273,13 @@ describe("help from a button in the widget", () => {
 
   it("is all or nothing, so a second try doesn't do the first half twice", async () => {
     const add = '@Set($tasks, @Concat($tasks, {id: 9, text: "Rest"}))';
-    const t = setup(TASKS, {}, block("do", add) + block("press", "Nope"), block("do", add));
+    const t = setup(TASKS, {}, { change: [add], press: ["Nope"] }, change(add));
     await t.partner.asked(t.id, "Add one.");
     expect((t.saved().state.$tasks as { id: number }[]).map(({ id }) => id)).toEqual([1, 2, 3, 9]);
   });
 
   it("can use the controls, and can answer in words", async () => {
-    const t = setup(TASKS, {}, block("press", '$draft = "Rest"\nAdd'), "Do the shortest one first.");
+    const t = setup(TASKS, {}, press('$draft = "Rest"', "Add"), { say: "Do the shortest one first." });
     await t.partner.asked(t.id, "Add what is missing.");
     expect((t.saved().state.$tasks as { text: string }[]).at(-1)).toEqual({ id: 4, text: "Rest" });
     await t.partner.asked(t.id, "Give a tip in words.");
@@ -276,7 +287,7 @@ describe("help from a button in the widget", () => {
   });
 
   it("doesn't invent names", async () => {
-    const t = setup(TASKS, {}, block("do", "@Set($taks, [])"), block("do", PACK_FIRST));
+    const t = setup(TASKS, {}, change("@Set($taks, [])"), change(PACK_FIRST));
     await t.partner.asked(t.id, "Put the tasks in the best order.");
     expect(asks(t.calls[1]!)).toContain("There is no $taks in it.");
     expect(t.saved().state).not.toHaveProperty("$taks");
@@ -285,8 +296,8 @@ describe("help from a button in the widget", () => {
 
 /** The same by voice: a whole answer of the conversation, with the same keeper behind it. */
 describe("asked by voice", () => {
-  function voice(program: string, state: Record<string, unknown> = {}, ...own: string[]) {
-    const model: ChatModel = { async *stream() { yield own.shift() ?? ""; } };
+  function voice(program: string, state: Record<string, unknown> = {}, ...own: Act[]) {
+    const model: ChatModel = { async *stream() { yield call(own.shift() ?? {}); } };
     const store = new WidgetStore(folder);
     const id = store.newId();
     store.save({ id, name: "W", program, checks: [], state });
@@ -305,7 +316,7 @@ describe("asked by voice", () => {
   });
 
   it("presses for the user, and then it is Fiever's turn by itself, also when it is put away", async () => {
-    const t = voice(PLACES, {}, block("press", "Place 4"));
+    const t = voice(PLACES, {}, press("Place 4"));
     const { user } = await t.say("On W, take the first place for me", `Yours.\n${block("press", "Place 1")}`);
     expect(user).toContain('Can be pressed now: #1 "Place 1"');
     await vi.waitFor(() => expect(t.saved().state).toEqual({ $taken: ["me", "", "", "Fiever"], $turn: "me" }));
@@ -320,7 +331,7 @@ describe("asked by voice", () => {
   });
 
   it("switches a widget to Fiever and back, with everything still in it", async () => {
-    const t = voice(`${BY_RULES}\n$taken = ["me", "", "", ""]\n$turn = "me"`, { $taken: ["me", "", "", ""], $turn: "Fiever" }, block("press", "Place 2"));
+    const t = voice(`${BY_RULES}\n$taken = ["me", "", "", ""]\n$turn = "me"`, { $taken: ["me", "", "", ""], $turn: "Fiever" }, press("Place 2"));
     await t.say("In W, I want you to think yourself", `Sure.\n${block("widget", PLACES)}`);
     await vi.waitFor(() => expect(t.saved().state).toEqual({ $taken: ["me", "Fiever", "", ""], $turn: "me" }));
     expect(t.saved().program).toContain("@ToAssistant");

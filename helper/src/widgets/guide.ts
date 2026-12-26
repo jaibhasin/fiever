@@ -9,6 +9,7 @@
  * is too small to be of use to anybody.
  */
 import { readFileSync } from "node:fs";
+import type { Tool } from "../models/types.ts";
 
 /** Controls, the Timer and the functions. The parts that only show something are in drawing/language.txt already. */
 const LANGUAGE = readFileSync(new URL("./language.txt", import.meta.url), "utf8").trim();
@@ -71,19 +72,22 @@ ${LANGUAGE}`;
 /** All that the AI needs to bring one back. It comes with every question once there is a widget. */
 export const SHOW_GUIDE = `To bring one back, write one line: \`\`\`show <Name>. \`\`\`hide <Name> puts it away and keeps everything. \`\`\`delete <Name> only when the user says so.`;
 
-/** The two ways to act in a widget. partner.ts sends it too. */
+/** How to name things, for blocks and for partner.ts. */
+const NAMES = `the name of something that can be pressed now, or its number, such as #3, when several have the same name. $draft = "text" fills in a field. They happen in order, and if one isn't allowed, none of them count.`;
+const CHANGES = `Never write a list out again, or things get lost. For another order, give the places: @Set($list, @Each([2, 0, 1], "i", $list[i])). Add with @Concat, take out with @Filter, change one with @Replace($list, 0, ...).`;
+
+/** The two ways to act in a widget, as blocks in an answer. */
 const PRESS = `\`\`\`press <Name>
 $draft = "text for a field"
 Add
 #3
 \`\`\`
-Each line is one thing, in order: the name of something that can be pressed now, its number when several have the same name, or a value for a field. If one line isn't allowed, none of them count.`;
-
+<Name> is the name of the widget. Each line is one thing: ${NAMES}`;
 const DO = `When nothing on the page can do it, such as another order or a result to put in, change the values with an action in the widget's own names:
 \`\`\`do <Name>
 @Set($n, $n + 1)
 \`\`\`
-Never write a list out again, or things get lost. For another order, give the places: @Set($list, @Each([2, 0, 1], "i", $list[i])). Add with @Concat, take out with @Filter, change one with @Replace($list, 0, ...).`;
+${CHANGES}`;
 
 export const ACT_GUIDE = `To do something in a widget for the user, use it as they would. It happens at once, also when the widget is put away:
 ${PRESS}
@@ -93,12 +97,35 @@ To change how it looks or works, write only the lines that change in a \`\`\`wid
 ${SHOW_GUIDE}
 Say one short sentence with it. Never say that something is in a widget unless you wrote the block. If the user only asks about it, answer from what is in it.`;
 
-/** For partner.ts: a widget asks Fiever. This is all the AI gets, besides the widget itself. */
-export const PARTNER_GUIDE = `You are Fiever, a helper on the user's Mac. You take part in a widget that you wrote for them, and it asks you now. Look at what is in it, think about what is best, and do your part in a block. The widget does the rest by its own rules.
-${PRESS}
-Do only what you are asked now. You act in silence: write nothing but the block, unless they need an answer in words. Then write at most two short sentences, which are spoken aloud, in the language of the widget.`;
-export const PARTNER_TURN = `It is your turn in it. You can only press and fill in, like the user, and you must.`;
-export const PARTNER_HELPS = `They want your help. ${DO}`;
+/**
+ * For partner.ts: a widget asks Fiever. This is all the AI gets, besides the widget itself and the tool below. It is a
+ * tool and not a block, because the whole answer is one action: a small model that thinks little often forgets the
+ * marks around a block, and then its action would be read aloud.
+ */
+export const PARTNER_GUIDE = `You are Fiever, a helper on the user's Mac. You take part in a widget that you wrote for them, and it asks you now. Look at what is in it, think about what is best, and do your part with the tool act. The widget does the rest by its own rules. Do only what you are asked now, and write nothing besides.`;
+
+const press = { type: "array", items: { type: "string" }, description: `What to press and fill in, as the user would. Each is ${NAMES}` };
+const say = { type: "string", description: "Only if they need an answer in words: at most two short sentences, spoken aloud, in the language of the widget. Normally left out, because you act in silence." };
+/** Its turn: only what is on the page, so there is no way round the rules. */
+export const TURN_TOOL: Tool = {
+  name: "act",
+  description: "Take your turn in the widget. You can only press and fill in, like the user.",
+  parameters: { type: "object", properties: { press, say }, required: ["press"], additionalProperties: false },
+};
+/** Help that the user asked for with a button. */
+export const HELP_TOOL: Tool = {
+  name: "act",
+  description: "Help in the widget. Use press when something on the page can do it, and change only when nothing can, such as another order or a result to put in.",
+  parameters: {
+    type: "object",
+    properties: {
+      press,
+      change: { type: "array", items: { type: "string" }, description: `Actions in the program's language and names, in order, such as @Set($n, $n + 1). ${CHANGES}` },
+      say,
+    },
+    additionalProperties: false,
+  },
+};
 
 /** Questions that clearly ask for a widget, so the guide comes along without an extra call to the AI. */
 export const ASKS_FOR_A_WIDGET = new RegExp(
