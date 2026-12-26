@@ -104,10 +104,15 @@ export const MAX_OPENINGS = 2;
 /** How often the model may put a widget right before the user gets it as it is. */
 export const MAX_REPAIRS = 2;
 const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
-const REPAIR = (wrong: string[]) =>
-  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again. In a widget block, only the lines that change. A block that isn't named here has worked, so don't repeat it. The user doesn't know about this, so say nothing.]`;
+const REPAIR = (wrong: string[], heardNothing: boolean) =>
+  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again. In a widget block, only the lines that change. A block that isn't named here has worked, so don't repeat it. ${heardNothing ? "The user has heard nothing yet, so say one short sentence before it." : "The user doesn't know about this, so say nothing."}]`;
 const NOT_REPAIRED = (wrong: string[]) =>
   `[It still isn't right:\n${list(wrong)}\nLeave it now. Tell the user in one short spoken sentence, in plain words, what doesn't work yet. Write no block.]`;
+
+/** Code that stood in no block and was no drawing. The user neither heard nor saw it (reply.ts). */
+const LOST_CODE = "What you wrote was code outside a block, so nothing was made or changed. The block begins with a line ```widget <Name> (or ```press, ```do) and ends with a line ```. Write all of it again.";
+const NO_WIDGET = "You opened the guide for widgets, but there is no block in your answer, so the user got no widget. Write it now, in its block.";
+const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
 const AFTER_CARD =
@@ -221,6 +226,8 @@ interface Turn {
   words?: string;
   /** What this answer does with the user's widgets. */
   widgets?: WidgetAnswer;
+  /** It made or used a widget, which is an answer also without a word. */
+  wroteBlock?: boolean;
   /** The line to speak while the answer is planned, if this question gets one. See opening.ts. */
   opening?: Opening;
   /** An ability read words other people wrote (a mail, a page). See abilities/outside.ts. */
@@ -608,7 +615,7 @@ export class TurnRunner {
     await this.speakLines(turn, voice, lines);
 
     // The opening line was written apart, so it alone is no answer.
-    if (turn.lines.length === (turn.opening?.text ? 1 : 0)) throw new Error("the model wrote nothing");
+    if (turn.lines.length === (turn.opening?.text ? 1 : 0) && !turn.wroteBlock) throw new Error("the model wrote nothing");
     const asks = closingQuestion(turn.lines);
     if (asks) this.send(turn, { type: "turn.question", turnId: turn.id, text: asks, options: turn.choices });
     return { type: "turn.done", turnId: turn.id };
@@ -777,6 +784,9 @@ export class TurnRunner {
     // A walkthrough step without a circle leaves the user stuck, so the model may not stop there.
     const owesStep = () => turn.walk !== undefined && this.deps.walk?.owesStep(turn.id) === true;
 
+    /** Can this answer hold blocks? Then code in it was most likely meant for one. */
+    const writesWidgets = () => turn.play === undefined && (turn.open.has("make_widget") || (known?.told.size ?? 0) > 0);
+
     const logTime = () => this.logTime(turn, "first_text");
     // The model counts its own sentences from 0. With an opening line in front, they are all one later.
     let before = 0;
@@ -825,15 +835,42 @@ export class TurnRunner {
       let reminded = false;
       let repairs = 0;
       let silent = false;
+      let blocks = 0;
+      let reminders = 0;
+      // The model likes to say the same again in other words: with each tool it opens, and once more behind a
+      // widget. So what it says after it opened the guide waits until the widget begins, and is dropped if it only
+      // opened more. Behind a widget nothing is said, unless there was nothing before it.
+      let saidNow = 0; // since it was asked last
+      let held: string[] | undefined;
+      let afterWidget = false;
+      function* speak(sentences: string[]): Generator<string> {
+        for (const sentence of sentences) {
+          said++;
+          saidNow++;
+          yield sentence;
+        }
+      }
+      function* letGo(): Generator<string> {
+        const waiting = held ?? [];
+        held = undefined;
+        yield* speak(waiting);
+      }
       /** Sentences are returned, to be spoken. Drawing lines go to the panel. */
       function* sort(parts: ReplyPart[]): Generator<string> {
         for (const part of parts) {
-          if ("block" in part) widgets?.take(part.block);
-          else if ("say" in part) {
-            if (silent) continue; // it is only putting a widget right
-            said++;
-            yield part.say;
-          } else if (isCanvas(part.draw)) pen(part.draw, part.line);
+          if ("block" in part) {
+            yield* letGo();
+            widgets?.take(part.block);
+            if (!part.block.done) continue;
+            blocks++;
+            turn.wroteBlock = true;
+            if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
+          } else if ("say" in part) {
+            if (silent || afterWidget) continue; // silent: it is only putting a widget right
+            if (held) held.push(part.say);
+            else yield* speak([part.say]);
+          } else if (turn.used.has("make_widget")) splitter.lostCode = true; // the program, not a drawing: keep it off the panel
+          else if (isCanvas(part.draw)) pen(part.draw, part.line);
           else if (isPlacement(part.draw)) place(part.draw);
           else if (isChoices(part.draw)) turn.choices = readChoices(part.draw);
           else timing.place(part.draw, part.line).forEach(draw);
@@ -844,6 +881,10 @@ export class TurnRunner {
         let asked: ToolCalls | undefined;
         let wrote = "";
         timing.startRound(said);
+        saidNow = 0;
+        afterWidget = false;
+        held = openings > 0 && turn.used.has("make_widget") ? [] : undefined;
+        splitter.lostCode = false;
         for await (const piece of ask(round)) {
           if (first) logTime();
           first = false;
@@ -858,15 +899,23 @@ export class TurnRunner {
         }
         // Also before a lookup, so "Let me check" is spoken while we are searching.
         yield* sort(splitter.flush());
+        const onlyOpens = asked?.calls.every(({ name }) => name === OPEN_TOOLS) === true;
+        if (onlyOpens && said > 0) held = undefined;
+        yield* letGo();
         timing.flush().forEach(draw);
         if (!asked || round === MAX_ROUNDS) {
           // Everything is written: try the widgets out, before the user can touch them.
           const giveUp = repairs === MAX_REPAIRS || round >= MAX_ROUNDS;
           const wrong = repairs > MAX_REPAIRS ? [] : ((await widgets?.settle(giveUp)) ?? []);
+          if (repairs <= MAX_REPAIRS && blocks === 0 && writesWidgets()) {
+            if (splitter.lostCode) wrong.push(LOST_CODE);
+            // It may have good reason to write none, such as a question first. So it hears this once at most.
+            else if (turn.used.has("make_widget") && !closingQuestion([wrote.trim()]) && reminders++ === 0) wrong.push(NO_WIDGET);
+          }
           if (wrong.length > 0) {
-            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: (giveUp ? NOT_REPAIRED : REPAIR)(wrong) });
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: giveUp ? NOT_REPAIRED(wrong) : REPAIR(wrong, said === 0) });
             repairs = giveUp ? MAX_REPAIRS + 1 : repairs + 1;
-            silent = !giveUp;
+            silent = !giveUp && said > 0;
             round = Math.min(round, MAX_ROUNDS - 1); // a repair looks nothing up, so it doesn't count
             if (!giveUp) round--;
             continue;
@@ -874,6 +923,10 @@ export class TurnRunner {
         }
         if (round === MAX_ROUNDS) return;
         if (!asked) {
+          if (said === 0 && blocks === 0 && splitter.lostCode && reminders++ === 0 && round < MAX_ROUNDS) {
+            messages.push({ role: "assistant", content: wrote.trim() }, { role: "user", content: SAY_IT });
+            continue;
+          }
           // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.
           if (reminded || !wrote.trim() || !owesStep()) return;
           reminded = true;
@@ -883,7 +936,7 @@ export class TurnRunner {
         silent = false;
         await lookUp(asked);
         // Nothing was looked up yet, so the model still has all its rounds.
-        if (asked.calls.every(({ name }) => name === OPEN_TOOLS) && openings++ < MAX_OPENINGS) round--;
+        if (onlyOpens && openings++ < MAX_OPENINGS) round--;
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
         if (said > 0 && asked.calls.every(({ name }) => finalAbility(name)) && !owesStep()) return;
       }

@@ -107,6 +107,60 @@ describe("writing a widget", () => {
     expect(store().list()[0]!.name).toBe("Water");
   });
 
+  it("asks again when the program stood in no block, and nobody hears the code", async () => {
+    const t = setup();
+    const lost = `Your list is ready.\n${LIST}`;
+    const { messages, effort } = await t.say("Make me a shopping list", [GUIDE], lost, MADE);
+    expect((messages.at(-1) as { content: string }).content).toContain("code outside a block");
+    expect(effort).toBe("medium");
+    expect(t.spoken()).toEqual(["Your list is ready."]);
+    expect(t.sent.filter(({ type }) => type === "turn.drawing")).toEqual([]);
+    expect(store().list()).toMatchObject([{ name: "Shopping list" }]);
+  });
+
+  it("asks once more when it opened the guide and then only talked, but not when it has a question", async () => {
+    const t = setup();
+    const { messages } = await t.say("Make me a shopping list", [GUIDE], "Sure, a list is a great idea.", MADE);
+    expect((messages.at(-1) as { content: string }).content).toContain("there is no block in your answer");
+    expect(t.spoken()).toEqual(["Sure, a list is a great idea."]);
+    expect(store().list()).toHaveLength(1);
+
+    const asks = setup();
+    await asks.say("Make me a list", [GUIDE], "What goes on it?");
+    expect(asks.calls).toHaveLength(2);
+    const stays = setup();
+    await stays.say("Make me a list", [GUIDE], "Words do it better here.", "Really.");
+    expect(stays.calls).toHaveLength(3); // it is reminded only once
+    expect(stays.spoken()).toEqual(["Words do it better here."]);
+  });
+
+  it("says that it is done once, however often the AI says so", async () => {
+    const t = setup();
+    await t.say("Make me a shopping list", ["I'll make you a list.", GUIDE], ["Your list is made.", GUIDE], ["It's all ready now.", GUIDE], `Your list is ready.\n${block(LIST)}\nThere, your list is done. Enjoy your list!`);
+    expect(t.spoken()).toEqual(["I'll make you a list.", "Your list is ready."]);
+    expect(store().list()).toHaveLength(1);
+    // Words that only come behind it are still heard.
+    const after = setup();
+    await after.say("Make me a shopping list", [GUIDE], `${block(LIST, "Another list")}\nYour list is ready.`);
+    expect(after.spoken()).toEqual(["Your list is ready."]);
+  });
+
+  it("is an answer also without a word", async () => {
+    const t = setup();
+    await t.say("Make me a shopping list", [GUIDE], block(LIST));
+    expect(t.sent.at(-1)!.type).toBe("turn.done");
+    // The first try was wrong and said nothing, so the second one may speak.
+    const again = setup();
+    await again.say("Make me a shopping list", [GUIDE], block(LIST.replace('== "Milk")', '== "Bread")'), "List"), `Here it is.\n${block(LIST, "List")}`);
+    expect(again.spoken()).toEqual(["Here it is."]);
+  });
+
+  it("asks for words when an ordinary answer was only code", async () => {
+    const t = setup();
+    await t.say("How do I greet somebody in Swift?", 'print("Hello, \\(name)", terminator: "")', "Print the word hello with their name.");
+    expect(t.spoken()).toEqual(["Print the word hello with their name."]);
+  });
+
   it("drops one that is half written when the user interrupts, and keeps one that is whole", async () => {
     for (const [answer, kept] of [[MADE.slice(0, -40), 0], [MADE, 1]] as const) {
       const t = setup();
