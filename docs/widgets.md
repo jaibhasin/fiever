@@ -41,8 +41,11 @@ that change, and `$todos` is still `$todos`.
 
 ## How the AI writes one
 
-The guide (`helper/src/widgets/guide.ts`) is not in the system prompt. It comes with a question that needs it,
-like the other tool groups. The AI answers with a sentence and a block:
+The AI decides whether you need a widget, from what you mean, in any words or language. One line in the system prompt
+says when: when you want to do something with it yourself, and not only hear an answer. There is no list of words.
+
+It then opens the guide (`helper/src/widgets/guide.ts`), like the other tool groups. That is one more short request, and
+from there on it thinks harder. It answers with a sentence and a block:
 
     Here's your list.
     ```widget To-do
@@ -56,6 +59,10 @@ like the other tool groups. The AI answers with a sentence and a block:
 
 The renderer was made to draw a reply that is still arriving, so the widget builds up in front of you. It
 starts to work when it is complete.
+
+A small model sometimes writes the block wrong. So `helper/src/reply.ts` finds it also in the middle of a line, without
+its ``` or without its end, and never lets code through to the voice. If a program still got lost, or the AI opened the
+guide and wrote no widget, it hears so and writes it again, without a word to you.
 
 ## How we know it works
 
@@ -96,7 +103,7 @@ program's own words:
     ```
 
 The helper runs both on the saved state, so they also work while the widget is hidden. A block counts as a whole
-or not at all.
+or not at all. When it is Fiever's turn, filling in a field and pressing belong in one go.
 
 **Hiding.** ✕ or "hide it" closes the window. The program and the state stay. "Show me my to-do list" opens it
 again, and so does a click on its name in the notch's home. "Delete it" removes it for good.
@@ -160,4 +167,5 @@ with which the program asks.
 | `app/Sources/Fiever/KeptWidgets.swift` | one window for each widget |
 
 Try it with real answers: `cd helper && node dev/try-widgets.ts`, and with Fiever taking part:
-`node dev/try-partner.ts`.
+`node dev/try-partner.ts`. To count how often a wish becomes a working widget at once, before and after a change:
+`node dev/try-making.ts`.
