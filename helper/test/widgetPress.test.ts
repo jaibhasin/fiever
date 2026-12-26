@@ -93,6 +93,19 @@ b = Box([1, 1, 1], [2, 0, 0], "steel", {name: "right"}, @Set($n, 2))`;
     await expect(press(ignoring, {}, ["More"])).rejects.toThrow(/changed nothing/);
   });
 
+  it("stops at the end of Fiever's own turn, and at the end of the user's", async () => {
+    await expect(press(PLACES, now, ["#2", "#3"])).rejects.toThrow(/After "#2" your turn is over/);
+    await expect(press(PLACES, {}, ["#1", "#2"])).rejects.toThrow(/After "#1" it is your turn, and you are asked/);
+  });
+
+  it("tells what a pressed button asks, in words that are worked out", async () => {
+    const asks = 'root = Card("x", [b])\n$n = 0\nb = Button("Add", Action([@Set($n, $n + 1), @ToAssistant("Comment on " + $n)]))';
+    const { asked, state } = await press(asks, {}, ["Add"]);
+    expect(state.$n).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^Comment on/);
+  });
+
   it("doesn't let Fiever ask itself", async () => {
     const asking = 'root = Card("x", [b, c])\n$n = 0\nb = Button("Hint", @ToAssistant("Give a hint"))\nc = Button("More", @Set($n, $n + 1))';
     await expect(press(asking, {}, ["Hint"])).rejects.toThrow(/only asks you/);

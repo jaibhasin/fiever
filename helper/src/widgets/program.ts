@@ -100,15 +100,18 @@ export interface View {
   things: { name: string; ready: boolean }[];
   /** The fields that are on the page. `takes` says what fits, in words for the AI. */
   fields: { name: string; takes: string }[];
-  /** The program waits for Fiever as things stand, with these words. It asks again each time it is opened. */
+  /**
+   * It is Fiever's turn as things stand, with these words: a Timer that asks Fiever is running. A button that asks
+   * is different: then the user wants help, and it can still be their own turn.
+   */
   waits?: string;
 }
 
 export async function look(program: string, state: State): Promise<View> {
-  let waits: string | undefined;
-  const running = await start(program, state, (words) => (waits = words));
+  const running = await start(program, state);
   try {
     const things = pressables(running).map(({ name, ready }) => ({ name, ready }));
+    const waits = waitsFor(running);
     return { things, fields: fieldsOf(running).map(({ name, takes }) => ({ name, takes })), ...(waits ? { waits } : {}) };
   } finally {
     running.dispose();
@@ -118,26 +121,42 @@ export async function look(program: string, state: State): Promise<View> {
 /**
  * Use the widget as the user would. Each line is a name to press, `#3` for the third thing, or `$name = value` for a field.
  * It is all or nothing: throws, in words for the AI, at the first line that the widget doesn't allow. `asked` is
- * what the program asked Fiever because of it, unless it still waits for Fiever: look() tells that.
+ * what a button asked Fiever because of it.
  */
 export async function press(program: string, state: State, lines: string[]): Promise<{ state: State; asked: string[] }> {
   if (lines.length === 0) throw new Error("There is nothing in the block. Write one thing to press on each line.");
   const asked: string[] = [];
-  let listening = false;
-  const running = await start(program, state, (words) => void (listening && asked.push(words)));
-  listening = true;
+  const running = await start(program, state, (words) => asked.push(words));
+  asked.length = 0; // what it asks at the start is not because of a press
   try {
-    for (const line of lines) {
+    const isTurn = waitsFor(running) !== undefined;
+    for (const [i, line] of lines.entries()) {
+      // One block is for one side. Or Fiever could make its own move and then the user's, or the other way round.
+      if (i > 0 && (waitsFor(running) !== undefined) !== isTurn) {
+        throw new Error(`After "${lines[i - 1]}" ${isTurn ? "your turn is over" : "it is your turn, and you are asked for that by itself"}. Leave out "${line}".`);
+      }
       const field = /^\$(\w+)\s*=(?!=)\s*([\s\S]+)$/.exec(line);
       if (field) await fillIn(running, `$${field[1]}`, field[2]!);
       else await pressOne(running, line);
       const problem = running.problems[0];
       if (problem) throw new Error(`"${line}" broke the widget: ${problem.message}`);
     }
-    return { state: running.state, asked };
+    const waits = waitsFor(running);
+    return { state: running.state, asked: asked.filter((words) => words !== waits) };
   } finally {
     running.dispose();
   }
+}
+
+/** The words of a running Timer that asks Fiever. Then the program can't go on without it. */
+function waitsFor(running: Program): string | undefined {
+  for (const { typeName, props } of running.elements) {
+    if (typeName !== "Timer" || (props.running !== undefined && !props.running)) continue;
+    const { steps } = (props.action ?? {}) as { steps?: { type?: unknown; message?: unknown }[] };
+    const words = steps?.find(({ type }) => type === "continue_conversation")?.message;
+    if (typeof words === "string" && words.trim()) return words.trim();
+  }
+  return undefined;
 }
 
 /** The label of a button, the name of a 3D part. The renderer has the same rule (`targets`), but leaves out what can't be pressed now. */
