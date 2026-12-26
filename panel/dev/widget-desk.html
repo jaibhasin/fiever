@@ -39,7 +39,7 @@
         },
         quiet: () => document.getElementById("said").classList.remove("on"),
 
-        async show({ name, program, state = null, writing = false, x = 40, y = 40, width = 416 }) {
+        async show({ name, program, state = null, writing = false, waiting = null, x = 40, y = 40, width = 416 }) {
           let own = windows.get(name);
           if (!own) {
             own = document.createElement("div");
@@ -55,12 +55,13 @@
               if (note.state) desk.saved[name] = note.state;
               if (note.asked) desk.asked.push(note.asked);
               if ("typing" in note) desk.typing = note.typing;
+              window.heard?.(name, note); // helper/dev/try-partner.ts listens, as the Mac app would
               if (note.height) frame.style.height = `${note.height}px`;
             };
             frame.contentWindow.webkit = { messageHandlers: { fiever: { postMessage } } };
             own.classList.remove("away");
           }
-          own.firstChild.contentWindow.fiever.show(program, state, writing);
+          own.firstChild.contentWindow.fiever.show(program, state, writing, waiting);
         },
         async hide(name) {
           const own = windows.get(name);
