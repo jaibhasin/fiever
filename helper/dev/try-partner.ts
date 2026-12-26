@@ -6,6 +6,7 @@
  *
  * The folder holds the widget between two runs, so you can look at what the model wrote and then use it:
  *   "say: Make me ..."     a question by voice, in a conversation of its own
+ *   "ask: Delete Milk"     the same, but the next step doesn't wait for the answer: you change things meanwhile
  *   "press: Add"           press a button with these words, or "press: 3 of ·" for the third one called so
  *   "type: Milk"           type into the first text field. "type 2: Milk" for the second
  *   "wait"                 until Fiever has done its part
@@ -112,7 +113,10 @@ await page.exposeFunction("heard", (_: string, note: { state?: string; asked?: s
   if (note.retry) void keeper.partner!.retry(id);
 });
 
+/** The question by voice that is being answered. */
+let speaking: Promise<void> | undefined;
 const settled = async () => {
+  await speaking;
   await page.waitForTimeout(600);
   const id = widget()?.id;
   while (id && keeper.partner!.isThinking(id)) await page.waitForTimeout(50);
@@ -123,13 +127,13 @@ const inside = async () => (await page.waitForSelector("iframe")).contentFrame()
 
 async function take(step: string): Promise<void> {
   const [, verb, number, what = ""] = /^(\w+)(?: (\d+))?(?:: ?([\s\S]*))?$/.exec(step) ?? [];
-  if (verb === "say") {
+  if (verb === "say" || verb === "ask") {
     [words, said] = [what, ""];
     const [id, at] = [`t${Math.random()}`, performance.now()];
     runner.start(id);
     runner.screen(id, { status: "off", images: [] });
-    await runner.end(id);
-    console.log(`    answered after ${((performance.now() - at) / 1000).toFixed(1)} s: ${said}`);
+    speaking = runner.end(id).then(() => console.log(`    answered after ${((performance.now() - at) / 1000).toFixed(1)} s: ${said}`));
+    if (verb === "ask") return void (await page.waitForTimeout(300)); // by now the model has got the question
     await settled();
   } else if (verb === "press") {
     const [, nth, name] = /^(?:(\d+) of )?([\s\S]*)$/.exec(what)!;
