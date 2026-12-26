@@ -38,10 +38,13 @@ const env = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
 mkdirSync(folder, { recursive: true });
 
 let answers = "";
+/** How often the helper was started. One that is gone hears no answers any more. */
+let life = 0;
 /** Every request goes through here, to time it and to count what it costs. */
 const counting: typeof fetch = async (url, init) => {
-  const start = performance.now();
+  const [start, mine] = [performance.now(), life];
   const response = await fetch(url, init);
+  if (mine !== life) return new Promise(() => {});
   if (!response.ok) console.log(`    HTTP ${response.status}: ${(await response.clone().text()).slice(0, 200)}`);
   void response.clone().text().then((text) => {
     const events = text.split("\n").filter((line) => line.startsWith("data: {")).map((line) => JSON.parse(line.slice(6)));
@@ -82,6 +85,7 @@ let keeper: WidgetKeeper;
 let runner: TurnRunner;
 /** A helper that knows only what is on the disk. */
 function start(): void {
+  life++;
   keeper = new WidgetKeeper({
     store: new WidgetStore(join(folder!, "widgets")), send,
     partner: { model, say: (_, __, text) => console.log(`    Fiever says: ${text}`), log: (event, ms) => console.log(`    ${event}: ${(ms / 1000).toFixed(1)} s`) },
