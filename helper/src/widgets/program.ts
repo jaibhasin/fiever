@@ -246,8 +246,15 @@ export async function findProblems({ program, checks }: Code, state: State = {})
   const { library } = await load();
   if (!/^\s*root\s*=/m.test(program)) return ["There is no root. A new widget has to be written whole, starting with root."];
 
+  // tidy() takes the checks out of the program, so "there is no such statement" would only puzzle the AI.
+  const named = new Set(checks.map((check) => CHECK.exec(check)?.[1]));
   const hear = (running: Program, when = "") => {
     for (const { message, hint, statementId } of running.problems) {
+      const check = [...named].find((name) => name && message.includes(`"${name}"`) && !program.includes(`\n${name} =`));
+      if (check) {
+        found.add(`${check} is a Check, which is no part of the page: take it out of the list of root, or of the part it is in.`);
+        continue;
+      }
       found.add(`${statementId ? `${statementId}: ` : ""}${message}${when}${hint ? `. ${hint}` : ""}`);
     }
   };

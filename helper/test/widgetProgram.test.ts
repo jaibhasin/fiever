@@ -34,6 +34,7 @@ describe("a widget with a mistake", () => {
   it.each([
     ["a name that isn't there", 'root = Card("x", [missing])', "missing"],
     ["a part that doesn't exist", 'root = Card("x", [Gauge(3)])', "Gauge"],
+    ["a check that stands on the page", COUNTER.replace("[count, more]", "[count, more, adds]"), "adds is a Check"],
     ["no root", "$n = 1", "no root"],
     ["nothing on the page", "root = Stack([])\n$n = 1", undefined],
     ["a Timer left out of every list", 'root = Card("x", [Text($n)])\n$n = 0\ntick = Timer(1, @Set($n, $n + 1))', "Nothing uses tick"],
