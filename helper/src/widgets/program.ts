@@ -296,6 +296,34 @@ function badStarts(program: string, running: Program, functions: string[]): stri
   return problems;
 }
 
+/** "It compares 12100.000000000002 with 12100. ": without the numbers, the AI can only guess what is wrong. */
+function sidesOf(running: Program, args: string): string {
+  // Only what stands outside quotes and brackets counts. The rest is blanked, so the places stay the same.
+  let [depth, quoted, outside] = [0, false, ""];
+  for (let i = 0; i < args.length; i++) {
+    const ch = args[i]!;
+    if (quoted && ch === "\\") {
+      outside += "  ";
+      i++;
+      continue;
+    }
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && "([{".includes(ch)) depth++;
+    else if (!quoted && ")]}".includes(ch)) depth--;
+    outside += quoted || depth > 0 ? " " : ch;
+  }
+  const from = outside.lastIndexOf(",") + 1; // the last argument is what must be true
+  const compared = [...outside.slice(from).matchAll(/[=!<>]=|[<>]/g)];
+  if (compared.length !== 1) return ""; // several, joined with && or ||
+  const at = from + compared[0]!.index;
+  try {
+    const [left, right] = [args.slice(from, at), args.slice(at + compared[0]![0].length)].map((side) => short(running.read(side.trim())));
+    return `It compares ${left} with ${right}. `;
+  } catch {
+    return "";
+  }
+}
+
 /** Run one check. Gives what went wrong, or nothing. */
 async function tryCheck(program: string, check: string): Promise<string[]> {
   const [, name, args] = CHECK.exec(check)!;
@@ -319,7 +347,7 @@ async function tryCheck(program: string, check: string): Promise<string[]> {
     const [, , , result] = readArgs();
     if (running.problems.length > 0) return [`${title} ("${what}"): ${running.problems[0]!.message}`];
     if (result === true) return [];
-    return [`${title} ("${what}") is not true. The state then was ${short(running.state)}. Correct whichever is wrong, the widget or the check.`];
+    return [`${title} ("${what}") is not true. ${sidesOf(running, args!)}The state then was ${short(running.state)}. Correct whichever is wrong, the widget or the check.`];
   } catch (error) {
     return [`${title}: ${error instanceof Error ? error.message : String(error)}`];
   } finally {

@@ -2,7 +2,7 @@
  * How often does Fiever make a widget at the first go? Ten wishes in ten different wordings, three of them in Hinglish.
  *
  *   cd panel && node dev/serve.mjs &
- *   cd helper && node dev/try-making.ts <folder> [--version=<commit>] [--times=2] [name name ...]
+ *   cd helper && node dev/try-making.ts <folder> [--version=<commit>] [--times=2] [--fresh] [name name ...]
  *
  * With --version the helper of an older commit answers, so before and after are measured in the same way. It prints one
  * line for each wish, and leaves in the folder: a picture of each (what was said, and the widget if there is one), and
@@ -32,6 +32,19 @@ const WISHES: Record<string, string> = {
   guess: "Ek number apne mann mein socho, ek se sau tak, aur main tap karke guess karunga. Tum bas upar ya neeche batao.",
   spanish: "I want to learn the Spanish words for ten things in the kitchen. Hide the answer until I've had a go at it.",
   interest: "I never get how savings grow over the years. I'd love to move the amount, the rate and the years myself and watch what happens.",
+};
+/** Ten more, written before anything was tried on them, to see that a change helps in general. Asked with --fresh. */
+const FRESH: Record<string, string> = {
+  plants: "Which of my plants did I water this week? There's the fern, the basil and the cactus, and I want to mark it off each time.",
+  tips: "Can I try out different tips on a bill of 1,840 rupees and see what each of three people pays?",
+  score: "Keep score for us, it's badminton, me against Rohan, first to 21.",
+  sums: "I'm practising multiplication with my kid. Ask her sums one after the other and count the right ones.",
+  planets: "Put the planets in front of me so I can tap one and read about it.",
+  mehmaan: "Shaadi ke mehmaan ki list chahiye, kaun aa raha hai aur kaun nahi, main khud badal sakun.",
+  chai: "Chai ke liye teen minute ka timer laga do jo main rok bhi sakun.",
+  naam: "Mere doston mein se koi ek naam random chun do, naam main khud daalunga.",
+  breathe: "I want to breathe more calmly. Give me something that slowly grows and shrinks so I can follow it.",
+  colours: "Let me mix red, green and blue and see which colour comes out.",
 };
 /** Dollars for a million tokens (OpenAI's price list, 26 December 2026). */
 const PRICE = { input: 0.1, cached: 0.01, written: 0.125, output: 0.5 };
@@ -71,7 +84,7 @@ async function allOf(response: Response): Promise<string> {
 
 /** One wish, in a conversation and a folder of its own. */
 async function make(name: string, n: number): Promise<Outcome> {
-  const ask = WISHES[name]!;
+  const ask = { ...WISHES, ...FRESH }[name]!;
   const got: Outcome = { name, ask, said: "", requests: 0, repairs: 0, opened: 0, firstWords: 0, ready: 0, cost: 0 };
   let failed: string | undefined;
   const reading: Promise<void>[] = [];
@@ -132,7 +145,7 @@ if (one) {
   process.exit(0);
 }
 
-const names = chosen.length > 0 ? chosen : Object.keys(WISHES);
+const names = chosen.length > 0 ? chosen : Object.keys(args.includes("--fresh") ? FRESH : WISHES);
 const queue = Array.from({ length: Number(flag("times") ?? 1) }, (_, n) => names.map((name) => ({ name, n: n + 1 }))).flat();
 const results: (Outcome & { n: number })[] = [];
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {

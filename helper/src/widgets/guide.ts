@@ -65,7 +65,7 @@ ${WHO_ACTS}
 ## Checks
 End with 2 to 5 checks. They are run before the user can touch anything, and you hear what failed.
 name = Check("what must hold", {start values without $}, ["what to tap, in order"], what must be true then)
-Tap a button by its label and a 3D part by its name. A number lets the Timers go off that often. Compare $names and names of values, not of parts. Check the rule that is easiest to get wrong: who wins, what counts, where it ends.
+Tap a button by its label and a 3D part by its name. A number lets the Timers go off that often. Checks stand on their own, never in the list of root. Compare $names and names of values, not of parts, and round numbers that can have a fraction. Check the rule that is easiest to get wrong: who wins, what counts, where it ends.
 
 ${LANGUAGE}`;
 

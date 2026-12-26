@@ -29,6 +29,10 @@ describe("a widget with a mistake", () => {
     const [problem] = await problemsOf(COUNTER.replace("$n + 1)", "$n + 2)"));
     expect(problem).toContain('Check adds ("a tap adds one") is not true');
     expect(problem).toContain('{"$n":5}');
+    expect(problem).toContain("It compares 5 with 4.");
+    // The kind that can't be seen in the state.
+    const [fraction] = await problemsOf(COUNTER.replace("$n == 4)", "10000 * @Pow(1 + 10 / 100, 2) == 12100)"));
+    expect(fraction).toContain("It compares 12100.000000000002 with 12100.");
   });
 
   it.each([
