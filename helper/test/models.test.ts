@@ -180,6 +180,12 @@ describe("system prompt", () => {
   });
 });
 
+it("begins a second message in one answer of GPT on a new line", async () => {
+  const message = (n: number): [string, unknown] => ["response.output_item.added", { type: "response.output_item.added", output_index: n, sequence_number: n, item: { type: "message", id: `m${n}`, role: "assistant", content: [], status: "in_progress" } }];
+  const fetch = async () => sse([message(0), openaiDelta("Here it is."), message(1), openaiDelta("```widget To-do"), openaiDone()]);
+  expect(await collect(createModel("gpt-6-luna", { openai: "k" }, { fetch }))).toEqual(["Here it is.", "\n", "```widget To-do"]);
+});
+
 describe.each(vendors)("$name model", (v) => {
   it("turns a recorded stream into text pieces", async () => {
     const fetch = vi.fn(async () => v.ok(["Hel", "lo ", "there."])());
