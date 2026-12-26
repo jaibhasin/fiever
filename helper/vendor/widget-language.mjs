@@ -1,4 +1,4 @@
-// panel/node_modules/openui-threejs/dist/standard-vz1d0qux.mjs
+// panel/node_modules/openui-threejs/dist/standard-CM0KiH4Z.mjs
 import { literal, object, z } from "zod/v4";
 import * as z$1 from "zod/v4/core";
 var VENDORS = [
@@ -959,44 +959,44 @@ function isASTNode(value) {
   return AST_KINDS.has(value.k);
 }
 function walkAST(node, visit) {
-  const walk = (current) => {
+  const walk2 = (current) => {
     visit(current);
     switch (current.k) {
       case "Comp":
-        current.args.forEach(walk);
-        Object.values(current.mappedProps ?? {}).forEach(walk);
+        current.args.forEach(walk2);
+        Object.values(current.mappedProps ?? {}).forEach(walk2);
         break;
       case "Arr":
-        current.els.forEach(walk);
+        current.els.forEach(walk2);
         break;
       case "Obj":
-        current.entries.forEach(([, value]) => walk(value));
+        current.entries.forEach(([, value]) => walk2(value));
         break;
       case "BinOp":
-        walk(current.left);
-        walk(current.right);
+        walk2(current.left);
+        walk2(current.right);
         break;
       case "UnaryOp":
-        walk(current.operand);
+        walk2(current.operand);
         break;
       case "Ternary":
-        walk(current.cond);
-        walk(current.then);
-        walk(current.else);
+        walk2(current.cond);
+        walk2(current.then);
+        walk2(current.else);
         break;
       case "Member":
-        walk(current.obj);
+        walk2(current.obj);
         break;
       case "Index":
-        walk(current.obj);
-        walk(current.index);
+        walk2(current.obj);
+        walk2(current.index);
         break;
       case "Assign":
-        walk(current.value);
+        walk2(current.value);
         break;
     }
   };
-  walk(node);
+  walk2(node);
 }
 function toLiteralAST(value) {
   if (value === null || value === void 0) return { k: "Null" };
@@ -1869,12 +1869,43 @@ function ownSteps(plan) {
     steps: plan.steps.filter(own)
   };
 }
-function evaluateActionCall(node, context) {
-  const { name, args } = node;
-  if (name === "Action") {
-    const list2 = args.length > 0 ? evaluate(args[0], context) : [];
+var planParts = /* @__PURE__ */ new WeakMap();
+var partsOf = (plan) => planParts.get(plan) ?? [{ steps: plan.steps }];
+function* stepsInOrder(plan) {
+  for (const part of partsOf(plan)) if ("choice" in part) yield* stepsInOrder(part.choose());
+  else yield* part.steps;
+}
+var WRITES = /* @__PURE__ */ new Set([
+  ACTION_STEPS.Set,
+  ACTION_STEPS.Reset,
+  ACTION_STEPS.Run
+]);
+var writes = (plan) => plan.steps.some((s) => WRITES.has(s?.type));
+function evaluateActionList(listNode, context, written) {
+  if (listNode?.k !== "Arr") {
+    const list2 = listNode ? evaluate(listNode, context) : [];
     return flattenPlans(Array.isArray(list2) ? list2 : []);
   }
+  const values = [];
+  const parts = [];
+  for (const el of listNode.els) {
+    const value = el.k === "Comp" && el.name === "Action" ? evaluateActionList(el.args[0], context, written) : evaluate(el, context);
+    values.push(value);
+    if (el.k !== "Comp" && written) parts.push({
+      choice: el,
+      choose: () => flattenPlans([evaluate(el, context)])
+    });
+    else if (isActionPlan(value)) parts.push(...partsOf(value));
+    else parts.push({ steps: flattenPlans([value]).steps });
+    written ||= isActionPlan(value) ? writes(value) : false;
+  }
+  const plan = flattenPlans(values);
+  if (parts.some((part) => "choice" in part)) planParts.set(plan, parts);
+  return plan;
+}
+function evaluateActionCall(node, context) {
+  const { name, args } = node;
+  if (name === "Action") return evaluateActionList(args[0], context, false);
   const def = BUILTIN_STEPS[name];
   const step2 = def.step ? def.step(evaluateArgs(node, context)) : evaluateLazyStep(name, args);
   return { steps: step2 ? [step2] : [] };
@@ -3888,6 +3919,103 @@ function createStore() {
     dispose
   };
 }
+function isEmpty(value) {
+  if (value === null || value === void 0 || value === "") return true;
+  if (Array.isArray(value) && value.length === 0) return true;
+  if (value && typeof value === "object" && !Array.isArray(value) && "value" in value) return isEmpty(value.value);
+  if (typeof value === "object" && value !== null && !Array.isArray(value) && Object.keys(value).length === 0) return true;
+  return false;
+}
+var builtInValidators = {
+  required: (value) => {
+    if (isEmpty(value)) return "This field is required";
+    if (typeof value === "object" && !Array.isArray(value) && value !== null) {
+      const vals = Object.values(value);
+      if (vals.length > 0 && vals.every((v) => typeof v === "boolean") && !vals.some(Boolean)) return "At least one option is required";
+    }
+  },
+  email: (value) => {
+    if (isEmpty(value)) return void 0;
+    if (typeof value !== "string") return "Please enter a valid email";
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? void 0 : "Please enter a valid email";
+  },
+  url: (value) => {
+    if (isEmpty(value)) return void 0;
+    if (typeof value !== "string") return "Please enter a valid URL";
+    try {
+      new URL(value);
+      return;
+    } catch {
+      return "Please enter a valid URL";
+    }
+  },
+  numeric: (value) => {
+    if (isEmpty(value)) return void 0;
+    if (typeof value === "number" && !isNaN(value)) return void 0;
+    if (typeof value === "string" && !isNaN(parseFloat(value)) && value.trim() !== "") return void 0;
+    return "Must be a number";
+  },
+  min: (value, arg) => {
+    if (isEmpty(value)) return void 0;
+    const n = typeof value === "number" ? value : parseFloat(String(value));
+    if (isNaN(n)) return void 0;
+    const min = Number(arg);
+    return n >= min ? void 0 : `Must be at least ${min}`;
+  },
+  max: (value, arg) => {
+    if (isEmpty(value)) return void 0;
+    const n = typeof value === "number" ? value : parseFloat(String(value));
+    if (isNaN(n)) return void 0;
+    const max = Number(arg);
+    return n <= max ? void 0 : `Must be no more than ${max}`;
+  },
+  minLength: (value, arg) => {
+    if (isEmpty(value)) return void 0;
+    if (typeof value !== "string") return void 0;
+    const min = Number(arg);
+    return value.length >= min ? void 0 : `Must be at least ${min} characters`;
+  },
+  maxLength: (value, arg) => {
+    if (isEmpty(value)) return void 0;
+    if (typeof value !== "string") return void 0;
+    const max = Number(arg);
+    return value.length <= max ? void 0 : `Must be no more than ${max} characters`;
+  },
+  pattern: (value, arg) => {
+    if (isEmpty(value)) return void 0;
+    if (typeof value !== "string" || typeof arg !== "string") return void 0;
+    try {
+      return new RegExp(arg).test(value) ? void 0 : "Invalid format";
+    } catch {
+      return;
+    }
+  }
+};
+function validate(value, rules, customValidators) {
+  for (const rule of rules) {
+    const validator = customValidators?.[rule.type] ?? builtInValidators[rule.type];
+    if (!validator) {
+      console.warn(`[openui] Unknown validation rule type: "${rule.type}"`);
+      continue;
+    }
+    const error = validator(value, rule.arg);
+    if (error) return error;
+  }
+}
+function parseStructuredRules(rules) {
+  if (!rules || typeof rules !== "object" || Array.isArray(rules)) return [];
+  const obj = rules;
+  const result = [];
+  for (const [key, val] of Object.entries(obj)) {
+    if (val === false || val === void 0 || val === null) continue;
+    if (val === true) result.push({ type: key });
+    else result.push({
+      type: key,
+      arg: val
+    });
+  }
+  return result;
+}
 var fail = (message) => {
   throw new Error(`[extend] ${message}`);
 };
@@ -4003,17 +4131,17 @@ function rebuildComponents(changes, placements) {
     if (!def || def.type === "lazy") return schema;
     if (memo.has(schema)) return memo.get(schema);
     memo.set(schema, schema);
-    const walk = (child) => rebind(child, slot2, memo);
+    const walk2 = (child) => rebind(child, slot2, memo);
     const patch = {};
     const options = getUnionOptions(schema);
     const holdsComponents = options?.some((o) => nameOf.has(o));
     for (const [key, value] of Object.entries(def)) {
       if (key === "checks" || holdsComponents && key === "options") continue;
-      const next = rebindField(key, value, walk);
+      const next = rebindField(key, value, walk2);
       if (!sameField(next, value)) patch[key] = next;
     }
     if (holdsComponents) {
-      const kept = options.filter((o) => !removed.has(nameOf.get(o) ?? "")).map(walk);
+      const kept = options.filter((o) => !removed.has(nameOf.get(o) ?? "")).map(walk2);
       const added = schema === slot2.union ? slot2.added.filter((a) => !kept.includes(a)) : [];
       if (!kept.length && !added.length) onlyType(nameOf.get(options[0]), slot2);
       const next = [...kept, ...added];
@@ -4068,12 +4196,12 @@ function nestedComponents(schema, nameOf, found3, seen = /* @__PURE__ */ new Set
     rebindField(key, value, (child) => nestedComponents(child, nameOf, found3, seen));
   }
 }
-function rebindField(key, value, walk) {
-  if (getZodDef(value)) return walk(value);
-  if (Array.isArray(value)) return value.map(walk);
+function rebindField(key, value, walk2) {
+  if (getZodDef(value)) return walk2(value);
+  if (Array.isArray(value)) return value.map(walk2);
   if (key !== "shape") return value;
   const shape = {};
-  for (const [prop, child] of Object.entries(value)) shape[prop] = walk(child);
+  for (const [prop, child] of Object.entries(value)) shape[prop] = walk2(child);
   return shape;
 }
 function sameField(next, old) {
@@ -4797,7 +4925,7 @@ function createTriggerAction({ bundleBlocked, queryManager, evaluationContext, s
     }
     const actionPlan = action2;
     if (actionPlan?.steps) {
-      for (const step2 of actionPlan.steps) switch (step2.type) {
+      for (const step2 of stepsInOrder(actionPlan)) switch (step2.type) {
         case ACTION_STEPS.Run:
           if (step2.refType === "mutation") {
             const mn = getParseResult()?.mutationStatements?.find((m) => m.statementId === step2.statementId);
@@ -5505,6 +5633,706 @@ function createRendererRuntime(options) {
     }
   };
 }
+function createIds() {
+  const seen = /* @__PURE__ */ new Map();
+  const given = /* @__PURE__ */ new Map();
+  const callsInLoops = /* @__PURE__ */ new WeakMap();
+  function loopsIn(root) {
+    if (!root) return /* @__PURE__ */ new Set();
+    let calls = callsInLoops.get(root);
+    if (!calls) callsInLoops.set(root, calls = findLoops(root));
+    return calls;
+  }
+  function identify(call, found3, ours) {
+    const before = seen.get(call) ?? [];
+    const now2 = found3.map((f) => ({
+      id: "",
+      name: f.name,
+      near: f.near(),
+      does: JSON.stringify(f.action) ?? ""
+    }));
+    const free = new Set(before);
+    const take = (copy, from) => {
+      if (!from) return;
+      copy.id = from.id;
+      free.delete(from);
+    };
+    const left = () => now2.filter((copy) => !copy.id);
+    const only = (copies, like) => {
+      const same = copies.filter((c) => c.name === like.name && c.near === like.near);
+      return same.length === 1 ? same[0] : void 0;
+    };
+    const key = (c) => `${c.name}
+${c.near}
+${c.does}`;
+    const byKey = /* @__PURE__ */ new Map();
+    for (const c of before) byKey.set(key(c), [...byKey.get(key(c)) ?? [], c]);
+    for (const copy of now2) take(copy, byKey.get(key(copy))?.shift());
+    for (const copy of left()) if (only(now2, copy)) take(copy, only([...free], copy));
+    if (before.length === now2.length) for (const [i, copy] of now2.entries()) {
+      const old = before[i];
+      if (copy.id || !free.has(old)) continue;
+      const alike = copy.near !== "" && copy.near === old.near || copy.does === old.does;
+      if (ours || alike) take(copy, old);
+    }
+    for (const copy of left()) {
+      const n = (given.get(call) ?? 0) + 1;
+      given.set(call, n);
+      copy.id = `#${call}:${n}`;
+    }
+    seen.set(call, now2);
+    return now2.map((copy) => copy.id);
+  }
+  return { of(found3, root, ours = false) {
+    const loops = loopsIn(root);
+    const calls = /* @__PURE__ */ new Map();
+    found3.forEach(({ call }, i) => calls.set(call, [...calls.get(call) ?? [], i]));
+    const ids = [];
+    for (const [call, at] of calls) {
+      const copies = loops.has(found3[at[0]].el.componentId ?? "") ? identify(call, at.map((i) => found3[i]), ours) : at.map((_, n) => n === 0 ? `#${call}` : `#${call}:${n + 1}`);
+      at.forEach((i, n) => ids[i] = copies[n]);
+    }
+    for (const call of seen.keys()) if (!calls.has(call)) seen.delete(call);
+    return ids;
+  } };
+}
+function findLoops(root) {
+  const calls = /* @__PURE__ */ new Set();
+  const visit = (value, inLoop) => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) return value.forEach((v) => visit(v, inLoop));
+    const node = value;
+    if (inLoop && node.componentId) calls.add(node.componentId);
+    const isEach = node.k === "Comp" && node.name === "Each";
+    for (const child of Object.values(node)) visit(child, inLoop || isEach);
+  };
+  visit(root, false);
+  return calls;
+}
+var isPlan = (value) => typeof value === "object" && value !== null && Array.isArray(value.steps);
+var isIdle = (action2) => isPlan(action2) && action2.steps.length === 0;
+var callsTool = (action2) => isPlan(action2) && action2.steps.some((s) => s.type === ACTION_STEPS.Run && s.refType === "mutation");
+function needsValidation(variant, action2) {
+  if (variant === "secondary") return false;
+  if (!isPlan(action2)) return true;
+  return callsTool(action2) || action2.steps.some((s) => s.type === ACTION_STEPS.ToAssistant || s.type === "custom_action");
+}
+function shareLook(share) {
+  return (isPlan(share) ? share.steps[0]?.type === ACTION_STEPS.OpenUrl : share?.type === "open_url") ? {
+    icon: "↗",
+    title: "Open link"
+  } : {
+    icon: "⧉",
+    title: "Copy"
+  };
+}
+var isOn = (value) => value === true || value === "true";
+function num(value, fallback) {
+  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : fallback;
+}
+function sliderRange(props) {
+  const [a, b] = [num(props.min, 0), num(props.max, 1)];
+  return {
+    min: Math.min(a, b),
+    max: Math.max(a, b),
+    step: Math.max(0, num(props.step, 0.01))
+  };
+}
+function choicesIn(items) {
+  return (Array.isArray(items) ? items : []).filter((i) => isElementNode(i) && i.typeName === "SelectItem").map((i) => {
+    const p = i.props;
+    const value = String(p.value ?? "");
+    return {
+      value,
+      label: String(p.label ?? value)
+    };
+  });
+}
+function tabsIn(items) {
+  return (Array.isArray(items) ? items : []).filter((i) => !!i && typeof i === "object").filter((i) => i.value != null).map((i) => ({
+    value: String(i.value),
+    label: String(i.label ?? i.value),
+    children: i.children ?? null
+  }));
+}
+function idOfTarget(target) {
+  if (isElementNode(target)) return target.statementId ?? target.componentId;
+  if (Array.isArray(target)) {
+    for (const item of target.flat(Infinity)) {
+      const id = idOfTarget(item);
+      if (id) return id;
+    }
+    return;
+  }
+  return typeof target === "string" ? target : void 0;
+}
+var REFERENCES = {
+  Label: ["target"],
+  Arrow: ["from", "to"],
+  Select: ["items"]
+};
+function walk(root, view, openTab) {
+  const out = {
+    controls: [],
+    timers: [],
+    tabs: []
+  };
+  const copies = /* @__PURE__ */ new Map();
+  function visit(value, scope) {
+    if (Array.isArray(value)) for (const item of value) visit(item, scope);
+    else if (isElementNode(value)) visitElement(value, scope);
+    else if (value && typeof value === "object" && isPlainObject(value)) for (const item of Object.values(value)) visit(item, scope);
+  }
+  function visitElement(el, scope) {
+    const props = el.props;
+    const call = el.componentId ?? el.statementId ?? el.typeName;
+    const key = `${scope.path}/${call}`;
+    const copy = copies.get(key) ?? 0;
+    copies.set(key, copy + 1);
+    const path = `${key}#${copy}`;
+    const { form } = scope;
+    const add = (kind, names, more, id = "") => {
+      const { blocked: blocked2, value = () => void 0, ...rest } = more;
+      const name = firstWords(names, el.typeName);
+      out.controls.push({
+        kind,
+        name,
+        call: call + id,
+        el,
+        form,
+        path: path + id,
+        blocked: scope.blocked ?? (blocked2 || void 0),
+        near: () => wordsNear(el, scope.around, name),
+        value,
+        isNamed: names.some((words) => String(words ?? "").trim() !== ""),
+        repeat: scope.around.filter((level) => level.el.typeName === "Repeat").at(-1)?.el,
+        ...rest
+      });
+    };
+    const idle = (action2) => isIdle(action2) && NOTHING_TO_DO;
+    const inside = (child, more = {}) => {
+      const { beside, ...rest } = more;
+      const around = [{
+        el,
+        child,
+        beside
+      }, ...scope.around];
+      visit(child, {
+        ...scope,
+        path,
+        around,
+        ...rest
+      });
+    };
+    const field = () => fieldOf(el, form, view).value;
+    switch (el.typeName) {
+      case "Button":
+        add("button", [props.label], {
+          action: props.action,
+          blocked: idle(props.action)
+        });
+        if (props.share) {
+          add("button", [shareLook(props.share).title], { action: props.share }, ".share");
+          const button = out.controls.at(-1);
+          button.near = () => short(String(props.label ?? ""));
+        }
+        return;
+      case "Toggle":
+        if (props.onSwitch == null) add("toggle", [props.label, props.name], { value: () => isOn(field()) });
+        else {
+          const { onSwitch: action2, value } = props;
+          add("toggle", [props.label, props.name], {
+            action: action2,
+            blocked: idle(action2),
+            value: () => isOn(value)
+          });
+        }
+        return;
+      case "Input":
+        add("input", [props.placeholder, props.name], { value: () => String(field() ?? "") });
+        return;
+      case "Select":
+        add("select", [props.name], { value: () => {
+          const value = String(field() ?? "");
+          return choicesIn(props.items).some((c) => c.value === value) ? value : null;
+        } });
+        return;
+      case "Slider":
+        add("slider", [props.label, props.name], { value: () => {
+          const { min, max } = sliderRange(props);
+          return Math.min(max, Math.max(min, num(field(), min)));
+        } });
+        return;
+      case "Timer":
+        if (!scope.blocked) out.timers.push({
+          el,
+          call,
+          path
+        });
+        return;
+      case "Tabs": {
+        const items = tabsIn(props.items);
+        out.tabs.push({
+          el,
+          call,
+          path
+        });
+        const wanted = isBound(props.value) ? field() : openTab(el, path);
+        const open = items.find((item) => item.value === String(wanted ?? "")) ?? items[0];
+        for (const item of items) {
+          const tab = {
+            value: item.value,
+            tabs: path
+          };
+          add("tab", [item.label], {
+            tab,
+            value: () => item === open
+          }, `.${item.value}`);
+        }
+        for (const item of items) {
+          const closed = {
+            code: "hidden",
+            why: `it is in the tab "${item.label}", which isn't open`
+          };
+          inside(item.children, {
+            beside: [item.label],
+            path: `${path}.${item.value}`,
+            blocked: scope.blocked ?? (item === open ? void 0 : closed)
+          });
+        }
+        return;
+      }
+      case "Table": {
+        const columns = (Array.isArray(props.columns) ? props.columns : []).filter((c) => isElementNode(c) && c.typeName === "Col").map((c) => Array.isArray(c.props.data) ? c.props.data : []);
+        const rows = Math.max(0, ...columns.map((data) => data.length));
+        for (let r = 0; r < rows; r++) {
+          const beside = columns.map((data) => data[r]);
+          for (const [c, cell] of beside.entries()) if (cell && typeof cell === "object") inside(cell, {
+            beside,
+            path: `${path}.${r}.${c}`
+          });
+        }
+        return;
+      }
+    }
+    const hidden = isHidden(el);
+    const blocked = scope.blocked ?? (hidden ? HIDDEN : void 0);
+    const act = props.onClick ?? props.action;
+    if (act != null) {
+      const names = [
+        props.label,
+        props.options?.name,
+        el.statementId
+      ];
+      add(props.onClick != null ? "part" : "button", names, {
+        action: act,
+        blocked: blocked ?? idle(act)
+      });
+    }
+    const skip = REFERENCES[el.typeName];
+    for (const [key2, value] of Object.entries(props)) if (value && typeof value === "object" && !skip?.includes(key2)) inside(value, {
+      blocked,
+      form: el.typeName === "Form" ? textOf(props.name) : form
+    });
+  }
+  visit(root, {
+    path: "",
+    form: void 0,
+    around: []
+  });
+  return out;
+}
+function fieldOf(el, form, view) {
+  return resolveStateField(String(el.props.name ?? ""), el.props.value, view.store, view.evaluationContext, (name) => view.getFieldValue(form, name), (name, next) => view.setFieldValue(form, el.typeName.toLowerCase(), name, next));
+}
+var isBound = (value) => value?.__reactive === "assign";
+var NOTHING_TO_DO = {
+  code: "disabled",
+  why: "it has nothing to do"
+};
+var HIDDEN = {
+  code: "hidden",
+  why: "it is hidden"
+};
+function isHidden({ typeName, props }) {
+  if (props.options?.hidden) return true;
+  return typeName === "Repeat" && !(Number(props.count) >= 0.5);
+}
+function isPlainObject(value) {
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+var textOf = (value) => value == null ? void 0 : String(value);
+function firstWords(names, otherwise) {
+  for (const name of names) {
+    const words = String(name ?? "").trim();
+    if (words) return words;
+  }
+  return otherwise;
+}
+var LONGEST = 80;
+var short = (words) => {
+  const text2 = words.replace(/\s+/g, " ").trim();
+  return text2.length > LONGEST ? `${text2.slice(0, LONGEST - 1).trimEnd()}…` : text2;
+};
+function wordsNear(el, around, name) {
+  let child = el;
+  const ids = /* @__PURE__ */ new Set([el.statementId, el.componentId]);
+  for (const level of around) {
+    const { props, typeName } = level.el;
+    const items = level.beside ?? [level.child].flat(Infinity);
+    const labels = items.filter((i) => isElementNode(i) && i.typeName === "Label").filter((i) => ids.has(idOfTarget(i.props.target))).map((i) => String(i.props.text ?? ""));
+    const isRow = level.beside !== void 0 || props.direction === "row";
+    const words = labels.join(" ") || (isRow ? wordsBeside(items, child) : wordsAbove(items, child)) || String(props.title ?? "");
+    if (words.trim() && words.trim() !== name) return short(words);
+    if (typeName === "Figure") return "";
+    child = level.el;
+    ids.add(child.statementId).add(child.componentId);
+  }
+  return "";
+}
+function wordsBeside(items, child) {
+  const others = items.filter((item) => item !== child);
+  const texts = others.map((item) => wordsIn(item)).filter(Boolean);
+  if (texts.length > 0) return texts.join(" ");
+  return others.filter((i) => isElementNode(i) && i.typeName === "Toggle").map((i) => String(i.props.label ?? "")).join(" ");
+}
+function wordsAbove(items, child) {
+  let isNext = true;
+  for (let i = items.indexOf(child) - 1; i >= 0; i--) {
+    const item = items[i];
+    const isText = isElementNode(item) && /^(Text|Tag|Metric)$/.test(item.typeName);
+    if (isText && (isNext || item.props.variant === "heading")) return wordsIn(item);
+    if (!isText) isNext = false;
+  }
+  return "";
+}
+function wordsIn(value) {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(wordsIn).filter(Boolean).join(" ");
+  if (!isElementNode(value)) return "";
+  const { text: text2, label, value: shown, title, children } = value.props;
+  switch (value.typeName) {
+    case "Text":
+    case "Tag":
+    case "Note":
+      return String(text2 ?? "");
+    case "Metric":
+      return `${label ?? ""} ${shown ?? ""}`.trim();
+    default:
+      return [wordsIn(title), wordsIn(children)].filter(Boolean).join(" ");
+  }
+}
+var ControlError = class extends Error {
+  code;
+  /** Which step was refused, from 0. */
+  step = 0;
+  constructor(code, message) {
+    super(message);
+    this.name = "ControlError";
+    this.code = code;
+  }
+};
+function createControlDesk(around) {
+  const ids = createIds();
+  let origin = "person";
+  let batch = null;
+  let last = null;
+  function acting(who, act2) {
+    const before = origin;
+    origin = who;
+    try {
+      return act2();
+    } finally {
+      origin = before;
+    }
+  }
+  const handlers = {
+    /** Read by lang-core as an action starts, so it stands for who starts it. */
+    get onAction() {
+      const by = origin;
+      const held = by === "host" ? batch : null;
+      return (event) => {
+        const signed = {
+          ...event,
+          origin: by
+        };
+        if (held && held === batch) held.actions.push(signed);
+        else around.onAction?.()?.(signed);
+      };
+    },
+    onStateUpdate(state) {
+      if (batch) batch.heard = true;
+      else around.onStateUpdate?.()?.(state);
+    }
+  };
+  function inTurn(work) {
+    const done = last ? last.then(work, work) : work();
+    const settled = done.then(() => {
+    }, () => {
+    });
+    last = settled;
+    settled.then(() => {
+      if (last === settled) last = null;
+    });
+    return done;
+  }
+  function look() {
+    const { root, view } = around.now();
+    return {
+      ...walk(root, view, (el, path) => {
+        const opened = batch?.tabs.get(path);
+        if (opened !== void 0) return opened;
+        if (!batch) return around.openTab(el, path);
+        if (!batch.tabsBefore.has(path)) batch.tabsBefore.set(path, around.openTab(el, path));
+        return batch.tabsBefore.get(path);
+      }),
+      view
+    };
+  }
+  const idsOf = (found3, ours) => ids.of(found3, around.parsed()?.root ?? null, ours);
+  function isReady() {
+    try {
+      around.settle();
+      return true;
+    } catch (error) {
+      if (error instanceof ControlError) return false;
+      throw error;
+    }
+  }
+  async function perform(steps3) {
+    around.settle();
+    const { store, queryManager } = around.now().view;
+    const before = store.getSnapshot();
+    const queries = queryManager.getSnapshot();
+    const toolNames = (around.parsed()?.mutationStatements ?? []).map((m) => m.statementId);
+    const tools = toolResults(toolNames, queryManager);
+    const held = {
+      actions: [],
+      tabs: /* @__PURE__ */ new Map(),
+      tabsBefore: /* @__PURE__ */ new Map(),
+      heard: false
+    };
+    const filled = /* @__PURE__ */ new Set();
+    const waits = [];
+    let at = 0;
+    let ours;
+    batch = held;
+    try {
+      for (; at < steps3.length; at++) {
+        const { controls, view } = look();
+        const names = idsOf(controls, at > 0);
+        const { control } = steps3[at];
+        const it = typeof control === "object" ? control : pick(controls, names, control);
+        const isLast = at === steps3.length - 1;
+        const wait = act(it, steps3[at].value, controls, view, isLast, filled);
+        wait?.catch(() => {
+        });
+        if (wait) waits.push(wait);
+      }
+      at = steps3.length - 1;
+      idsOf(look().controls, true);
+      ours = store.getSnapshot();
+      await Promise.all(waits);
+      const failure = failedTool(tools, toolResults(toolNames, queryManager));
+      if (failure) throw new ControlError("failed", failure);
+    } catch (error) {
+      const now2 = store.getSnapshot();
+      ours ??= now2;
+      for (const key of Object.keys(ours)) if (!Object.is(ours[key], before[key]) && Object.is(now2[key], ours[key])) store.set(key, before[key]);
+      finish(held, before);
+      if (error instanceof ControlError) {
+        error.step = at;
+        if (steps3.length > 1) error.message = `Step ${at + 1}: ${error.message}`;
+      }
+      throw error;
+    }
+    const changed = !sameState(before, store.getSnapshot()) || held.tabs.size > 0 || queryManager.getSnapshot() !== queries;
+    finish(held, before);
+    for (const [path, value] of held.tabs) {
+      const tabs = look().tabs.find((one) => one.path === path);
+      if (tabs) around.setTab(tabs.el, path, value);
+      around.settle();
+    }
+    if (filled.size > 0) around.passed(look().controls.filter(({ path }) => filled.has(path)));
+    for (const event of held.actions) around.onAction?.()?.(event);
+    return {
+      changed,
+      actions: held.actions
+    };
+  }
+  function finish(held, before) {
+    batch = null;
+    around.settle();
+    const { store } = around.now().view;
+    if (held.heard && !isSame(before, store.getSnapshot())) around.onStateUpdate?.()?.(store.getSnapshot());
+  }
+  function act(it, value, all, view, isLast, filled) {
+    const { kind, name, el, form, action: action2 } = it;
+    const props = el.props;
+    const run = (label, what) => {
+      if (callsTool(what) && !isLast) throw new ControlError("order", `"${name}" calls a tool, which can't be taken back, so it has to be the last step`);
+      return acting("host", () => view.triggerAction(label, form, what));
+    };
+    const write = (next) => {
+      fieldOf(el, form, view).setValue(next);
+      filled.add(it.path);
+    };
+    const given = value !== void 0 && value !== null;
+    const wrong = (takes) => new ControlError("value", `"${name}" takes ${takes}, not ${JSON.stringify(value)}`);
+    switch (kind) {
+      case "button":
+        if (given) throw wrong("no value");
+        if (form && el.typeName === "Button" && action2 === props.action) {
+          if (needsValidation(props.variant, action2)) {
+            const fields = all.filter((f) => f.form === form && !f.blocked && f.kind === "input");
+            for (const field of fields) {
+              const problem2 = validate(field.value(), parseStructuredRules(field.el.props.rules));
+              if (problem2) throw new ControlError("form", `"${name}" can't be pressed yet: "${field.name}" isn't right. ${problem2}`);
+              filled.add(field.path);
+            }
+          }
+        }
+        return run(String(props.label ?? ""), action2);
+      case "part":
+        if (given) throw wrong("no value");
+        return run(String(props.options?.name ?? ""), action2);
+      case "tab":
+        if (given) throw wrong("no value");
+        if (it.value() === true) return;
+        if (isBound(props.value)) fieldOf(el, form, view).setValue(it.tab.value);
+        else batch.tabs.set(it.tab.tabs, it.tab.value);
+        return;
+      case "toggle":
+        if (given && typeof value !== "boolean") throw wrong("true or false");
+        if (value === it.value()) return;
+        if (action2 === void 0) return write(!it.value());
+        return run(String(props.label ?? ""), action2);
+      case "input": {
+        if (typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value))) throw wrong("text");
+        let text2 = String(value).replace(/[\r\n]+/g, "");
+        if (props.rules?.email || props.rules?.url) text2 = text2.trim();
+        return write(text2);
+      }
+      case "select": {
+        const choices = choicesIn(props.items);
+        const isLabel = choices.filter((c) => c.label === value);
+        const choice = choices.find((c) => c.value === value) ?? (isLabel.length === 1 ? isLabel[0] : void 0);
+        if (!choice) throw wrong(`one of ${quoted(choices.map((c) => c.value))}`);
+        return write(choice.value);
+      }
+      case "slider": {
+        const { min, max, step: step2 } = sliderRange(props);
+        if (typeof value !== "number" || !(value >= min && value <= max)) throw wrong(`a number from ${min} to ${max}`);
+        return write(toStep(value, min, max, step2));
+      }
+    }
+  }
+  return {
+    acting,
+    inTurn,
+    handlers,
+    walk: look,
+    useFound: (it) => perform([{ control: it }]),
+    get controls() {
+      if (!isReady()) return [];
+      const { controls } = look();
+      const names = idsOf(controls);
+      return controls.flatMap((it, i) => it.blocked ? [] : [describe(it, names[i])]);
+    },
+    get timers() {
+      if (!isReady()) return [];
+      return look().timers.flatMap((timer) => {
+        const { seconds, action: action2, running } = timer.el.props;
+        if (!(running === void 0 || !!running) || typeof seconds !== "number" || !(seconds >= 0) || !action2) return [];
+        const says = (action2.steps ?? []).find((s) => s.type === "continue_conversation");
+        return [{
+          id: `#${timer.call}`,
+          seconds,
+          waiting: around.isWaiting(timer),
+          ...says ? { message: String(says.message ?? "") } : {}
+        }];
+      });
+    },
+    use(which, value) {
+      const steps3 = Array.isArray(which) ? which : [{
+        control: which,
+        value
+      }];
+      return inTurn(async () => {
+        await Promise.resolve();
+        return perform(steps3);
+      });
+    }
+  };
+}
+var MOST_NAMES = 20;
+var quoted = (names) => {
+  return names.slice(0, MOST_NAMES).map((name) => `"${name}"`).join(", ") + (names.length > MOST_NAMES ? ", …" : "");
+};
+function pick(found3, ids, which) {
+  const usable = found3.filter((it2) => !it2.blocked);
+  const at = ids.indexOf(which);
+  const named3 = found3.filter((it2) => it2.name === which);
+  const ready = named3.filter((it2) => !it2.blocked);
+  const it = at >= 0 ? found3[at] : ready.length === 1 ? ready[0] : named3[0];
+  if (at < 0 && ready.length > 1) {
+    const each = ready.slice(0, MOST_NAMES).map((one) => {
+      const near = one.near();
+      return `${ids[found3.indexOf(one)]}${near ? ` (${near})` : ""}`;
+    });
+    throw new ControlError("ambiguous", `${ready.length} controls are called "${which}". Use an id: ${each.join(", ")}`);
+  }
+  if (!it) {
+    const names = [...new Set(usable.map((one) => one.name))];
+    throw new ControlError("unknown", typeof which === "string" && which.startsWith("#") ? `Nothing has the id "${which}" now. It may be gone, so list the controls again` : `Nothing is called "${String(which)}". There is ${quoted(names) || "nothing to use"}`);
+  }
+  if (it.blocked) throw new ControlError(it.blocked.code, `"${it.name}" can't be used now: ${it.blocked.why}`);
+  return it;
+}
+function describe(it, id) {
+  const { kind, name, el } = it;
+  const props = el.props;
+  const near = it.near();
+  const value = it.value();
+  return {
+    id,
+    kind,
+    name,
+    ...near ? { near } : {},
+    ...value !== void 0 ? { value } : {},
+    ...kind === "slider" ? sliderRange(props) : {},
+    ...kind === "select" ? { choices: choicesIn(props.items) } : {},
+    ...kind === "input" && props.rules ? { rules: props.rules } : {}
+  };
+}
+function toStep(value, min, max, step2) {
+  if (step2 === 0) return value;
+  const most = Math.floor((max - min) / step2 + 1e-9);
+  const steps3 = Math.min(most, Math.round((value - min) / step2));
+  return Number((min + steps3 * step2).toPrecision(12));
+}
+function toolResults(tools, from) {
+  return new Map(tools.map((name) => [name, from.getMutationResult(name)]));
+}
+function failedTool(before, now2) {
+  for (const [name, result] of now2) {
+    if (result === before.get(name)) continue;
+    if (result?.status === "error") return `"${name}" failed: ${String(result.error)}`;
+  }
+}
+var isSame = (a, b) => [...Object.keys(a), ...Object.keys(b)].every((key) => Object.is(a[key], b[key]));
+function sameState(a, b) {
+  return [.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => {
+    if (Object.is(a[key], b[key])) return true;
+    try {
+      return JSON.stringify(a[key]) === JSON.stringify(b[key]);
+    } catch {
+      return false;
+    }
+  });
+}
 var Host = defineComponent({
   name: "Host",
   props: z.object({ value: z.any() }),
@@ -5754,19 +6582,57 @@ function createProgram({ library: library2, program, initialState, onAction }) {
     library: library2,
     initialState: () => initialState,
     callbacks: () => ({
-      onAction,
+      onAction: desk.handlers.onAction,
       onError: note
     })
   });
   const reader = createProgramReader(library2);
   const firstRuns = /* @__PURE__ */ new Set();
+  const openTabs = /* @__PURE__ */ new Map();
+  let disposed = false;
+  const desk = createControlDesk({
+    settle() {
+      if (disposed) throw new ControlError("unavailable", "No program is running");
+      refresh();
+    },
+    now: () => {
+      const { view, tree } = runtime.render(program, false);
+      return {
+        view,
+        root: tree.root
+      };
+    },
+    parsed: () => runtime.getParseResult(),
+    openTab: ({ props }, path) => openTabs.get(path) ?? (typeof props.value === "string" ? props.value : void 0),
+    setTab: (_el, path, value) => void openTabs.set(path, value),
+    isWaiting: ({ el, path }) => el.props.seconds !== 0 || !firstRuns.has(path),
+    passed: () => {
+    },
+    onAction: () => onAction
+  });
   let out = runtime.render(program, false);
   runtime.mount();
   const refresh = () => {
     out = runtime.render(program, false);
     runtime.commit();
     out = runtime.render(program, false);
+    applyDefaults();
   };
+  function applyDefaults() {
+    const { view } = out;
+    for (const { kind, el, form, action: action2, blocked } of desk.walk().controls) {
+      const { name, value } = el.props;
+      if (!FIELDS.has(kind) || blocked || action2 !== void 0 || !name || isBound(value)) continue;
+      view.applyDefault({
+        formName: form,
+        componentType: kind,
+        name: String(name),
+        existingValue: view.getFieldValue(form, String(name)),
+        defaultValue: value ?? void 0
+      });
+    }
+    out = runtime.render(program, false);
+  }
   refresh();
   const { meta } = runtime.getParseResult() ?? {};
   for (const name of meta?.unresolved ?? []) note([{
@@ -5782,26 +6648,7 @@ function createProgram({ library: library2, program, initialState, onAction }) {
       for (const prop of Object.values(value.props)) yield* elements(prop);
     } else if (value && typeof value === "object" && !isPlan(value)) for (const item of Object.values(value)) yield* elements(item);
   }
-  function* targets() {
-    for (const el of elements()) {
-      const { label, options, name, value } = el.props;
-      const act = el.props.onClick ?? el.props.onSwitch ?? el.props.action;
-      const words = String(label ?? options?.name ?? el.statementId ?? "");
-      if (el.typeName === "Timer" || !words) continue;
-      if (isPlan(act) && act.steps.length > 0) yield {
-        name: words,
-        press: () => out.view.triggerAction(words, void 0, act)
-      };
-      else if (el.typeName === "Toggle" && !isPlan(act)) {
-        const { view } = out;
-        const field = resolveStateField(name, value, view.store, view.evaluationContext, (key) => view.getFieldValue(void 0, key), (key, next) => view.setFieldValue(void 0, "Toggle", key, next));
-        yield {
-          name: words,
-          press: async () => field.setValue(field.value !== true)
-        };
-      }
-    }
-  }
+  const tappable = ({ kind, isNamed, blocked, el, action: action2 }) => isNamed && !blocked && (kind === "button" || kind === "toggle" || kind === "part") && (action2 === void 0 || action2 !== el.props.share);
   return {
     get problems() {
       return [...problems.values()];
@@ -5815,41 +6662,65 @@ function createProgram({ library: library2, program, initialState, onAction }) {
       return [...elements()];
     },
     get targets() {
-      return [...new Set([...targets()].map(({ name }) => name))];
+      const found3 = desk.walk().controls.filter(tappable);
+      return [...new Set(found3.map(({ name }) => name))];
     },
+    get controls() {
+      return desk.controls;
+    },
+    get timers() {
+      return desk.timers;
+    },
+    use: desk.use,
     read: (expression) => reader.read(expression, program, out.view),
-    async run(action2) {
-      await out.view.triggerAction("", void 0, reader.plan(action2, program, out.view));
+    run: (action2) => desk.inTurn(async () => {
+      const plan = reader.plan(action2, program, out.view);
+      await desk.acting("host", () => out.view.triggerAction("", void 0, plan));
       refresh();
-    },
-    async tap(name) {
-      const target = [...targets()].find((t) => t.name === name);
-      await target?.press();
-      refresh();
-      return target !== void 0;
-    },
-    async tick(once) {
+    }),
+    tap: (name) => desk.inTurn(async () => {
+      const target = desk.walk().controls.find((it) => tappable(it) && it.name === name);
+      if (!target) return false;
+      try {
+        await desk.useFound(target);
+        return true;
+      } catch (error) {
+        if (error instanceof ControlError) return false;
+        throw error;
+      }
+    }),
+    tick: (once) => desk.inTurn(async () => {
       let count = 0;
-      for (const el of elements()) {
+      const { timers } = desk.walk();
+      const here = new Set(timers.map(({ path }) => path));
+      for (const path of firstRuns) if (!here.has(path)) firstRuns.delete(path);
+      for (const { el, path } of timers) {
         const { seconds, action: action2, running } = el.props;
-        if (el.typeName !== "Timer" || !isPlan(action2)) continue;
-        const key = el.statementId ?? "";
+        if (!isPlan(action2)) continue;
         if (running !== void 0 && !running) {
-          firstRuns.delete(key);
+          firstRuns.delete(path);
           continue;
         }
-        if (seconds === 0 ? firstRuns.has(key) : once) continue;
-        if (seconds === 0) firstRuns.add(key);
+        if (seconds === 0 ? firstRuns.has(path) : once) continue;
+        if (seconds === 0) firstRuns.add(path);
         count++;
-        await out.view.triggerAction("", void 0, action2);
+        await desk.acting("timer", () => out.view.triggerAction("", void 0, action2));
       }
       if (count > 0) refresh();
       return count;
-    },
-    dispose: () => runtime.unmount()
+    }),
+    dispose() {
+      disposed = true;
+      runtime.unmount();
+    }
   };
 }
-var isPlan = (value) => typeof value === "object" && value !== null && Array.isArray(value.steps);
+var FIELDS = /* @__PURE__ */ new Set([
+  "input",
+  "select",
+  "slider",
+  "toggle"
+]);
 function libraryFromOutline({ root, schema, bindings }, functions = []) {
   return {
     ...createLibrary({
@@ -6215,44 +7086,44 @@ function isBuiltin2(name) {
   return BUILTIN_CALLS2.has(name);
 }
 function walkAST2(node, visit) {
-  const walk = (current) => {
+  const walk2 = (current) => {
     visit(current);
     switch (current.k) {
       case "Comp":
-        current.args.forEach(walk);
-        Object.values(current.mappedProps ?? {}).forEach(walk);
+        current.args.forEach(walk2);
+        Object.values(current.mappedProps ?? {}).forEach(walk2);
         break;
       case "Arr":
-        current.els.forEach(walk);
+        current.els.forEach(walk2);
         break;
       case "Obj":
-        current.entries.forEach(([, value]) => walk(value));
+        current.entries.forEach(([, value]) => walk2(value));
         break;
       case "BinOp":
-        walk(current.left);
-        walk(current.right);
+        walk2(current.left);
+        walk2(current.right);
         break;
       case "UnaryOp":
-        walk(current.operand);
+        walk2(current.operand);
         break;
       case "Ternary":
-        walk(current.cond);
-        walk(current.then);
-        walk(current.else);
+        walk2(current.cond);
+        walk2(current.then);
+        walk2(current.else);
         break;
       case "Member":
-        walk(current.obj);
+        walk2(current.obj);
         break;
       case "Index":
-        walk(current.obj);
-        walk(current.index);
+        walk2(current.obj);
+        walk2(current.index);
         break;
       case "Assign":
-        walk(current.value);
+        walk2(current.value);
         break;
     }
   };
-  walk(node);
+  walk2(node);
 }
 var PREC_TERNARY2 = 1;
 var PREC_OR2 = 2;

@@ -1,4 +1,4 @@
-// panel/node_modules/openui-threejs/dist/standard-vz1d0qux.mjs
+// panel/node_modules/openui-threejs/dist/standard-CM0KiH4Z.mjs
 import { literal, object, z } from "zod/v4";
 import * as z$1 from "zod/v4/core";
 var VENDORS = [
@@ -966,44 +966,44 @@ function isASTNode(value) {
   return AST_KINDS.has(value.k);
 }
 function walkAST(node2, visit) {
-  const walk = (current) => {
+  const walk2 = (current) => {
     visit(current);
     switch (current.k) {
       case "Comp":
-        current.args.forEach(walk);
-        Object.values(current.mappedProps ?? {}).forEach(walk);
+        current.args.forEach(walk2);
+        Object.values(current.mappedProps ?? {}).forEach(walk2);
         break;
       case "Arr":
-        current.els.forEach(walk);
+        current.els.forEach(walk2);
         break;
       case "Obj":
-        current.entries.forEach(([, value]) => walk(value));
+        current.entries.forEach(([, value]) => walk2(value));
         break;
       case "BinOp":
-        walk(current.left);
-        walk(current.right);
+        walk2(current.left);
+        walk2(current.right);
         break;
       case "UnaryOp":
-        walk(current.operand);
+        walk2(current.operand);
         break;
       case "Ternary":
-        walk(current.cond);
-        walk(current.then);
-        walk(current.else);
+        walk2(current.cond);
+        walk2(current.then);
+        walk2(current.else);
         break;
       case "Member":
-        walk(current.obj);
+        walk2(current.obj);
         break;
       case "Index":
-        walk(current.obj);
-        walk(current.index);
+        walk2(current.obj);
+        walk2(current.index);
         break;
       case "Assign":
-        walk(current.value);
+        walk2(current.value);
         break;
     }
   };
-  walk(node2);
+  walk2(node2);
 }
 function toLiteralAST(value) {
   if (value === null || value === void 0) return { k: "Null" };
@@ -1876,12 +1876,46 @@ function ownSteps(plan) {
     steps: plan.steps.filter(own)
   };
 }
-function evaluateActionCall(node2, context) {
-  const { name, args } = node2;
-  if (name === "Action") {
-    const list2 = args.length > 0 ? evaluate(args[0], context) : [];
+var planParts = /* @__PURE__ */ new WeakMap();
+var partsOf = (plan) => planParts.get(plan) ?? [{ steps: plan.steps }];
+function* stepsInOrder(plan) {
+  for (const part of partsOf(plan)) if ("choice" in part) yield* stepsInOrder(part.choose());
+  else yield* part.steps;
+}
+function choicesOf(plan) {
+  return (planParts.get(plan) ?? []).flatMap((part) => "choice" in part ? [part.choice] : []);
+}
+var WRITES = /* @__PURE__ */ new Set([
+  ACTION_STEPS.Set,
+  ACTION_STEPS.Reset,
+  ACTION_STEPS.Run
+]);
+var writes = (plan) => plan.steps.some((s) => WRITES.has(s?.type));
+function evaluateActionList(listNode, context, written) {
+  if (listNode?.k !== "Arr") {
+    const list2 = listNode ? evaluate(listNode, context) : [];
     return flattenPlans(Array.isArray(list2) ? list2 : []);
   }
+  const values = [];
+  const parts = [];
+  for (const el of listNode.els) {
+    const value = el.k === "Comp" && el.name === "Action" ? evaluateActionList(el.args[0], context, written) : evaluate(el, context);
+    values.push(value);
+    if (el.k !== "Comp" && written) parts.push({
+      choice: el,
+      choose: () => flattenPlans([evaluate(el, context)])
+    });
+    else if (isActionPlan(value)) parts.push(...partsOf(value));
+    else parts.push({ steps: flattenPlans([value]).steps });
+    written ||= isActionPlan(value) ? writes(value) : false;
+  }
+  const plan = flattenPlans(values);
+  if (parts.some((part) => "choice" in part)) planParts.set(plan, parts);
+  return plan;
+}
+function evaluateActionCall(node2, context) {
+  const { name, args } = node2;
+  if (name === "Action") return evaluateActionList(args[0], context, false);
   const def = BUILTIN_STEPS[name];
   const step2 = def.step ? def.step(evaluateArgs(node2, context)) : evaluateLazyStep(name, args);
   return { steps: step2 ? [step2] : [] };
@@ -4107,17 +4141,17 @@ function rebuildComponents(changes, placements) {
     if (!def || def.type === "lazy") return schema;
     if (memo2.has(schema)) return memo2.get(schema);
     memo2.set(schema, schema);
-    const walk = (child) => rebind(child, slot2, memo2);
+    const walk2 = (child) => rebind(child, slot2, memo2);
     const patch = {};
     const options = getUnionOptions(schema);
     const holdsComponents = options?.some((o) => nameOf.has(o));
     for (const [key, value] of Object.entries(def)) {
       if (key === "checks" || holdsComponents && key === "options") continue;
-      const next = rebindField(key, value, walk);
+      const next = rebindField(key, value, walk2);
       if (!sameField(next, value)) patch[key] = next;
     }
     if (holdsComponents) {
-      const kept = options.filter((o) => !removed.has(nameOf.get(o) ?? "")).map(walk);
+      const kept = options.filter((o) => !removed.has(nameOf.get(o) ?? "")).map(walk2);
       const added = schema === slot2.union ? slot2.added.filter((a) => !kept.includes(a)) : [];
       if (!kept.length && !added.length) onlyType(nameOf.get(options[0]), slot2);
       const next = [...kept, ...added];
@@ -4172,12 +4206,12 @@ function nestedComponents(schema, nameOf, found2, seen = /* @__PURE__ */ new Set
     rebindField(key, value, (child) => nestedComponents(child, nameOf, found2, seen));
   }
 }
-function rebindField(key, value, walk) {
-  if (getZodDef(value)) return walk(value);
-  if (Array.isArray(value)) return value.map(walk);
+function rebindField(key, value, walk2) {
+  if (getZodDef(value)) return walk2(value);
+  if (Array.isArray(value)) return value.map(walk2);
   if (key !== "shape") return value;
   const shape = {};
-  for (const [prop, child] of Object.entries(value)) shape[prop] = walk(child);
+  for (const [prop, child] of Object.entries(value)) shape[prop] = walk2(child);
   return shape;
 }
 function sameField(next, old) {
@@ -4901,7 +4935,7 @@ function createTriggerAction({ bundleBlocked, queryManager, evaluationContext, s
     }
     const actionPlan = action2;
     if (actionPlan?.steps) {
-      for (const step2 of actionPlan.steps) switch (step2.type) {
+      for (const step2 of stepsInOrder(actionPlan)) switch (step2.type) {
         case ACTION_STEPS.Run:
           if (step2.refType === "mutation") {
             const mn = getParseResult()?.mutationStatements?.find((m) => m.statementId === step2.statementId);
@@ -5678,7 +5712,707 @@ function rendersSame(a, b, depth = 0) {
     if (k2 !== keysB[i]) return false;
     if (!rendersSame(a[k2], b[k2], depth + 1)) return false;
   }
-  return true;
+  return !("steps" in a) || rendersSame(choicesOf(a), choicesOf(b), depth + 1);
+}
+function createIds() {
+  const seen = /* @__PURE__ */ new Map();
+  const given = /* @__PURE__ */ new Map();
+  const callsInLoops = /* @__PURE__ */ new WeakMap();
+  function loopsIn(root) {
+    if (!root) return /* @__PURE__ */ new Set();
+    let calls = callsInLoops.get(root);
+    if (!calls) callsInLoops.set(root, calls = findLoops(root));
+    return calls;
+  }
+  function identify(call, found2, ours) {
+    const before = seen.get(call) ?? [];
+    const now2 = found2.map((f2) => ({
+      id: "",
+      name: f2.name,
+      near: f2.near(),
+      does: JSON.stringify(f2.action) ?? ""
+    }));
+    const free = new Set(before);
+    const take = (copy, from) => {
+      if (!from) return;
+      copy.id = from.id;
+      free.delete(from);
+    };
+    const left = () => now2.filter((copy) => !copy.id);
+    const only = (copies, like) => {
+      const same = copies.filter((c) => c.name === like.name && c.near === like.near);
+      return same.length === 1 ? same[0] : void 0;
+    };
+    const key = (c) => `${c.name}
+${c.near}
+${c.does}`;
+    const byKey = /* @__PURE__ */ new Map();
+    for (const c of before) byKey.set(key(c), [...byKey.get(key(c)) ?? [], c]);
+    for (const copy of now2) take(copy, byKey.get(key(copy))?.shift());
+    for (const copy of left()) if (only(now2, copy)) take(copy, only([...free], copy));
+    if (before.length === now2.length) for (const [i, copy] of now2.entries()) {
+      const old = before[i];
+      if (copy.id || !free.has(old)) continue;
+      const alike = copy.near !== "" && copy.near === old.near || copy.does === old.does;
+      if (ours || alike) take(copy, old);
+    }
+    for (const copy of left()) {
+      const n = (given.get(call) ?? 0) + 1;
+      given.set(call, n);
+      copy.id = `#${call}:${n}`;
+    }
+    seen.set(call, now2);
+    return now2.map((copy) => copy.id);
+  }
+  return { of(found2, root, ours = false) {
+    const loops = loopsIn(root);
+    const calls = /* @__PURE__ */ new Map();
+    found2.forEach(({ call }, i) => calls.set(call, [...calls.get(call) ?? [], i]));
+    const ids = [];
+    for (const [call, at] of calls) {
+      const copies = loops.has(found2[at[0]].el.componentId ?? "") ? identify(call, at.map((i) => found2[i]), ours) : at.map((_, n) => n === 0 ? `#${call}` : `#${call}:${n + 1}`);
+      at.forEach((i, n) => ids[i] = copies[n]);
+    }
+    for (const call of seen.keys()) if (!calls.has(call)) seen.delete(call);
+    return ids;
+  } };
+}
+function findLoops(root) {
+  const calls = /* @__PURE__ */ new Set();
+  const visit = (value, inLoop) => {
+    if (!value || typeof value !== "object") return;
+    if (Array.isArray(value)) return value.forEach((v) => visit(v, inLoop));
+    const node2 = value;
+    if (inLoop && node2.componentId) calls.add(node2.componentId);
+    const isEach = node2.k === "Comp" && node2.name === "Each";
+    for (const child of Object.values(node2)) visit(child, inLoop || isEach);
+  };
+  visit(root, false);
+  return calls;
+}
+var isPlan = (value) => typeof value === "object" && value !== null && Array.isArray(value.steps);
+var isIdle = (action2) => isPlan(action2) && action2.steps.length === 0;
+var callsTool = (action2) => isPlan(action2) && action2.steps.some((s) => s.type === ACTION_STEPS.Run && s.refType === "mutation");
+function needsValidation(variant, action2) {
+  if (variant === "secondary") return false;
+  if (!isPlan(action2)) return true;
+  return callsTool(action2) || action2.steps.some((s) => s.type === ACTION_STEPS.ToAssistant || s.type === "custom_action");
+}
+function shareLook(share) {
+  return (isPlan(share) ? share.steps[0]?.type === ACTION_STEPS.OpenUrl : share?.type === "open_url") ? {
+    icon: "↗",
+    title: "Open link"
+  } : {
+    icon: "⧉",
+    title: "Copy"
+  };
+}
+var isOn = (value) => value === true || value === "true";
+function num(value, fallback) {
+  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
+  return typeof n === "number" && Number.isFinite(n) ? n : fallback;
+}
+function sliderRange(props) {
+  const [a, b] = [num(props.min, 0), num(props.max, 1)];
+  return {
+    min: Math.min(a, b),
+    max: Math.max(a, b),
+    step: Math.max(0, num(props.step, 0.01))
+  };
+}
+function choicesIn(items) {
+  return (Array.isArray(items) ? items : []).filter((i) => isElementNode(i) && i.typeName === "SelectItem").map((i) => {
+    const p = i.props;
+    const value = String(p.value ?? "");
+    return {
+      value,
+      label: String(p.label ?? value)
+    };
+  });
+}
+function tabsIn(items) {
+  return (Array.isArray(items) ? items : []).filter((i) => !!i && typeof i === "object").filter((i) => i.value != null).map((i) => ({
+    value: String(i.value),
+    label: String(i.label ?? i.value),
+    children: i.children ?? null
+  }));
+}
+function idOfTarget(target) {
+  if (isElementNode(target)) return target.statementId ?? target.componentId;
+  if (Array.isArray(target)) {
+    for (const item of target.flat(Infinity)) {
+      const id = idOfTarget(item);
+      if (id) return id;
+    }
+    return;
+  }
+  return typeof target === "string" ? target : void 0;
+}
+var REFERENCES = {
+  Label: ["target"],
+  Arrow: ["from", "to"],
+  Select: ["items"]
+};
+function walk(root, view, openTab) {
+  const out = {
+    controls: [],
+    timers: [],
+    tabs: []
+  };
+  const copies = /* @__PURE__ */ new Map();
+  function visit(value, scope) {
+    if (Array.isArray(value)) for (const item of value) visit(item, scope);
+    else if (isElementNode(value)) visitElement(value, scope);
+    else if (value && typeof value === "object" && isPlainObject(value)) for (const item of Object.values(value)) visit(item, scope);
+  }
+  function visitElement(el, scope) {
+    const props = el.props;
+    const call = el.componentId ?? el.statementId ?? el.typeName;
+    const key = `${scope.path}/${call}`;
+    const copy = copies.get(key) ?? 0;
+    copies.set(key, copy + 1);
+    const path = `${key}#${copy}`;
+    const { form } = scope;
+    const add = (kind, names, more, id = "") => {
+      const { blocked: blocked2, value = () => void 0, ...rest } = more;
+      const name = firstWords(names, el.typeName);
+      out.controls.push({
+        kind,
+        name,
+        call: call + id,
+        el,
+        form,
+        path: path + id,
+        blocked: scope.blocked ?? (blocked2 || void 0),
+        near: () => wordsNear(el, scope.around, name),
+        value,
+        isNamed: names.some((words) => String(words ?? "").trim() !== ""),
+        repeat: scope.around.filter((level) => level.el.typeName === "Repeat").at(-1)?.el,
+        ...rest
+      });
+    };
+    const idle = (action2) => isIdle(action2) && NOTHING_TO_DO;
+    const inside = (child, more = {}) => {
+      const { beside, ...rest } = more;
+      const around = [{
+        el,
+        child,
+        beside
+      }, ...scope.around];
+      visit(child, {
+        ...scope,
+        path,
+        around,
+        ...rest
+      });
+    };
+    const field = () => fieldOf(el, form, view).value;
+    switch (el.typeName) {
+      case "Button":
+        add("button", [props.label], {
+          action: props.action,
+          blocked: idle(props.action)
+        });
+        if (props.share) {
+          add("button", [shareLook(props.share).title], { action: props.share }, ".share");
+          const button = out.controls.at(-1);
+          button.near = () => short(String(props.label ?? ""));
+        }
+        return;
+      case "Toggle":
+        if (props.onSwitch == null) add("toggle", [props.label, props.name], { value: () => isOn(field()) });
+        else {
+          const { onSwitch: action2, value } = props;
+          add("toggle", [props.label, props.name], {
+            action: action2,
+            blocked: idle(action2),
+            value: () => isOn(value)
+          });
+        }
+        return;
+      case "Input":
+        add("input", [props.placeholder, props.name], { value: () => String(field() ?? "") });
+        return;
+      case "Select":
+        add("select", [props.name], { value: () => {
+          const value = String(field() ?? "");
+          return choicesIn(props.items).some((c) => c.value === value) ? value : null;
+        } });
+        return;
+      case "Slider":
+        add("slider", [props.label, props.name], { value: () => {
+          const { min, max } = sliderRange(props);
+          return Math.min(max, Math.max(min, num(field(), min)));
+        } });
+        return;
+      case "Timer":
+        if (!scope.blocked) out.timers.push({
+          el,
+          call,
+          path
+        });
+        return;
+      case "Tabs": {
+        const items = tabsIn(props.items);
+        out.tabs.push({
+          el,
+          call,
+          path
+        });
+        const wanted = isBound(props.value) ? field() : openTab(el, path);
+        const open = items.find((item) => item.value === String(wanted ?? "")) ?? items[0];
+        for (const item of items) {
+          const tab = {
+            value: item.value,
+            tabs: path
+          };
+          add("tab", [item.label], {
+            tab,
+            value: () => item === open
+          }, `.${item.value}`);
+        }
+        for (const item of items) {
+          const closed = {
+            code: "hidden",
+            why: `it is in the tab "${item.label}", which isn't open`
+          };
+          inside(item.children, {
+            beside: [item.label],
+            path: `${path}.${item.value}`,
+            blocked: scope.blocked ?? (item === open ? void 0 : closed)
+          });
+        }
+        return;
+      }
+      case "Table": {
+        const columns = (Array.isArray(props.columns) ? props.columns : []).filter((c) => isElementNode(c) && c.typeName === "Col").map((c) => Array.isArray(c.props.data) ? c.props.data : []);
+        const rows = Math.max(0, ...columns.map((data) => data.length));
+        for (let r = 0; r < rows; r++) {
+          const beside = columns.map((data) => data[r]);
+          for (const [c, cell] of beside.entries()) if (cell && typeof cell === "object") inside(cell, {
+            beside,
+            path: `${path}.${r}.${c}`
+          });
+        }
+        return;
+      }
+    }
+    const hidden = isHidden(el);
+    const blocked = scope.blocked ?? (hidden ? HIDDEN : void 0);
+    const act = props.onClick ?? props.action;
+    if (act != null) {
+      const names = [
+        props.label,
+        props.options?.name,
+        el.statementId
+      ];
+      add(props.onClick != null ? "part" : "button", names, {
+        action: act,
+        blocked: blocked ?? idle(act)
+      });
+    }
+    const skip = REFERENCES[el.typeName];
+    for (const [key2, value] of Object.entries(props)) if (value && typeof value === "object" && !skip?.includes(key2)) inside(value, {
+      blocked,
+      form: el.typeName === "Form" ? textOf(props.name) : form
+    });
+  }
+  visit(root, {
+    path: "",
+    form: void 0,
+    around: []
+  });
+  return out;
+}
+function fieldOf(el, form, view) {
+  return resolveStateField(String(el.props.name ?? ""), el.props.value, view.store, view.evaluationContext, (name) => view.getFieldValue(form, name), (name, next) => view.setFieldValue(form, el.typeName.toLowerCase(), name, next));
+}
+var isBound = (value) => value?.__reactive === "assign";
+var NOTHING_TO_DO = {
+  code: "disabled",
+  why: "it has nothing to do"
+};
+var HIDDEN = {
+  code: "hidden",
+  why: "it is hidden"
+};
+function isHidden({ typeName, props }) {
+  if (props.options?.hidden) return true;
+  return typeName === "Repeat" && !(Number(props.count) >= 0.5);
+}
+function isPlainObject(value) {
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+var textOf = (value) => value == null ? void 0 : String(value);
+function firstWords(names, otherwise) {
+  for (const name of names) {
+    const words = String(name ?? "").trim();
+    if (words) return words;
+  }
+  return otherwise;
+}
+var LONGEST = 80;
+var short = (words) => {
+  const text2 = words.replace(/\s+/g, " ").trim();
+  return text2.length > LONGEST ? `${text2.slice(0, LONGEST - 1).trimEnd()}…` : text2;
+};
+function wordsNear(el, around, name) {
+  let child = el;
+  const ids = /* @__PURE__ */ new Set([el.statementId, el.componentId]);
+  for (const level of around) {
+    const { props, typeName } = level.el;
+    const items = level.beside ?? [level.child].flat(Infinity);
+    const labels = items.filter((i) => isElementNode(i) && i.typeName === "Label").filter((i) => ids.has(idOfTarget(i.props.target))).map((i) => String(i.props.text ?? ""));
+    const isRow = level.beside !== void 0 || props.direction === "row";
+    const words = labels.join(" ") || (isRow ? wordsBeside(items, child) : wordsAbove(items, child)) || String(props.title ?? "");
+    if (words.trim() && words.trim() !== name) return short(words);
+    if (typeName === "Figure") return "";
+    child = level.el;
+    ids.add(child.statementId).add(child.componentId);
+  }
+  return "";
+}
+function wordsBeside(items, child) {
+  const others = items.filter((item) => item !== child);
+  const texts = others.map((item) => wordsIn(item)).filter(Boolean);
+  if (texts.length > 0) return texts.join(" ");
+  return others.filter((i) => isElementNode(i) && i.typeName === "Toggle").map((i) => String(i.props.label ?? "")).join(" ");
+}
+function wordsAbove(items, child) {
+  let isNext = true;
+  for (let i = items.indexOf(child) - 1; i >= 0; i--) {
+    const item = items[i];
+    const isText = isElementNode(item) && /^(Text|Tag|Metric)$/.test(item.typeName);
+    if (isText && (isNext || item.props.variant === "heading")) return wordsIn(item);
+    if (!isText) isNext = false;
+  }
+  return "";
+}
+function wordsIn(value) {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(wordsIn).filter(Boolean).join(" ");
+  if (!isElementNode(value)) return "";
+  const { text: text2, label: label2, value: shown, title, children: children2 } = value.props;
+  switch (value.typeName) {
+    case "Text":
+    case "Tag":
+    case "Note":
+      return String(text2 ?? "");
+    case "Metric":
+      return `${label2 ?? ""} ${shown ?? ""}`.trim();
+    default:
+      return [wordsIn(title), wordsIn(children2)].filter(Boolean).join(" ");
+  }
+}
+var ControlError = class extends Error {
+  code;
+  /** Which step was refused, from 0. */
+  step = 0;
+  constructor(code, message) {
+    super(message);
+    this.name = "ControlError";
+    this.code = code;
+  }
+};
+function createControlDesk(around) {
+  const ids = createIds();
+  let origin = "person";
+  let batch = null;
+  let last = null;
+  function acting(who, act2) {
+    const before = origin;
+    origin = who;
+    try {
+      return act2();
+    } finally {
+      origin = before;
+    }
+  }
+  const handlers = {
+    /** Read by lang-core as an action starts, so it stands for who starts it. */
+    get onAction() {
+      const by = origin;
+      const held = by === "host" ? batch : null;
+      return (event) => {
+        const signed = {
+          ...event,
+          origin: by
+        };
+        if (held && held === batch) held.actions.push(signed);
+        else around.onAction?.()?.(signed);
+      };
+    },
+    onStateUpdate(state) {
+      if (batch) batch.heard = true;
+      else around.onStateUpdate?.()?.(state);
+    }
+  };
+  function inTurn(work) {
+    const done = last ? last.then(work, work) : work();
+    const settled = done.then(() => {
+    }, () => {
+    });
+    last = settled;
+    settled.then(() => {
+      if (last === settled) last = null;
+    });
+    return done;
+  }
+  function look() {
+    const { root, view } = around.now();
+    return {
+      ...walk(root, view, (el, path) => {
+        const opened = batch?.tabs.get(path);
+        if (opened !== void 0) return opened;
+        if (!batch) return around.openTab(el, path);
+        if (!batch.tabsBefore.has(path)) batch.tabsBefore.set(path, around.openTab(el, path));
+        return batch.tabsBefore.get(path);
+      }),
+      view
+    };
+  }
+  const idsOf = (found2, ours) => ids.of(found2, around.parsed()?.root ?? null, ours);
+  function isReady() {
+    try {
+      around.settle();
+      return true;
+    } catch (error) {
+      if (error instanceof ControlError) return false;
+      throw error;
+    }
+  }
+  async function perform(steps2) {
+    around.settle();
+    const { store, queryManager } = around.now().view;
+    const before = store.getSnapshot();
+    const queries = queryManager.getSnapshot();
+    const toolNames = (around.parsed()?.mutationStatements ?? []).map((m) => m.statementId);
+    const tools = toolResults(toolNames, queryManager);
+    const held = {
+      actions: [],
+      tabs: /* @__PURE__ */ new Map(),
+      tabsBefore: /* @__PURE__ */ new Map(),
+      heard: false
+    };
+    const filled = /* @__PURE__ */ new Set();
+    const waits = [];
+    let at = 0;
+    let ours;
+    batch = held;
+    try {
+      for (; at < steps2.length; at++) {
+        const { controls, view } = look();
+        const names = idsOf(controls, at > 0);
+        const { control } = steps2[at];
+        const it = typeof control === "object" ? control : pick(controls, names, control);
+        const isLast = at === steps2.length - 1;
+        const wait = act(it, steps2[at].value, controls, view, isLast, filled);
+        wait?.catch(() => {
+        });
+        if (wait) waits.push(wait);
+      }
+      at = steps2.length - 1;
+      idsOf(look().controls, true);
+      ours = store.getSnapshot();
+      await Promise.all(waits);
+      const failure = failedTool(tools, toolResults(toolNames, queryManager));
+      if (failure) throw new ControlError("failed", failure);
+    } catch (error) {
+      const now2 = store.getSnapshot();
+      ours ??= now2;
+      for (const key of Object.keys(ours)) if (!Object.is(ours[key], before[key]) && Object.is(now2[key], ours[key])) store.set(key, before[key]);
+      finish(held, before);
+      if (error instanceof ControlError) {
+        error.step = at;
+        if (steps2.length > 1) error.message = `Step ${at + 1}: ${error.message}`;
+      }
+      throw error;
+    }
+    const changed = !sameState(before, store.getSnapshot()) || held.tabs.size > 0 || queryManager.getSnapshot() !== queries;
+    finish(held, before);
+    for (const [path, value] of held.tabs) {
+      const tabs = look().tabs.find((one) => one.path === path);
+      if (tabs) around.setTab(tabs.el, path, value);
+      around.settle();
+    }
+    if (filled.size > 0) around.passed(look().controls.filter(({ path }) => filled.has(path)));
+    for (const event of held.actions) around.onAction?.()?.(event);
+    return {
+      changed,
+      actions: held.actions
+    };
+  }
+  function finish(held, before) {
+    batch = null;
+    around.settle();
+    const { store } = around.now().view;
+    if (held.heard && !isSame(before, store.getSnapshot())) around.onStateUpdate?.()?.(store.getSnapshot());
+  }
+  function act(it, value, all, view, isLast, filled) {
+    const { kind, name, el, form, action: action2 } = it;
+    const props = el.props;
+    const run = (label2, what) => {
+      if (callsTool(what) && !isLast) throw new ControlError("order", `"${name}" calls a tool, which can't be taken back, so it has to be the last step`);
+      return acting("host", () => view.triggerAction(label2, form, what));
+    };
+    const write = (next) => {
+      fieldOf(el, form, view).setValue(next);
+      filled.add(it.path);
+    };
+    const given = value !== void 0 && value !== null;
+    const wrong = (takes) => new ControlError("value", `"${name}" takes ${takes}, not ${JSON.stringify(value)}`);
+    switch (kind) {
+      case "button":
+        if (given) throw wrong("no value");
+        if (form && el.typeName === "Button" && action2 === props.action) {
+          if (needsValidation(props.variant, action2)) {
+            const fields = all.filter((f2) => f2.form === form && !f2.blocked && f2.kind === "input");
+            for (const field of fields) {
+              const problem2 = validate(field.value(), parseStructuredRules(field.el.props.rules));
+              if (problem2) throw new ControlError("form", `"${name}" can't be pressed yet: "${field.name}" isn't right. ${problem2}`);
+              filled.add(field.path);
+            }
+          }
+        }
+        return run(String(props.label ?? ""), action2);
+      case "part":
+        if (given) throw wrong("no value");
+        return run(String(props.options?.name ?? ""), action2);
+      case "tab":
+        if (given) throw wrong("no value");
+        if (it.value() === true) return;
+        if (isBound(props.value)) fieldOf(el, form, view).setValue(it.tab.value);
+        else batch.tabs.set(it.tab.tabs, it.tab.value);
+        return;
+      case "toggle":
+        if (given && typeof value !== "boolean") throw wrong("true or false");
+        if (value === it.value()) return;
+        if (action2 === void 0) return write(!it.value());
+        return run(String(props.label ?? ""), action2);
+      case "input": {
+        if (typeof value !== "string" && !(typeof value === "number" && Number.isFinite(value))) throw wrong("text");
+        let text2 = String(value).replace(/[\r\n]+/g, "");
+        if (props.rules?.email || props.rules?.url) text2 = text2.trim();
+        return write(text2);
+      }
+      case "select": {
+        const choices = choicesIn(props.items);
+        const isLabel = choices.filter((c) => c.label === value);
+        const choice = choices.find((c) => c.value === value) ?? (isLabel.length === 1 ? isLabel[0] : void 0);
+        if (!choice) throw wrong(`one of ${quoted(choices.map((c) => c.value))}`);
+        return write(choice.value);
+      }
+      case "slider": {
+        const { min, max, step: step2 } = sliderRange(props);
+        if (typeof value !== "number" || !(value >= min && value <= max)) throw wrong(`a number from ${min} to ${max}`);
+        return write(toStep(value, min, max, step2));
+      }
+    }
+  }
+  return {
+    acting,
+    inTurn,
+    handlers,
+    walk: look,
+    useFound: (it) => perform([{ control: it }]),
+    get controls() {
+      if (!isReady()) return [];
+      const { controls } = look();
+      const names = idsOf(controls);
+      return controls.flatMap((it, i) => it.blocked ? [] : [describe(it, names[i])]);
+    },
+    get timers() {
+      if (!isReady()) return [];
+      return look().timers.flatMap((timer) => {
+        const { seconds, action: action2, running } = timer.el.props;
+        if (!(running === void 0 || !!running) || typeof seconds !== "number" || !(seconds >= 0) || !action2) return [];
+        const says = (action2.steps ?? []).find((s) => s.type === "continue_conversation");
+        return [{
+          id: `#${timer.call}`,
+          seconds,
+          waiting: around.isWaiting(timer),
+          ...says ? { message: String(says.message ?? "") } : {}
+        }];
+      });
+    },
+    use(which, value) {
+      const steps2 = Array.isArray(which) ? which : [{
+        control: which,
+        value
+      }];
+      return inTurn(async () => {
+        await Promise.resolve();
+        return perform(steps2);
+      });
+    }
+  };
+}
+var MOST_NAMES = 20;
+var quoted = (names) => {
+  return names.slice(0, MOST_NAMES).map((name) => `"${name}"`).join(", ") + (names.length > MOST_NAMES ? ", …" : "");
+};
+function pick(found2, ids, which) {
+  const usable = found2.filter((it2) => !it2.blocked);
+  const at = ids.indexOf(which);
+  const named2 = found2.filter((it2) => it2.name === which);
+  const ready = named2.filter((it2) => !it2.blocked);
+  const it = at >= 0 ? found2[at] : ready.length === 1 ? ready[0] : named2[0];
+  if (at < 0 && ready.length > 1) {
+    const each = ready.slice(0, MOST_NAMES).map((one) => {
+      const near = one.near();
+      return `${ids[found2.indexOf(one)]}${near ? ` (${near})` : ""}`;
+    });
+    throw new ControlError("ambiguous", `${ready.length} controls are called "${which}". Use an id: ${each.join(", ")}`);
+  }
+  if (!it) {
+    const names = [...new Set(usable.map((one) => one.name))];
+    throw new ControlError("unknown", typeof which === "string" && which.startsWith("#") ? `Nothing has the id "${which}" now. It may be gone, so list the controls again` : `Nothing is called "${String(which)}". There is ${quoted(names) || "nothing to use"}`);
+  }
+  if (it.blocked) throw new ControlError(it.blocked.code, `"${it.name}" can't be used now: ${it.blocked.why}`);
+  return it;
+}
+function describe(it, id) {
+  const { kind, name, el } = it;
+  const props = el.props;
+  const near = it.near();
+  const value = it.value();
+  return {
+    id,
+    kind,
+    name,
+    ...near ? { near } : {},
+    ...value !== void 0 ? { value } : {},
+    ...kind === "slider" ? sliderRange(props) : {},
+    ...kind === "select" ? { choices: choicesIn(props.items) } : {},
+    ...kind === "input" && props.rules ? { rules: props.rules } : {}
+  };
+}
+function toStep(value, min, max, step2) {
+  if (step2 === 0) return value;
+  const most = Math.floor((max - min) / step2 + 1e-9);
+  const steps2 = Math.min(most, Math.round((value - min) / step2));
+  return Number((min + steps2 * step2).toPrecision(12));
+}
+function toolResults(tools, from) {
+  return new Map(tools.map((name) => [name, from.getMutationResult(name)]));
+}
+function failedTool(before, now2) {
+  for (const [name, result] of now2) {
+    if (result === before.get(name)) continue;
+    if (result?.status === "error") return `"${name}" failed: ${String(result.error)}`;
+  }
+}
+var isSame = (a, b) => [...Object.keys(a), ...Object.keys(b)].every((key) => Object.is(a[key], b[key]));
+function sameState(a, b) {
+  return [.../* @__PURE__ */ new Set([...Object.keys(a), ...Object.keys(b)])].every((key) => {
+    if (Object.is(a[key], b[key])) return true;
+    try {
+      return JSON.stringify(a[key]) === JSON.stringify(b[key]);
+    } catch {
+      return false;
+    }
+  });
 }
 var Host = defineComponent({
   name: "Host",
@@ -6264,6 +6998,7 @@ function createReconciler(library, base, options = {}) {
   const rootSlots = /* @__PURE__ */ new Map();
   let liveCount = 0;
   const warnedPlacement = /* @__PURE__ */ new Set();
+  const byNode = /* @__PURE__ */ new WeakMap();
   const exiting = /* @__PURE__ */ new Set();
   function setRenderError(owner, failure) {
     options.setRenderError?.(owner, failure);
@@ -6276,11 +7011,11 @@ function createReconciler(library, base, options = {}) {
   }
   function keyed(value) {
     const flat = [];
-    const walk = (v) => {
-      if (Array.isArray(v)) v.forEach(walk);
+    const walk2 = (v) => {
+      if (Array.isArray(v)) v.forEach(walk2);
       else flat.push(v);
     };
-    walk(value);
+    walk2(value);
     const seen = /* @__PURE__ */ new Map();
     const items = [];
     flat.forEach((v, index) => {
@@ -6298,7 +7033,7 @@ function createReconciler(library, base, options = {}) {
     });
     return items;
   }
-  function reconcileSlot(slots, value, host, parentCtx) {
+  function reconcileSlot(slots, value, host, parentCtx, isEqual = false) {
     let slot2 = slots.get(host.parent);
     if (!slot2) {
       if (value == null) return;
@@ -6321,7 +7056,7 @@ function createReconciler(library, base, options = {}) {
       const existing = slot2.entries.get(key);
       let entry;
       if (typeof item === "string") entry = reconcileText(existing, key, item, host);
-      else entry = reconcileElement(existing, key, item, host, parentCtx);
+      else entry = reconcileElement(existing, key, item, host, parentCtx, isEqual);
       if (existing && existing !== entry) removeEntry(existing, slot2.host, false);
       if (entry) {
         slot2.entries.set(key, entry);
@@ -6346,12 +7081,12 @@ function createReconciler(library, base, options = {}) {
       placed: node2
     };
   }
-  function reconcileElement(existing, key, node2, host, parentCtx) {
+  function reconcileElement(existing, key, node2, host, parentCtx, isEqual) {
     const def = library.components[node2.typeName];
     if (!def) return null;
     const comp = def.component;
     if (existing?.kind === "element" && existing.typeName === node2.typeName) {
-      updateElement(existing, node2, parentCtx);
+      updateElement(existing, node2, parentCtx, isEqual);
       return existing;
     }
     if (!accepts(host, comp.kind)) {
@@ -6378,6 +7113,7 @@ function createReconciler(library, base, options = {}) {
       ctx: void 0,
       slots,
       registered: [],
+      failed: true,
       alive: false
     };
     m.ctx = bindContext(parentCtx, slots);
@@ -6386,20 +7122,22 @@ function createReconciler(library, base, options = {}) {
       componentId: node2.componentId,
       partial: node2.partial
     };
+    byNode.set(node2, m);
     const props = node2.props;
     withBoundary(m.typeName, () => {
       m.instance = comp.create(m.ctx, props);
       m.alive = true;
       liveCount++;
-      m.placed = place(m, host);
+      m.placed = place2(m, host);
       register(m);
       comp.update(m.instance, props, m.ctx, {});
       m.props = props;
+      m.failed = false;
     }, (failure) => setRenderError(m, failure));
     if (m.alive) mountOwnChildren(m);
     return m;
   }
-  function updateElement(m, node2, parentCtx) {
+  function updateElement(m, node2, parentCtx, isEqual) {
     bindContext(parentCtx, m.slots, m.ctx);
     m.ctx.element = {
       statementId: node2.statementId,
@@ -6407,37 +7145,45 @@ function createReconciler(library, base, options = {}) {
       partial: node2.partial
     };
     m.node = node2;
+    byNode.set(node2, m);
     if (!m.alive) {
       withBoundary(m.typeName, () => {
         m.instance = m.comp.create(m.ctx, node2.props);
         m.alive = true;
         liveCount++;
-        m.placed = place(m, currentHostOf(m));
+        m.placed = place2(m, currentHostOf(m));
         register(m);
         m.comp.update(m.instance, node2.props, m.ctx, {});
         m.props = node2.props;
+        m.failed = false;
       }, (failure) => setRenderError(m, failure));
       if (m.alive) mountOwnChildren(m);
       return;
     }
     const streaming = parentCtx.view.isStreaming;
-    if (!(rendersSame(m.props, node2.props) && m.streaming === streaming && !m.comp.updateAlways)) withBoundary(m.typeName, () => {
-      m.comp.update(m.instance, node2.props, m.ctx, m.props);
-      m.props = node2.props;
-      m.streaming = streaming;
-    }, (failure) => setRenderError(m, failure));
-    mountOwnChildren(m);
+    const equal = isEqual && !m.failed || rendersSame(m.props, node2.props);
+    if (!equal || m.streaming !== streaming || m.comp.updateAlways) {
+      m.failed = true;
+      withBoundary(m.typeName, () => {
+        m.comp.update(m.instance, node2.props, m.ctx, m.props);
+        m.props = node2.props;
+        m.streaming = streaming;
+        m.failed = false;
+      }, (failure) => setRenderError(m, failure));
+    } else m.props = node2.props;
+    mountOwnChildren(m, equal);
   }
   const hostOf = /* @__PURE__ */ new WeakMap();
   function currentHostOf(m) {
     return hostOf.get(m);
   }
-  function mountOwnChildren(m) {
+  function mountOwnChildren(m, isEqual = false) {
     const { comp } = m;
     if (!comp.childHost || !m.alive) return;
     const childHost = comp.childHost(m.instance);
     const overrides = comp.childContext?.(m.instance, m.ctx);
-    reconcileSlot(m.slots, m.props.children, childHost, deriveContext(m.ctx, overrides));
+    const ctx = deriveContext(m.ctx, overrides);
+    reconcileSlot(m.slots, m.props.children, childHost, ctx, isEqual);
   }
   function accepts(host, kind) {
     if (kind === host.layer) return true;
@@ -6446,7 +7192,7 @@ function createReconciler(library, base, options = {}) {
   function nodeOf(m) {
     return m.comp.node ? m.comp.node(m.instance) : m.instance;
   }
-  function place(m, host) {
+  function place2(m, host) {
     hostOf.set(m, host);
     const node2 = nodeOf(m);
     if (host.layer === "object3d") {
@@ -6570,6 +7316,10 @@ function createReconciler(library, base, options = {}) {
       for (const slot2 of rootSlots.values()) for (const entry of slot2.order) if (entry.kind === "element") disposeMounted(entry);
       else unplace(entry);
       rootSlots.clear();
+    },
+    find(node2) {
+      const m = byNode.get(node2);
+      return m?.alive ? m : void 0;
     },
     instanceCount: () => liveCount
   };
@@ -6807,6 +7557,204 @@ function createMaterialCache() {
     }
   };
 }
+var SMALLEST_PX = 20;
+var FOLLOW_MS = 500;
+var SYNC_MS = 200;
+function createPartKeys(partsNow) {
+  const figures = /* @__PURE__ */ new Map();
+  let synced = -Infinity;
+  let waiting = null;
+  function sync() {
+    if (waiting !== null) clearTimeout(waiting);
+    waiting = null;
+    const parts = partsNow();
+    if (!parts) return;
+    synced = performance.now();
+    const byFigure = /* @__PURE__ */ new Map();
+    for (const part of parts) byFigure.set(part.figure, [...byFigure.get(part.figure) ?? [], part]);
+    for (const [figure2, keys] of figures) if (!byFigure.has(figure2)) close(figure2, keys);
+    for (const [figure2, own] of byFigure) update(figure2, own);
+  }
+  function open(figure2) {
+    const root = figure2.element.ownerDocument.createElement("div");
+    root.className = "oui3-part-keys";
+    root.setAttribute("role", "group");
+    figure2.element.append(root);
+    let followed = -Infinity;
+    const keys = {
+      root,
+      entries: [],
+      current: null,
+      stop: figure2.onRender(() => {
+        const now2 = performance.now();
+        if (!hasFocus(keys) && now2 - followed < FOLLOW_MS) return;
+        followed = now2;
+        for (const entry of keys.entries) place(entry);
+      })
+    };
+    root.addEventListener("keydown", (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const at = keys.entries.findIndex(({ button }) => button === e.target);
+      const next = at < 0 ? void 0 : neighbour(keys.entries, at, e.key);
+      if (next === void 0) return;
+      e.preventDefault();
+      reach(keys, next);
+      next?.button.focus();
+    });
+    root.addEventListener("focusin", (e) => {
+      const entry = keys.entries.find(({ button }) => button === e.target);
+      if (entry) reach(keys, entry);
+      for (const each of keys.entries) place(each);
+    });
+    figures.set(figure2, keys);
+    return keys;
+  }
+  function close(figure2, keys) {
+    keys.stop();
+    keys.root.remove();
+    figures.delete(figure2);
+  }
+  function update(figure2, parts) {
+    const keys = figures.get(figure2) ?? open(figure2);
+    const old = new Map(keys.entries.map((entry) => [entry.part.key, entry]));
+    const focused = keys.entries.findIndex(({ button }) => button === activeIn(keys.root));
+    const title = figure2.element.parentElement?.querySelector(".oui3-figure-title")?.textContent;
+    setAttribute(keys.root, "aria-label", title || "3D figure");
+    const names = /* @__PURE__ */ new Map();
+    for (const { name } of parts) names.set(name, (names.get(name) ?? 0) + 1);
+    const copies = /* @__PURE__ */ new Map();
+    keys.entries = parts.map((part) => {
+      const entry = old.get(part.key) ?? {
+        part,
+        button: createButton(keys)
+      };
+      old.delete(part.key);
+      entry.part = part;
+      const nth = (copies.get(part.name) ?? 0) + 1;
+      copies.set(part.name, nth);
+      const words = names.get(part.name) === 1 ? part.name : `${part.name} ${nth}`;
+      const label2 = part.near && part.near !== title ? `${words}, ${part.near}` : words;
+      setAttribute(entry.button, "aria-label", label2);
+      setAttribute(entry.button, "aria-disabled", String(part.disabled));
+      return entry;
+    });
+    for (const [i, { button }] of keys.entries.entries()) if (keys.root.children[i] !== button) keys.root.insertBefore(button, keys.root.children[i] ?? null);
+    for (const { button } of old.values()) button.remove();
+    const current = keys.entries.find(({ part }) => part.key === keys.current);
+    const beside = keys.entries[Math.min(Math.max(focused, 0), keys.entries.length - 1)];
+    reach(keys, current ?? beside ?? null);
+    if (focused >= 0 && !hasFocus(keys)) beside?.button.focus();
+  }
+  function createButton(keys) {
+    const button = keys.root.ownerDocument.createElement("button");
+    button.type = "button";
+    button.className = "oui3-part-key";
+    button.addEventListener("click", (e) => {
+      e.stopPropagation();
+      keys.entries.find((one) => one.button === button)?.part.press();
+    });
+    return button;
+  }
+  return {
+    changed() {
+      const isUsed = [...figures.values()].some(hasFocus);
+      const wait = synced + SYNC_MS - performance.now();
+      if (isUsed || wait <= 0) sync();
+      else waiting ??= setTimeout(sync, wait);
+    },
+    dispose() {
+      if (waiting !== null) clearTimeout(waiting);
+      for (const [figure2, keys] of figures) close(figure2, keys);
+    }
+  };
+}
+function activeIn(root) {
+  return root.getRootNode().activeElement;
+}
+var hasFocus = (keys) => keys.root.contains(activeIn(keys.root));
+function setAttribute(el, name, value) {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+function reach(keys, entry) {
+  keys.current = entry?.part.key ?? null;
+  for (const each of keys.entries) {
+    const tabIndex = each === entry ? 0 : -1;
+    if (each.button.tabIndex !== tabIndex) each.button.tabIndex = tabIndex;
+  }
+}
+var box = new THREE.Box3();
+var corner = new THREE.Vector3();
+function rectOf({ figure: figure2, object: object2 }) {
+  const { width, height } = figure2.size();
+  box.setFromObject(object2);
+  if (box.isEmpty() || !(width > 0) || !(height > 0)) return null;
+  let [left, top, right, bottom] = [
+    Infinity,
+    Infinity,
+    -Infinity,
+    -Infinity
+  ];
+  for (let i = 0; i < 8; i++) {
+    corner.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z);
+    corner.project(figure2.camera);
+    if (corner.z > 1) return null;
+    const [x, y] = [(corner.x + 1) / 2 * width, (1 - corner.y) / 2 * height];
+    [left, right] = [Math.min(left, x), Math.max(right, x)];
+    [top, bottom] = [Math.min(top, y), Math.max(bottom, y)];
+  }
+  [left, right] = [Math.max(2, left), Math.min(width - 2, right)];
+  [top, bottom] = [Math.max(2, top), Math.min(height - 2, bottom)];
+  const w = Math.max(SMALLEST_PX, right - left);
+  const h = Math.max(SMALLEST_PX, bottom - top);
+  return {
+    left: (left + right - w) / 2,
+    top: (top + bottom - h) / 2,
+    width: w,
+    height: h
+  };
+}
+function place({ part, button }) {
+  const rect = rectOf(part);
+  if (!rect) return;
+  const { style } = button;
+  style.transform = `translate(${rect.left.toFixed(1)}px, ${rect.top.toFixed(1)}px)`;
+  style.width = `${rect.width.toFixed(1)}px`;
+  style.height = `${rect.height.toFixed(1)}px`;
+}
+var DIRECTIONS = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1]
+};
+function neighbour(entries, at, key) {
+  if (key === "Home") return entries[0];
+  if (key === "End") return entries.at(-1);
+  const direction = DIRECTIONS[key];
+  if (!direction) return void 0;
+  const [dx, dy] = direction;
+  const centres = entries.map(({ part }) => {
+    const rect = rectOf(part);
+    return rect && {
+      x: rect.left + rect.width / 2,
+      y: rect.top + rect.height / 2
+    };
+  });
+  const from = centres[at];
+  if (!from) return entries[at + (dx + dy)] ?? entries[at];
+  let best = null;
+  let least = Infinity;
+  centres.forEach((to, i) => {
+    if (!to || i === at) return;
+    const [x, y] = [to.x - from.x, to.y - from.y];
+    const ahead = x * dx + y * dy;
+    const aside = Math.abs(x * dy) + Math.abs(y * dx);
+    if (ahead <= 1 || aside > ahead * 1.75) return;
+    const far = ahead + aside * 2;
+    if (far < least) [best, least] = [entries[i], far];
+  });
+  return best ?? entries[at];
+}
 var css = [
   '/*\n * threejs-lang theme: one look across the scene and UI libraries, taken from Clicky\'s lessons —\n * warm grid paper, a hand-drawn font, soft pastel tones.\n *\n * Everything is a CSS variable on `.openui-three-root`, so a host re-themes by overriding them:\n *   .openui-three-root { --oui3-ink: #102030; --oui3-bg: transparent; }\n * `--oui3-bg` is the page background; keeping it a variable keeps a future see-through overlay\n * mode possible. Classes are prefixed `oui3-`.\n */\n.openui-three-root {\n  --oui3-bg: #f4efe4;\n  --oui3-paper: #fbf8f1;\n  --oui3-ink: #2b2a28;\n  --oui3-ink-soft: #6b665d;\n  --oui3-grid: rgba(80, 110, 140, 0.12);\n  --oui3-font-hand: "Patrick Hand", "Comic Neue", "Segoe Print", cursive;\n  --oui3-font-ui: var(--oui3-font-hand);\n  --oui3-sky: #7fb7e6;\n  --oui3-mint: #7fcfa8;\n  --oui3-peach: #f4a97f;\n  --oui3-lilac: #b9a3e3;\n  --oui3-lemon: #f3d36b;\n  --oui3-red: #e07a6c;\n  --oui3-radius: 10px;\n  --oui3-gap: 12px;\n  --oui3-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 6px 18px rgba(60, 50, 30, 0.1);\n\n  box-sizing: border-box;\n  background: var(--oui3-bg);\n  color: var(--oui3-ink);\n  font-family: var(--oui3-font-ui);\n  font-size: 17px;\n  line-height: 1.35;\n  padding: var(--oui3-gap);\n  position: relative;\n}\n.openui-three-root *,\n.openui-three-root *::before,\n.openui-three-root *::after {\n  box-sizing: border-box;\n}\n\n/* The grid paper pattern, shared by Paper, Figure title bars and Cards. */\n.oui3-grid-paper {\n  background-color: var(--oui3-paper);\n  background-image:\n    linear-gradient(var(--oui3-grid) 1px, transparent 1px),\n    linear-gradient(90deg, var(--oui3-grid) 1px, transparent 1px);\n  background-size: 18px 18px;\n}\n\n/* Interactions are disabled while the reply is still streaming. */\n.oui3-streaming .oui3-interactive {\n  pointer-events: none;\n}\n\n/* ── Figure: a title bar and a viewport the shared WebGL canvas paints into ── */\n.oui3-figure {\n  margin: 0;\n  border-radius: var(--oui3-radius);\n  border: 1.5px solid var(--oui3-ink);\n  overflow: hidden;\n  background: transparent;\n}\n.oui3-figure-title {\n  padding: 6px 12px;\n  font-size: 15px;\n  letter-spacing: 0.02em;\n  border-bottom: 1.5px solid var(--oui3-ink);\n}\n.oui3-figure-viewport {\n  position: relative;\n  width: 100%;\n  /* The canvas shows through: keep the box transparent. */\n  background: transparent;\n  touch-action: none;\n  cursor: grab;\n}\n.oui3-figure-labels > * {\n  /* Floating UI inside a Figure stays clickable even though the layer itself is click-through. */\n  pointer-events: auto;\n}\n\n/* ── Label: dot on the part, leader line, tag outside the object ── */\n.oui3-label {\n  position: absolute;\n  width: 0;\n  height: 0;\n  pointer-events: none;\n}\n.oui3-label-dot {\n  position: absolute;\n  left: -4.5px;\n  top: -4.5px;\n  width: 9px;\n  height: 9px;\n  border-radius: 50%;\n  background: var(--oui3-paper);\n  border: 2px solid var(--oui3-ink);\n  box-shadow:\n    0 0 0 1.5px var(--oui3-paper),\n    0 1px 4px rgba(0, 0, 0, 0.25);\n}\n.oui3-label-line {\n  position: absolute;\n  left: 0;\n  top: 0;\n  width: 1px;\n  height: 1px;\n  overflow: visible;\n  filter: drop-shadow(0 0 1.2px var(--oui3-paper)) drop-shadow(0 0 0.9px var(--oui3-paper));\n}\n.oui3-label-line line {\n  stroke: var(--oui3-ink);\n  stroke-width: 1.75;\n  stroke-linecap: round;\n}\n.oui3-label-tag {\n  position: absolute;\n  white-space: nowrap;\n  font-family: var(--oui3-font-hand);\n  font-size: 16px;\n  line-height: 1.2;\n  color: var(--oui3-ink);\n  padding: 2px 10px;\n  background: var(--oui3-paper);\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 6px;\n  box-shadow:\n    0 2px 0 rgba(43, 42, 40, 0.14),\n    0 4px 10px rgba(43, 42, 40, 0.1);\n}\n/* A toned tag: a poster callout pill with a bold coloured left accent stripe. */\n.oui3-label-tag[data-tone] {\n  background: color-mix(in srgb, var(--oui3-label-tone) 30%, var(--oui3-paper));\n  border: 1.5px solid var(--oui3-ink);\n  border-left: 5px solid color-mix(in srgb, var(--oui3-label-tone) 88%, var(--oui3-ink));\n  padding: 2px 10px 2px 9px;\n  border-radius: 6px;\n}\n.oui3-label-tag[data-tone="sky"] {\n  --oui3-label-tone: var(--oui3-sky);\n}\n.oui3-label-tag[data-tone="mint"] {\n  --oui3-label-tone: var(--oui3-mint);\n}\n.oui3-label-tag[data-tone="peach"] {\n  --oui3-label-tone: var(--oui3-peach);\n}\n.oui3-label-tag[data-tone="lilac"] {\n  --oui3-label-tone: var(--oui3-lilac);\n}\n.oui3-label-tag[data-tone="lemon"] {\n  --oui3-label-tone: var(--oui3-lemon);\n}\n',
   `/*
@@ -7013,7 +7961,7 @@ var css = [
   color: var(--oui3-ink);
 }
 `,
-  '/*\n * UI library styles: Stack, Card, Text, Tag, Metric, Button, Table, Form, Input, Select,\n * Slider, Toggle and Tabs (src/ui/*.ts). Injected after theme.css by injectTheme.ts.\n *\n * The look is Clicky\'s: warm grid paper, the hand-drawn font, soft pastels and 1.5px ink\n * borders. Only theme variables from theme.css are used, so a host re-themes everything by\n * overriding them on `.openui-three-root`. Classes are prefixed `oui3-`; every control also\n * carries `oui3-interactive`, which theme.css makes click-through while the reply streams.\n */\n\n/* ── Layout: Stack ── */\n.oui3-stack {\n  display: flex;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-stack--column {\n  flex-direction: column;\n}\n.oui3-stack--row {\n  flex-direction: row;\n  flex-wrap: wrap;\n  align-items: flex-start;\n}\n.oui3-stack--row > * {\n  flex: 1 1 0;\n  min-width: 0;\n}\n\n/* ── Card ── */\n.oui3-card {\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  box-shadow: var(--oui3-shadow);\n  padding: var(--oui3-gap);\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-card-title {\n  margin: 0;\n  font-family: var(--oui3-font-hand);\n  font-size: 20px;\n  font-weight: normal;\n  line-height: 1.2;\n}\n.oui3-card-body {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n}\n.oui3-card-body:empty {\n  display: none;\n}\n\n/* ── Text, Tag, Metric ── */\n.oui3-text {\n  margin: 0;\n  white-space: pre-wrap;\n}\n.oui3-text--heading {\n  font-size: 24px;\n  line-height: 1.2;\n}\n.oui3-tag {\n  display: inline-block;\n  align-self: flex-start;\n  padding: 0 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  font-size: 14px;\n  line-height: 1.6;\n  background: var(--oui3-paper);\n}\n.oui3-tag--green {\n  background: color-mix(in srgb, var(--oui3-mint) 45%, var(--oui3-paper));\n}\n.oui3-tag--red {\n  background: color-mix(in srgb, var(--oui3-red) 35%, var(--oui3-paper));\n}\n.oui3-tag--gray {\n  color: var(--oui3-ink-soft);\n}\n.oui3-metric {\n  display: flex;\n  flex-direction: column;\n  padding: 8px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-lemon) 25%, var(--oui3-paper));\n}\n.oui3-metric-label {\n  color: var(--oui3-ink-soft);\n  font-size: 14px;\n}\n.oui3-metric-value {\n  font-size: 28px;\n  line-height: 1.1;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ── Buttons ── */\n.oui3-button-group {\n  display: inline-flex;\n  align-self: flex-start;\n  gap: 6px;\n}\n.oui3-button {\n  font: inherit;\n  color: var(--oui3-ink);\n  padding: 4px 16px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-sky) 45%, var(--oui3-paper));\n  box-shadow: 0 2px 0 var(--oui3-ink);\n  cursor: pointer;\n  transition:\n    transform 80ms ease-out,\n    box-shadow 80ms ease-out;\n}\n.oui3-button--secondary {\n  background: var(--oui3-paper);\n}\n.oui3-button--icon {\n  padding: 4px 10px;\n}\n.oui3-button:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-sky) 65%, var(--oui3-paper));\n}\n.oui3-button--secondary:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-lemon) 35%, var(--oui3-paper));\n}\n.oui3-button:active:not(:disabled) {\n  transform: translateY(2px);\n  box-shadow: 0 0 0 var(--oui3-ink);\n}\n.oui3-button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.oui3-button:focus-visible,\n.oui3-input:focus-visible,\n.oui3-select:focus-visible,\n.oui3-slider:focus-visible,\n.oui3-tab:focus-visible,\n.oui3-toggle-input:focus-visible ~ .oui3-toggle-track {\n  outline: 2px dashed var(--oui3-ink);\n  outline-offset: 2px;\n}\n\n/* ── Table ── */\n.oui3-table-wrap {\n  overflow-x: auto;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-variant-numeric: tabular-nums;\n}\n.oui3-table th,\n.oui3-table td {\n  padding: 4px 12px;\n  text-align: left;\n  vertical-align: top;\n}\n.oui3-table th {\n  font-weight: normal;\n  border-bottom: 1.5px solid var(--oui3-ink);\n  background: color-mix(in srgb, var(--oui3-lilac) 25%, var(--oui3-paper));\n}\n.oui3-table tbody tr + tr td {\n  border-top: 1px dashed color-mix(in srgb, var(--oui3-ink) 30%, transparent);\n}\n\n/* ── Form and fields ── */\n.oui3-form {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  margin: 0;\n}\n.oui3-field {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.oui3-field-label {\n  color: var(--oui3-ink-soft);\n  font-size: 15px;\n}\n.oui3-input,\n.oui3-select {\n  font: inherit;\n  color: var(--oui3-ink);\n  width: 100%;\n  padding: 4px 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-input::placeholder {\n  color: var(--oui3-ink-soft);\n}\n.oui3-input:disabled,\n.oui3-select:disabled,\n.oui3-slider:disabled,\n.oui3-toggle-input:disabled ~ .oui3-toggle-track,\n.oui3-tab:disabled {\n  opacity: 0.55;\n}\n.oui3-invalid {\n  border-color: var(--oui3-red);\n  background: color-mix(in srgb, var(--oui3-red) 10%, var(--oui3-paper));\n}\n.oui3-field-error {\n  display: block;\n  color: var(--oui3-red);\n  font-size: 14px;\n}\n.oui3-field-error[hidden] {\n  display: none;\n}\n\n/* Slider: the range, then its current value. */\n.oui3-slider-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.oui3-slider {\n  flex: 1;\n  accent-color: var(--oui3-sky);\n}\n.oui3-slider-value {\n  min-width: 3ch;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n\n/* Toggle: a hidden checkbox driving a drawn switch. */\n.oui3-toggle {\n  flex-direction: row;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n}\n.oui3-toggle-input {\n  position: absolute;\n  opacity: 0;\n  width: 1px;\n  height: 1px;\n}\n.oui3-toggle-track {\n  position: relative;\n  flex: none;\n  width: 40px;\n  height: 22px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  background: var(--oui3-paper);\n  transition: background 120ms ease-out;\n}\n.oui3-toggle-track::after {\n  content: "";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  border: 1.5px solid var(--oui3-ink);\n  background: var(--oui3-paper);\n  transition: transform 120ms ease-out;\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track {\n  background: var(--oui3-mint);\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  transform: translateX(18px);\n}\n.oui3-toggle .oui3-field-label {\n  color: var(--oui3-ink);\n}\n/* An item of a list: a box with a tick. */\n.oui3-toggle--item .oui3-toggle-track {\n  width: 22px;\n  border-radius: 7px;\n}\n.oui3-toggle--item .oui3-toggle-track::after,\n.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  top: 2px;\n  left: 6px;\n  width: 6px;\n  height: 11px;\n  border: solid var(--oui3-ink);\n  border-width: 0 2.5px 2.5px 0;\n  border-radius: 1px;\n  background: none;\n  transform: rotate(42deg);\n  opacity: 0;\n}\n.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  opacity: 1;\n}\n\n/* ── Tabs ── */\n.oui3-tabs {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n}\n.oui3-tab-bar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  padding-left: 8px;\n}\n.oui3-tab {\n  font: inherit;\n  color: var(--oui3-ink-soft);\n  padding: 2px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-bottom: none;\n  border-radius: var(--oui3-radius) var(--oui3-radius) 0 0;\n  background: color-mix(in srgb, var(--oui3-ink) 6%, var(--oui3-paper));\n  cursor: pointer;\n}\n.oui3-tab--active {\n  color: var(--oui3-ink);\n  background: var(--oui3-paper);\n  position: relative;\n  top: 1.5px;\n}\n.oui3-tab-panel {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  padding: var(--oui3-gap);\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .oui3-button,\n  .oui3-toggle-track,\n  .oui3-toggle-track::after {\n    transition: none;\n  }\n}\n'
+  '/*\n * UI library styles: Stack, Card, Text, Tag, Metric, Button, Table, Form, Input, Select,\n * Slider, Toggle and Tabs (src/ui/*.ts). Injected after theme.css by injectTheme.ts.\n *\n * The look is Clicky\'s: warm grid paper, the hand-drawn font, soft pastels and 1.5px ink\n * borders. Only theme variables from theme.css are used, so a host re-themes everything by\n * overriding them on `.openui-three-root`. Classes are prefixed `oui3-`; every control also\n * carries `oui3-interactive`, which theme.css makes click-through while the reply streams.\n */\n\n/* ── Layout: Stack ── */\n.oui3-stack {\n  display: flex;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-stack--column {\n  flex-direction: column;\n}\n.oui3-stack--row {\n  flex-direction: row;\n  flex-wrap: wrap;\n  align-items: flex-start;\n}\n.oui3-stack--row > * {\n  flex: 1 1 0;\n  min-width: 0;\n}\n\n/* ── Card ── */\n.oui3-card {\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  box-shadow: var(--oui3-shadow);\n  padding: var(--oui3-gap);\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  min-width: 0;\n}\n.oui3-card-title {\n  margin: 0;\n  font-family: var(--oui3-font-hand);\n  font-size: 20px;\n  font-weight: normal;\n  line-height: 1.2;\n}\n.oui3-card-body {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n}\n.oui3-card-body:empty {\n  display: none;\n}\n\n/* ── Text, Tag, Metric ── */\n.oui3-text {\n  margin: 0;\n  white-space: pre-wrap;\n}\n.oui3-text--heading {\n  font-size: 24px;\n  line-height: 1.2;\n}\n.oui3-tag {\n  display: inline-block;\n  align-self: flex-start;\n  padding: 0 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  font-size: 14px;\n  line-height: 1.6;\n  background: var(--oui3-paper);\n}\n.oui3-tag--green {\n  background: color-mix(in srgb, var(--oui3-mint) 45%, var(--oui3-paper));\n}\n.oui3-tag--red {\n  background: color-mix(in srgb, var(--oui3-red) 35%, var(--oui3-paper));\n}\n.oui3-tag--gray {\n  color: var(--oui3-ink-soft);\n}\n.oui3-metric {\n  display: flex;\n  flex-direction: column;\n  padding: 8px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-lemon) 25%, var(--oui3-paper));\n}\n.oui3-metric-label {\n  color: var(--oui3-ink-soft);\n  font-size: 14px;\n}\n.oui3-metric-value {\n  font-size: 28px;\n  line-height: 1.1;\n  font-variant-numeric: tabular-nums;\n}\n\n/* ── Buttons ── */\n.oui3-button-group {\n  display: inline-flex;\n  align-self: flex-start;\n  gap: 6px;\n}\n.oui3-button {\n  font: inherit;\n  color: var(--oui3-ink);\n  padding: 4px 16px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: color-mix(in srgb, var(--oui3-sky) 45%, var(--oui3-paper));\n  box-shadow: 0 2px 0 var(--oui3-ink);\n  cursor: pointer;\n  transition:\n    transform 80ms ease-out,\n    box-shadow 80ms ease-out;\n}\n.oui3-button--secondary {\n  background: var(--oui3-paper);\n}\n.oui3-button--icon {\n  padding: 4px 10px;\n}\n.oui3-button:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-sky) 65%, var(--oui3-paper));\n}\n.oui3-button--secondary:hover:not(:disabled) {\n  background: color-mix(in srgb, var(--oui3-lemon) 35%, var(--oui3-paper));\n}\n.oui3-button:active:not(:disabled) {\n  transform: translateY(2px);\n  box-shadow: 0 0 0 var(--oui3-ink);\n}\n.oui3-button:disabled {\n  opacity: 0.55;\n  cursor: default;\n}\n.oui3-button:focus-visible,\n.oui3-input:focus-visible,\n.oui3-select:focus-visible,\n.oui3-slider:focus-visible,\n.oui3-tab:focus-visible,\n.oui3-toggle-input:focus-visible ~ .oui3-toggle-track {\n  outline: 2px dashed var(--oui3-ink);\n  outline-offset: 2px;\n}\n\n/* ── Table ── */\n.oui3-table-wrap {\n  overflow-x: auto;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-table {\n  width: 100%;\n  border-collapse: collapse;\n  font-variant-numeric: tabular-nums;\n}\n.oui3-table th,\n.oui3-table td {\n  padding: 4px 12px;\n  text-align: left;\n  vertical-align: top;\n}\n.oui3-table th {\n  font-weight: normal;\n  border-bottom: 1.5px solid var(--oui3-ink);\n  background: color-mix(in srgb, var(--oui3-lilac) 25%, var(--oui3-paper));\n}\n.oui3-table tbody tr + tr td {\n  border-top: 1px dashed color-mix(in srgb, var(--oui3-ink) 30%, transparent);\n}\n\n/* ── Form and fields ── */\n.oui3-form {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  margin: 0;\n}\n.oui3-field {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n  min-width: 0;\n}\n.oui3-field-label {\n  color: var(--oui3-ink-soft);\n  font-size: 15px;\n}\n.oui3-input,\n.oui3-select {\n  font: inherit;\n  color: var(--oui3-ink);\n  width: 100%;\n  padding: 4px 10px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n.oui3-input::placeholder {\n  color: var(--oui3-ink-soft);\n}\n.oui3-input:disabled,\n.oui3-select:disabled,\n.oui3-slider:disabled,\n.oui3-toggle-input:disabled ~ .oui3-toggle-track,\n.oui3-tab:disabled {\n  opacity: 0.55;\n}\n.oui3-invalid {\n  border-color: var(--oui3-red);\n  background: color-mix(in srgb, var(--oui3-red) 10%, var(--oui3-paper));\n}\n.oui3-field-error {\n  display: block;\n  color: var(--oui3-red);\n  font-size: 14px;\n}\n.oui3-field-error[hidden] {\n  display: none;\n}\n\n/* Slider: the range, then its current value. */\n.oui3-slider-row {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n}\n.oui3-slider {\n  flex: 1;\n  accent-color: var(--oui3-sky);\n}\n.oui3-slider-value {\n  min-width: 3ch;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n}\n\n/* Toggle: a hidden checkbox driving a drawn switch. */\n.oui3-toggle {\n  flex-direction: row;\n  align-items: center;\n  gap: 10px;\n  cursor: pointer;\n}\n.oui3-toggle-input {\n  position: absolute;\n  opacity: 0;\n  width: 1px;\n  height: 1px;\n}\n.oui3-toggle-track {\n  position: relative;\n  flex: none;\n  width: 40px;\n  height: 22px;\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: 999px;\n  background: var(--oui3-paper);\n  transition: background 120ms ease-out;\n}\n.oui3-toggle-track::after {\n  content: "";\n  position: absolute;\n  top: 2px;\n  left: 2px;\n  width: 15px;\n  height: 15px;\n  border-radius: 50%;\n  border: 1.5px solid var(--oui3-ink);\n  background: var(--oui3-paper);\n  transition: transform 120ms ease-out;\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track {\n  background: var(--oui3-mint);\n}\n.oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  transform: translateX(18px);\n}\n.oui3-toggle .oui3-field-label {\n  color: var(--oui3-ink);\n}\n/* An item of a list: a box with a tick. */\n.oui3-toggle--item .oui3-toggle-track {\n  width: 22px;\n  border-radius: 7px;\n}\n.oui3-toggle--item .oui3-toggle-track::after,\n.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  top: 2px;\n  left: 6px;\n  width: 6px;\n  height: 11px;\n  border: solid var(--oui3-ink);\n  border-width: 0 2.5px 2.5px 0;\n  border-radius: 1px;\n  background: none;\n  transform: rotate(42deg);\n  opacity: 0;\n}\n.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {\n  opacity: 1;\n}\n\n/* ── Tabs ── */\n.oui3-tabs {\n  display: flex;\n  flex-direction: column;\n  min-width: 0;\n}\n.oui3-tab-bar {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  padding-left: 8px;\n}\n.oui3-tab {\n  font: inherit;\n  color: var(--oui3-ink-soft);\n  padding: 2px 14px;\n  border: 1.5px solid var(--oui3-ink);\n  border-bottom: none;\n  border-radius: var(--oui3-radius) var(--oui3-radius) 0 0;\n  background: color-mix(in srgb, var(--oui3-ink) 6%, var(--oui3-paper));\n  cursor: pointer;\n}\n.oui3-tab--active {\n  color: var(--oui3-ink);\n  background: var(--oui3-paper);\n  position: relative;\n  top: 1.5px;\n}\n.oui3-tab-panel {\n  display: flex;\n  flex-direction: column;\n  gap: var(--oui3-gap);\n  padding: var(--oui3-gap);\n  border: 1.5px solid var(--oui3-ink);\n  border-radius: var(--oui3-radius);\n  background: var(--oui3-paper);\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .oui3-button,\n  .oui3-toggle-track,\n  .oui3-toggle-track::after {\n    transition: none;\n  }\n}\n\n/* ─── 3D parts for the keyboard (scene/partKeys.ts) ─── */\n\n.oui3-part-keys {\n  position: absolute;\n  inset: 0;\n  overflow: hidden;\n  pointer-events: none;\n  z-index: calc(var(--oui3-canvas-z, 10) + 2);\n}\n.oui3-part-key {\n  position: absolute;\n  left: 0;\n  top: 0;\n  width: 20px;\n  height: 20px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  background: none;\n  opacity: 0;\n  pointer-events: none;\n}\n.oui3-part-key:focus-visible {\n  opacity: 1;\n  outline: none;\n  border-radius: 8px;\n  box-shadow:\n    0 0 0 2px var(--oui3-paper),\n    0 0 0 5px var(--oui3-ink);\n}\n.oui3-part-key[aria-disabled="true"]:focus-visible {\n  box-shadow:\n    0 0 0 2px var(--oui3-paper),\n    0 0 0 4px color-mix(in srgb, var(--oui3-ink) 45%, transparent);\n}\n'
 ].join("\n");
 var DEFAULT_FONT_URL = "https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap";
 var STYLE_ATTR = "data-openui-three-theme";
@@ -7035,6 +7983,62 @@ function injectTheme(doc, options = {}) {
     head.appendChild(link);
   }
 }
+var LATE = [
+  "click",
+  "keydown",
+  "beforeinput",
+  "input",
+  "change"
+];
+function createLock(root, redraw) {
+  const closed = /* @__PURE__ */ new Set();
+  let giveBack = null;
+  const stop2 = (e) => {
+    e.stopImmediatePropagation();
+    if (e.cancelable) e.preventDefault();
+  };
+  function shut() {
+    const active = root.getRootNode().activeElement;
+    giveBack = active && root.contains(active) ? remember(active) : null;
+    for (const type of LATE) root.addEventListener(type, stop2, true);
+    root.setAttribute("inert", "");
+    root.setAttribute("aria-busy", "true");
+    if (giveBack) active.blur();
+  }
+  function open() {
+    for (const type of LATE) root.removeEventListener(type, stop2, true);
+    root.removeAttribute("inert");
+    root.removeAttribute("aria-busy");
+    redraw();
+    giveBack?.();
+    giveBack = null;
+  }
+  return {
+    close() {
+      const mine = /* @__PURE__ */ Symbol("lock");
+      if (closed.size === 0) shut();
+      closed.add(mine);
+      return () => {
+        if (closed.delete(mine) && closed.size === 0) open();
+      };
+    },
+    openAll() {
+      if (closed.size === 0) return;
+      closed.clear();
+      open();
+    }
+  };
+}
+function remember(field) {
+  const { selectionStart, selectionEnd } = field;
+  return () => {
+    const doc = field.ownerDocument;
+    if (!field.isConnected || doc.activeElement && doc.activeElement !== doc.body) return;
+    field.focus({ preventScroll: true });
+    if (selectionStart == null) return;
+    field.setSelectionRange(selectionStart, selectionEnd);
+  };
+}
 function createRenderer(container, options) {
   const opts = options;
   const runtime = createRendererRuntime({
@@ -7042,8 +8046,7 @@ function createRenderer(container, options) {
     initialState: () => opts.initialState,
     toolProvider: () => opts.toolProvider,
     callbacks: () => ({
-      onAction: opts.onAction,
-      onStateUpdate: opts.onStateUpdate,
+      ...desk.handlers,
       onError: opts.onError,
       onParseResult: opts.onParseResult
     })
@@ -7070,9 +8073,12 @@ function createRenderer(container, options) {
     loop,
     sharedRenderer: () => shared2 ??= acquireSharedRenderer(opts.gpu),
     parts: createPartRegistry(),
+    acting: (origin, act) => desk.acting(origin, act),
     resolveImage: opts.resolveImage,
     enterAnimation: opts.enterAnimation
   };
+  const partKeys = createPartKeys(() => base.view.isStreaming ? null : desk.walk().controls.flatMap(toPartKey));
+  const lock = createLock(root, () => render2());
   const reconciler = createReconciler(opts.library, base, { setRenderError: (owner, failure) => runtime.setRenderError(owner, failure) });
   let text2 = null;
   let streaming = false;
@@ -7080,6 +8086,7 @@ function createRenderer(container, options) {
   let mounted = false;
   let disposed = false;
   let scheduled = false;
+  let drawn = null;
   function render2() {
     if (disposed || !hasInputs) return;
     let out = runtime.render(text2, streaming);
@@ -7098,7 +8105,58 @@ function createRenderer(container, options) {
     base.view = view;
     root.classList.toggle("oui3-streaming", view.isStreaming);
     reconciler.render(tree, host);
+    drawn = tree;
     loop.invalidate();
+    if (shared2 && !view.isStreaming) partKeys.changed();
+  }
+  const desk = createControlDesk({
+    settle() {
+      if (disposed || !mounted || text2 === null) throw new ControlError("unavailable", "No program is running");
+      if (streaming || base.view.isStreaming) throw new ControlError("unavailable", "The reply is still streaming");
+      if (runtime.render(text2, false).tree.root !== drawn) render2();
+    },
+    now() {
+      const { view, tree } = runtime.render(text2, streaming);
+      return {
+        view,
+        root: tree.root
+      };
+    },
+    parsed: () => runtime.getParseResult(),
+    openTab: (el) => reconciler.find(el)?.instance?.local,
+    setTab(el, _path, value) {
+      const tabs = reconciler.find(el)?.instance;
+      if (tabs) tabs.local = value;
+      drawn = null;
+    },
+    isWaiting({ el }) {
+      return !!reconciler.find(el)?.instance?.timeout;
+    },
+    passed(fields) {
+      for (const { el } of fields) reconciler.find(el)?.instance?.field?.clearError();
+    },
+    onAction: () => opts.onAction,
+    onStateUpdate: () => opts.onStateUpdate
+  });
+  function toPartKey(part) {
+    const shown = part.kind === "part" ? reconciler.find(part.repeat ?? part.el) : void 0;
+    if (!shown?.ctx.figure || part.blocked?.code === "hidden") return [];
+    const object2 = shown.comp.node?.(shown.instance) ?? shown.instance;
+    if (!(object2 instanceof THREE.Object3D)) return [];
+    const words = part.el.props.options?.name;
+    return [{
+      key: part.path,
+      figure: shown.ctx.figure,
+      object: object2,
+      name: part.name,
+      near: part.near(),
+      disabled: part.blocked !== void 0,
+      press() {
+        const now2 = desk.walk().controls.find((it) => it.path === part.path);
+        if (!now2 || now2.blocked || base.view.isStreaming) return;
+        base.view.triggerAction(String(words ?? ""), now2.form, now2.action);
+      }
+    }];
   }
   const unsubscribe = runtime.subscribe(() => {
     if (scheduled || disposed) return;
@@ -7117,19 +8175,28 @@ function createRenderer(container, options) {
     };
   }
   return {
-    async run(action2) {
+    get controls() {
+      return desk.controls;
+    },
+    get timers() {
+      return desk.timers;
+    },
+    use: desk.use,
+    lock: lock.close,
+    run: (action2) => desk.inTurn(async () => {
       const { reader: reader2, program } = running();
       if (streaming) throw new Error("The reply is still streaming");
       const plan = reader2.plan(action2, program, base.view);
-      await base.view.triggerAction("", void 0, plan);
+      await desk.acting("host", () => base.view.triggerAction("", void 0, plan));
       render2();
-    },
+    }),
     read(expression) {
       const { reader: reader2, program } = running();
       return reader2.read(expression, program, base.view);
     },
     update(nextText, isStreaming) {
       if (disposed) return;
+      if (nextText !== text2) lock.openAll();
       text2 = nextText;
       streaming = isStreaming;
       hasInputs = true;
@@ -7140,6 +8207,8 @@ function createRenderer(container, options) {
       disposed = true;
       unsubscribe();
       runtime.unmount();
+      lock.openAll();
+      partKeys.dispose();
       reconciler.dispose();
       stopFrameHook();
       base.materials.disposeAll();
@@ -7332,8 +8401,8 @@ function attachOutline(mesh, geometryKey, ctx) {
   return hull;
 }
 var DEFAULT_DIRECTION = new THREE.Vector3(0.55, 0.42, 1).normalize();
-function fitCamera(camera, box, aspect, margin = 1.25, lookFrom, options = {}) {
-  const fitBox = options.spinning ? sweptBox(box) : box;
+function fitCamera(camera, box2, aspect, margin = 1.25, lookFrom, options = {}) {
+  const fitBox = options.spinning ? sweptBox(box2) : box2;
   const target = fitBox.getCenter(new THREE.Vector3());
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
@@ -7363,14 +8432,14 @@ function fitCamera(camera, box, aspect, margin = 1.25, lookFrom, options = {}) {
     target
   };
 }
-function sweptBox(box) {
+function sweptBox(box2) {
   let r = 0;
-  for (const x of [box.min.x, box.max.x]) for (const z3 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z3));
-  return new THREE.Box3(new THREE.Vector3(-r, box.min.y, -r), new THREE.Vector3(r, box.max.y, r));
+  for (const x of [box2.min.x, box2.max.x]) for (const z3 of [box2.min.z, box2.max.z]) r = Math.max(r, Math.hypot(x, z3));
+  return new THREE.Box3(new THREE.Vector3(-r, box2.min.y, -r), new THREE.Vector3(r, box2.max.y, r));
 }
-function corners(box) {
+function corners(box2) {
   const out = [];
-  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z3 of [box.min.z, box.max.z]) out.push(new THREE.Vector3(x, y, z3));
+  for (const x of [box2.min.x, box2.max.x]) for (const y of [box2.min.y, box2.max.y]) for (const z3 of [box2.min.z, box2.max.z]) out.push(new THREE.Vector3(x, y, z3));
   return out;
 }
 function measureParts(root, ignoreRotation = true) {
@@ -7388,7 +8457,7 @@ function measureParts(root, ignoreRotation = true) {
   const rotation = root.rotation.clone();
   if (ignoreRotation) root.rotation.set(0, 0, 0);
   root.updateMatrixWorld(true);
-  const box = new THREE.Box3();
+  const box2 = new THREE.Box3();
   root.traverseVisible((obj) => {
     if (obj.userData.oui3NoBounds) return;
     const mesh = obj;
@@ -7396,12 +8465,12 @@ function measureParts(root, ignoreRotation = true) {
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
     const local = mesh.geometry.boundingBox;
     if (!local || local.isEmpty()) return;
-    box.union(local.clone().applyMatrix4(mesh.matrixWorld));
+    box2.union(local.clone().applyMatrix4(mesh.matrixWorld));
   });
   root.rotation.copy(rotation);
   for (const { obj, scale } of swapped) obj.scale.copy(scale);
   root.updateMatrixWorld(true);
-  return box;
+  return box2;
 }
 function measurePartCorners(root, ignoreRotation = true) {
   const swapped = [];
@@ -7455,10 +8524,10 @@ function applyExplode(group, amount) {
   const toLocal = new THREE.Matrix4().copy(group.matrixWorld).invert();
   const all = new THREE.Box3();
   const centres = children2.map((child) => {
-    const box = measureParts(child, false).applyMatrix4(toLocal);
-    if (box.isEmpty()) return null;
-    all.union(box);
-    return box.getCenter(new THREE.Vector3());
+    const box2 = measureParts(child, false).applyMatrix4(toLocal);
+    if (box2.isEmpty()) return null;
+    all.union(box2);
+    return box2.getCenter(new THREE.Vector3());
   });
   if (all.isEmpty()) return;
   const centre2 = all.getCenter(new THREE.Vector3());
@@ -7516,28 +8585,28 @@ function roundProfileCorners(outline, roundedIndices, bevel) {
   const rounded = new Set(roundedIndices);
   const out = [];
   for (let i = 0; i < outline.length; i++) {
-    const corner = outline[i];
+    const corner2 = outline[i];
     if (!rounded.has(i) || i === 0 || i === outline.length - 1) {
-      out.push([corner[0], corner[1]]);
+      out.push([corner2[0], corner2[1]]);
       continue;
     }
     const prev = outline[i - 1];
     const next = outline[i + 1];
-    const ax = prev[0] - corner[0];
-    const ay = prev[1] - corner[1];
-    const bx = next[0] - corner[0];
-    const by = next[1] - corner[1];
+    const ax = prev[0] - corner2[0];
+    const ay = prev[1] - corner2[1];
+    const bx = next[0] - corner2[0];
+    const by = next[1] - corner2[1];
     const la = Math.hypot(ax, ay) || 1;
     const lb = Math.hypot(bx, by) || 1;
     const b = Math.min(bevel, la * 0.45, lb * 0.45);
-    const sx = corner[0] + ax / la * b;
-    const sy = corner[1] + ay / la * b;
-    const ex = corner[0] + bx / lb * b;
-    const ey = corner[1] + by / lb * b;
+    const sx = corner2[0] + ax / la * b;
+    const sy = corner2[1] + ay / la * b;
+    const ex = corner2[0] + bx / lb * b;
+    const ey = corner2[1] + by / lb * b;
     for (let step2 = 0; step2 <= BEVEL_STEPS; step2++) {
       const t = step2 / BEVEL_STEPS;
       const u = 1 - t;
-      out.push([Math.max(0, u * u * sx + 2 * u * t * corner[0] + t * t * ex), u * u * sy + 2 * u * t * corner[1] + t * t * ey]);
+      out.push([Math.max(0, u * u * sx + 2 * u * t * corner2[0] + t * t * ex), u * u * sy + 2 * u * t * corner2[1] + t * t * ey]);
     }
   }
   return out;
@@ -8228,6 +9297,7 @@ function ensureClicks(figure2) {
     const start = down;
     down = null;
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 4) return;
+    if (el.closest("[inert]")) return;
     const click2 = pickPart(figure2, e.clientX, e.clientY)?.click;
     if (!click2 || click2.ctx.view.isStreaming) return;
     click2.ctx.view.triggerAction(click2.name ?? "", click2.ctx.formName, click2.action);
@@ -8868,17 +9938,6 @@ var SIDE_MARGIN_PX = 28;
 var EDGE_PX = 6;
 var TAG_GAP_PX = 10;
 var labelsByFigure = /* @__PURE__ */ new WeakMap();
-function idOf(target) {
-  if (isElementNode(target)) return target.statementId ?? target.componentId;
-  if (Array.isArray(target)) {
-    for (const item of target.flat(Infinity)) {
-      const id = idOf(item);
-      if (id) return id;
-    }
-    return;
-  }
-  if (typeof target === "string") return target;
-}
 var label = {
   kind: "html",
   create(ctx) {
@@ -8931,7 +9990,7 @@ var label = {
     inst.text = text2;
     inst.typed = inst.ctx.view.isStreaming || typing ? same : text2.length;
     inst.tag.textContent = text2.slice(0, inst.typed);
-    const nextTarget = idOf(props.target);
+    const nextTarget = idOfTarget(props.target);
     if (nextTarget !== inst.targetId) resetLayoutSmooth(inst);
     inst.targetId = nextTarget;
     const options = labelOptionsSchema.safeParse(props.options ?? {});
@@ -9028,12 +10087,12 @@ function smoothScalar(from, to, t) {
   return from + (to - from) * t;
 }
 function anchorOf(target, camera) {
-  const box = measureParts(target, false);
-  if (box.isEmpty()) {
+  const box2 = measureParts(target, false);
+  if (box2.isEmpty()) {
     target.updateWorldMatrix(true, false);
     return target.getWorldPosition(new THREE.Vector3());
   }
-  const centre2 = box.getCenter(new THREE.Vector3());
+  const centre2 = box2.getCenter(new THREE.Vector3());
   if (spinsWithTarget(target)) return centre2;
   const camPos = camera.getWorldPosition(new THREE.Vector3());
   let best = centre2;
@@ -9042,7 +10101,7 @@ function anchorOf(target, camera) {
     "x",
     "y",
     "z"
-  ]) for (const end of [box.min[axis], box.max[axis]]) {
+  ]) for (const end of [box2.min[axis], box2.max[axis]]) {
     const face = centre2.clone();
     face[axis] = end;
     const d = face.distanceToSquared(camPos);
@@ -9097,12 +10156,12 @@ function layoutLabels(figure2) {
   let minY = h / 2;
   let maxY = h / 2;
   if (!bounds.isEmpty()) {
-    const box = bounds.applyMatrix4(figure2.root.matrixWorld);
+    const box2 = bounds.applyMatrix4(figure2.root.matrixWorld);
     minX = Infinity;
     maxX = -Infinity;
     minY = Infinity;
     maxY = -Infinity;
-    for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z3 of [box.min.z, box.max.z]) {
+    for (const x of [box2.min.x, box2.max.x]) for (const y of [box2.min.y, box2.max.y]) for (const z3 of [box2.min.z, box2.max.z]) {
       const s = toScreen(new THREE.Vector3(x, y, z3), camera, w, h);
       minX = Math.min(minX, s.x);
       maxX = Math.max(maxX, s.x);
@@ -9343,24 +10402,24 @@ function createContactShadow() {
   mesh.visible = false;
   return {
     mesh,
-    fit(box, spinning) {
-      if (box.isEmpty()) {
+    fit(box2, spinning) {
+      if (box2.isEmpty()) {
         mesh.visible = false;
         return;
       }
-      const size = box.getSize(new THREE.Vector3());
-      const centre2 = box.getCenter(new THREE.Vector3());
+      const size = box2.getSize(new THREE.Vector3());
+      const centre2 = box2.getCenter(new THREE.Vector3());
       let w = size.x;
       let d = size.z;
       if (spinning) {
         let r = 0;
-        for (const x of [box.min.x, box.max.x]) for (const z3 of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z3));
+        for (const x of [box2.min.x, box2.max.x]) for (const z3 of [box2.min.z, box2.max.z]) r = Math.max(r, Math.hypot(x, z3));
         w = d = 2 * r;
         centre2.x = centre2.z = 0;
       }
       const floor = Math.max(w, d, size.y * 0.5) * 0.35;
       mesh.scale.set(Math.max(w * 1.25, floor), 1, Math.max(d * 1.25, floor));
-      mesh.position.set(centre2.x, box.min.y - size.y * 2e-3, centre2.z);
+      mesh.position.set(centre2.x, box2.min.y - size.y * 2e-3, centre2.z);
       mesh.visible = true;
     },
     dispose() {
@@ -9522,11 +10581,11 @@ var figure = {
       let below = false;
       for (const obj of floating) {
         if (!obj.element.classList.contains("oui3-label")) continue;
-        const place = obj.element.dataset.place;
-        if (place === "above") above = true;
-        else if (place === "below") below = true;
-        else if (place === "left") left = true;
-        else if (place === "right") right = true;
+        const place2 = obj.element.dataset.place;
+        if (place2 === "above") above = true;
+        else if (place2 === "below") below = true;
+        else if (place2 === "left") left = true;
+        else if (place2 === "right") right = true;
         else {
           left = true;
           right = true;
@@ -9650,14 +10709,14 @@ var figure = {
 };
 function reframe(inst, ctx) {
   const { handle } = inst;
-  const box = measureParts(handle.root);
-  inst.setBounds(box);
-  if (box.isEmpty()) {
-    inst.shadow.fit(box, false);
+  const box2 = measureParts(handle.root);
+  inst.setBounds(box2);
+  if (box2.isEmpty()) {
+    inst.shadow.fit(box2, false);
     return;
   }
-  const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
-  inst.shadow.fit(box, inst.spin !== 0);
+  const radius = box2.getBoundingSphere(new THREE.Sphere()).radius;
+  inst.shadow.fit(box2, inst.spin !== 0);
   setOutlineWidth(handle.outline.material, radius);
   ctx.loop.invalidate();
   if (inst.userMoved) return;
@@ -9672,7 +10731,7 @@ function reframe(inst, ctx) {
   const margin = height > 0 ? FRAME_MARGIN * (height / usableH) : FRAME_MARGIN;
   const spinning = inst.spin !== 0;
   const points = spinning ? void 0 : measurePartCorners(handle.root);
-  const { position, target } = fitCamera(camera, box, aspect, margin, inst.controls.target, {
+  const { position, target } = fitCamera(camera, box2, aspect, margin, inst.controls.target, {
     spinning,
     points
   });
@@ -10077,19 +11136,19 @@ var node = {
   create(ctx) {
     const g = document.createElementNS(SVG_NS$1, "g");
     g.setAttribute("class", "oui3-node");
-    const box = document.createElementNS(SVG_NS$1, "path");
-    box.setAttribute("class", "oui3-node-box");
-    box.setAttribute("fill-opacity", "0.25");
-    box.setAttribute("stroke-width", "2");
+    const box2 = document.createElementNS(SVG_NS$1, "path");
+    box2.setAttribute("class", "oui3-node-box");
+    box2.setAttribute("fill-opacity", "0.25");
+    box2.setAttribute("stroke-width", "2");
     const text2 = document.createElementNS(SVG_NS$1, "text");
     text2.setAttribute("class", "oui3-node-text");
     text2.setAttribute("text-anchor", "middle");
     text2.setAttribute("dominant-baseline", "central");
     text2.setAttribute("font-size", String(FONT));
-    g.append(box, text2);
+    g.append(box2, text2);
     return {
       g,
-      box,
+      box: box2,
       text: text2,
       ctx,
       paper: ctx.paper,
@@ -10272,8 +11331,8 @@ var paper = {
         listeners.add(fn);
         return () => void listeners.delete(fn);
       },
-      setExtent(owner, box) {
-        if (box) inst.extents.set(owner, box);
+      setExtent(owner, box2) {
+        if (box2) inst.extents.set(owner, box2);
         else inst.extents.delete(owner);
         fit(inst);
       }
@@ -10901,10 +11960,10 @@ function readEnd(ctx, value) {
   return p.value ? { point: p.value } : null;
 }
 var centre = (b) => [b.x + b.w / 2, b.y + b.h / 2];
-function edgePoint(box, ux, uy, gap) {
-  const [cx, cy] = centre(box);
-  const tx = ux === 0 ? Infinity : box.w / 2 / Math.abs(ux);
-  const ty = uy === 0 ? Infinity : box.h / 2 / Math.abs(uy);
+function edgePoint(box2, ux, uy, gap) {
+  const [cx, cy] = centre(box2);
+  const tx = ux === 0 ? Infinity : box2.w / 2 / Math.abs(ux);
+  const ty = uy === 0 ? Infinity : box2.h / 2 / Math.abs(uy);
   const t = Math.min(tx, ty) + gap;
   return [cx + ux * t, cy + uy * t];
 }
@@ -11331,13 +12390,6 @@ var sceneLibrary = createLibrary2({
   componentGroups: sceneGroups,
   root: "Figure"
 });
-function itemsOf(items) {
-  return (Array.isArray(items) ? items : []).filter((i) => !!i && typeof i === "object").filter((i) => i.value != null).map((i) => ({
-    value: String(i.value),
-    label: String(i.label ?? i.value),
-    children: i.children ?? null
-  }));
-}
 function boundField(props, ctx) {
   if (!isReactiveAssign(props.value)) return null;
   const { view } = ctx;
@@ -11350,7 +12402,7 @@ function activeValue(inst, items, ctx) {
   return (items.find((i) => i.value === String(wanted ?? "")) ?? items[0])?.value;
 }
 function render$1(inst, ctx) {
-  const items = itemsOf(inst.props.items);
+  const items = tabsIn(inst.props.items);
   const active = activeValue(inst, items, ctx);
   const seen = /* @__PURE__ */ new Set();
   items.forEach((item, index) => {
@@ -11498,6 +12550,7 @@ function bindField(ctx, props, el, componentType = "input") {
     el.setAttribute("aria-invalid", error ? "true" : "false");
   }
   function onBlur() {
+    if (el.closest("[inert]")) return;
     const r = rules();
     if (r.length && validation && !ctx.view.isStreaming) validation.validator.validateField(name(), binding.read(), r);
   }
@@ -11543,6 +12596,7 @@ function bindField(ctx, props, el, componentType = "input") {
       } else unregister2();
       showMessage();
     },
+    clearError: () => validation?.validator.clearFieldError(name()),
     dispose() {
       el.removeEventListener("blur", onBlur);
       el.removeEventListener("focus", onFocus);
@@ -11568,34 +12622,15 @@ var buttonProps = z2.object({
   variant: z2.enum(["primary", "secondary"]).optional(),
   share: z2.union([CopyToClipboard.ref, steps.OpenUrl.ref]).optional()
 });
-function needsValidation(plan) {
-  const stepsOf = plan?.steps;
-  if (!Array.isArray(stepsOf)) return true;
-  return stepsOf.some((s) => s.type === ACTION_STEPS.ToAssistant || s.type === "custom_action" || s.type === ACTION_STEPS.Run && s.refType === "mutation");
-}
-function isIdle(plan) {
-  const stepsOf = plan?.steps;
-  return Array.isArray(stepsOf) && stepsOf.length === 0;
-}
 function click(inst, ctx) {
   const { view, formName } = ctx;
   if (view.isStreaming) return;
   const { props } = inst;
   const form = findForm(ctx);
-  const primary = props.variant !== "secondary";
-  if (form && primary && needsValidation(props.action)) {
+  if (form && needsValidation(props.variant, props.action)) {
     if (!form.validator.validateForm()) return;
   }
   view.triggerAction(String(props.label ?? ""), formName, props.action);
-}
-function shareIcon(share) {
-  return share?.steps?.[0]?.type === ACTION_STEPS.OpenUrl || share?.type === "open_url" ? {
-    icon: "↗",
-    title: "Open link"
-  } : {
-    icon: "⧉",
-    title: "Copy"
-  };
 }
 var Button = defineComponent2({
   name: "Button",
@@ -11639,7 +12674,7 @@ var Button = defineComponent2({
       inst.share.disabled = streaming;
       inst.share.hidden = !props.share;
       if (props.share) {
-        const { icon, title } = shareIcon(props.share);
+        const { icon, title } = shareLook(props.share);
         inst.share.textContent = icon;
         inst.share.title = title;
         inst.share.setAttribute("aria-label", title);
@@ -11860,24 +12895,13 @@ var SelectItem = defineComponent2({
     }
   }
 });
-var selectProps = z2.object({
-  name: z2.string(),
-  items: z2.array(SelectItem.ref),
-  value: reactive(z2.string().optional())
-});
-function optionsOf(items) {
-  return (Array.isArray(items) ? items : []).filter((i) => isElementNode(i) && i.typeName === "SelectItem").map((i) => {
-    const p = i.props;
-    const value = String(p.value ?? "");
-    return {
-      value,
-      label: String(p.label ?? value)
-    };
-  });
-}
 var Select = defineComponent2({
   name: "Select",
-  props: selectProps,
+  props: z2.object({
+    name: z2.string(),
+    items: z2.array(SelectItem.ref),
+    value: reactive(z2.string().optional())
+  }),
   description: "A dropdown of SelectItem options; bind value to a $variable, or put it in a Form to submit the choice.",
   component: {
     kind: "html",
@@ -11907,7 +12931,7 @@ var Select = defineComponent2({
       const { select: el, field } = inst;
       field.sync(props);
       el.name = String(props.name ?? "");
-      const options = optionsOf(props.items);
+      const options = choicesIn(props.items);
       const key = JSON.stringify(options);
       if (key !== inst.optionsKey) {
         inst.optionsKey = key;
@@ -11924,21 +12948,16 @@ var Select = defineComponent2({
     node: (inst) => inst.root
   }
 });
-var sliderProps = z2.object({
-  name: z2.string(),
-  min: z2.number().optional(),
-  max: z2.number().optional(),
-  step: z2.number().optional(),
-  value: reactive(z2.number().optional()),
-  label: z2.string().optional()
-});
-function num(value, fallback) {
-  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-  return typeof n === "number" && Number.isFinite(n) ? n : fallback;
-}
 var Slider = defineComponent2({
   name: "Slider",
-  props: sliderProps,
+  props: z2.object({
+    name: z2.string(),
+    min: z2.number().optional(),
+    max: z2.number().optional(),
+    step: z2.number().optional(),
+    value: reactive(z2.number().optional()),
+    label: z2.string().optional()
+  }),
   description: "A range slider for a number (min 0, max 1, step 0.01 by default); bind value to a $variable to drive a 3D prop such as explode.",
   component: {
     kind: "html",
@@ -11970,10 +12989,7 @@ var Slider = defineComponent2({
     update(inst, props) {
       const { input: el, field } = inst;
       field.sync(props);
-      let min = num(props.min, 0);
-      let max = num(props.max, 1);
-      if (max < min) [min, max] = [max, min];
-      const step2 = num(props.step, 0.01);
+      const { min, max, step: step2 } = sliderRange(props);
       el.name = String(props.name ?? "");
       el.min = String(min);
       el.max = String(max);
@@ -12210,7 +13226,9 @@ function schedule(inst, ctx, ms) {
       schedule(inst, ctx, ms);
     }
     if (ms > 0 && inst.el.ownerDocument.hidden) return;
-    ctx.view.triggerAction("", ctx.formName, inst.props.action);
+    ctx.acting("timer", () => {
+      ctx.view.triggerAction("", ctx.formName, inst.props.action);
+    });
   }, Math.max(0, inst.due - performance.now()));
 }
 var Timer = defineComponent2({
@@ -12247,16 +13265,14 @@ var Timer = defineComponent2({
     node: (inst) => inst.el
   }
 });
-var toggleProps = z2.object({
-  name: z2.string(),
-  label: z2.string(),
-  value: reactive(z2.boolean().optional()),
-  onSwitch: action().optional()
-});
-var isOn = (value) => value === true || value === "true";
 var Toggle = defineComponent2({
   name: "Toggle",
-  props: toggleProps,
+  props: z2.object({
+    name: z2.string(),
+    label: z2.string(),
+    value: reactive(z2.boolean().optional()),
+    onSwitch: action().optional()
+  }),
   description: "An on/off switch; bind value to a boolean $variable. For an item of a list, pass its value and an onSwitch action that changes the list.",
   component: {
     kind: "html",
@@ -12423,7 +13439,7 @@ var scenePromptLibrary = createLibrary2(definition).extend({ components: { remov
   "Sketch",
   "Photo"
 ] } });
-var VERSION = "0.2.0";
+var VERSION = "0.3.0";
 export {
   Arrow,
   Arrow3D,
@@ -12432,6 +13448,7 @@ export {
   Button,
   Card,
   Col,
+  ControlError,
   CopyToClipboard,
   Cyl,
   Extrude,
