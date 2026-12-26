@@ -88,12 +88,22 @@ widget's window takes the keys when you click into a field, and only then. Escap
 gives them back. The app you were in stays the active one all the time.
 
 **Voice.** Hold the keys and say it, or press the microphone on the widget. The AI uses the widget as you would,
-with the name of a button or a 3D part, its number when several are called the same, or a value for a field:
+with the name of a button or a 3D part, or a value for a field:
 
     ```press To-do
-    $draft = "Buy milk"
+    Add a task = "Buy milk"
     Add
     ```
+
+The renderer lists what can be used now, and the AI sees each one with the words next to it. When several have the
+same name, it gets an id for each, and picks by those words:
+
+    "✕" (button) next to "Milk": #list.1:1
+    "✕" (button) next to "Eggs": #list.1:2
+
+An id only means something in one running copy of the program. So the copy that the AI looked at stays open until its
+answer is done (`Live` in `program.ts`). If you change the widget meanwhile, nothing is pressed: the AI looks again. Only
+a running clock doesn't count as a change, but then the words on a control and next to it must still be the same.
 
 When nothing on the page can do it, such as another order, it changes the values with an action in the
 program's own words:
@@ -102,8 +112,9 @@ program's own words:
     @Set($todos, @Each([2, 0, 1], "i", $todos[i]))
     ```
 
-The helper runs both on the saved state, so they also work while the widget is hidden. A block counts as a whole
-or not at all. When it is Fiever's turn, filling in a field and pressing belong in one go.
+The helper runs both on what is saved, so they also work while the widget is hidden. A block counts as a whole
+or not at all: the lines of a `press` are one `use([...])` of the renderer, and when it refuses, the AI gets its words
+as they are. When it is Fiever's turn, filling in a field and pressing belong in one go.
 
 **Hiding.** ✕ or "hide it" closes the window. The program and the state stay. "Show me my to-do list" opens it
 again, and so does a click on its name in the notch's home. "Delete it" removes it for good.
@@ -118,10 +129,10 @@ The widget is the board and the referee, and Fiever uses it like you do.
  the program hands over          its turn:  a Timer that asks Fiever is running    @ToAssistant("...")
         │                        help:      you pressed a button that asks
         ▼
- the page locks itself and says "Fiever is thinking"        saved with the widget as `waiting`
+ the page locks the renderer and says "Fiever is thinking"        saved with the widget as `waiting`
         │
         ▼
- the AI gets this one program, its values, and what can be pressed now     low effort, no conversation
+ the AI gets this one program, its values, and what can be used now     low effort, no conversation
         │
         ▼
  press / do ──▶ the widget's own rules ──▶ allowed: the widget goes on, and it is yours again
@@ -135,7 +146,8 @@ The widget is the board and the referee, and Fiever uses it like you do.
 - **It is quiet.** This is no turn of the conversation, so it can't cut off Fiever's voice or your question. Words
   only come when they were asked for, and wait until nobody is talking.
 - **Nothing gets stuck.** Hide the widget and Fiever's move is in it when it comes back. After a restart, Fiever
-  thinks again about what it hadn't finished. An error or 45 seconds without an answer brings "Try again".
+  thinks again about what it hadn't finished. An error or 45 seconds without an answer opens the widget again and
+  brings "Try again". You can also just go on without Fiever.
 - **You can switch** a widget either way. Only the lines about who acts change, and what is in it stays.
 
 The AI only sees the widget then. What you told it before, such as "go easy on me", it has to write into the words
@@ -154,11 +166,11 @@ with which the program asks.
 | | |
 | --- | --- |
 | `helper/src/widgets/store.ts` | the files on disk |
-| `helper/src/widgets/program.ts` | runs a program without a page: merging changes, checks, actions, presses |
+| `helper/src/widgets/program.ts` | runs a program without a page: merging changes, checks, actions, and the running copy that the AI uses |
 | `helper/src/widgets/keeper.ts` | puts it together for one answer: write, show, check, act |
 | `helper/src/widgets/partner.ts` | Fiever takes part: from the widget's question to a press |
 | `helper/src/widgets/lists.ts` | notices when a list would lose or double something |
-| `helper/src/widgets/words.ts` | how a widget is described to the AI |
+| `helper/src/widgets/words.ts` | how a widget is described to the AI, and what the lines of a `press` block mean |
 | `helper/src/widgets/guide.ts` | what the AI is told |
 | `helper/dev/widgets/` | eight answers written by hand, to test with. The app never sees them |
 | `helper/vendor/widget-language.mjs` | the renderer's language without its drawing code |
