@@ -18,7 +18,7 @@ import { SentenceSplitter } from "./sentences.ts";
 /** One piece of the reply. `line` is the latest sentence handed out so far, or 0 if there is none. */
 export type ReplyPart = { say: string } | { draw: string; line: number } | { block: WidgetBlock };
 
-const VERBS = ["widget", "do", "show", "hide", "delete"] as const;
+const VERBS = ["widget", "do", "press", "show", "hide", "delete"] as const;
 /**
  * A block for one of the user's widgets (widgets/guide.ts), as in
  *
@@ -229,7 +229,7 @@ export class ReplySplitter {
     this.block = { verb: verb!.toLowerCase() as WidgetBlock["verb"], name: name!.replace(/[`"]/g, "").trim(), text: "", done: false };
     this.blockLine = "";
     // These have no lines, and the AI may leave out the ``` after them.
-    if (this.block.verb === "widget" || this.block.verb === "do") this.mode = "block";
+    if (["widget", "do", "press"].includes(this.block.verb)) this.mode = "block";
     else out.push({ block: { ...this.block, done: true } });
   }
 

@@ -1,0 +1,210 @@
+/**
+ * Lets Fiever take part in a widget: it thinks when the widget hands over to it, and acts in it like the user does.
+ *
+ * Where it fits: the program of a widget is the board and the referee. It says when Fiever is asked, and its rules
+ * decide what is allowed. This file only carries that to the AI and back. It knows nothing about any kind of widget.
+ *
+ *   a tap on "Help me", or the program waits for Fiever   ──▶ asked() / check()
+ *      └─▶ saved as "waiting", so the widget shows that Fiever is thinking, also after a restart
+ *            └─▶ the AI gets this one widget and what can be pressed in it now
+ *                  └─▶ ```press or ```do ──▶ keeper.use() runs it on what is saved ──▶ the widget goes on
+ *                                                  └─ not allowed ──▶ the AI hears why, twice at most
+ *
+ * There are two ways to be asked, and the program says which:
+ *   its turn   a Timer that asks Fiever is running. Fiever may only press, so it can't get round the rules.
+ *   help       a button asked. Fiever presses if that does the job, and may change values if nothing on the page does.
+ *
+ * It is no turn of the conversation (turn.ts) on purpose. A turn cuts off Fiever's voice, waits for its own words and
+ * sends the whole conversation. This happens beside it, in silence. Only words that were asked for go to the voice,
+ * and the app speaks them when nobody else is talking.
+ */
+import { messageFor, ServiceError } from "../errors.ts";
+import type { ChatMessage, ChatModel } from "../models/types.ts";
+import { ReplySplitter } from "../reply.ts";
+import type { WidgetBlock } from "../reply.ts";
+import { unlessAborted } from "../streams.ts";
+import { PARTNER_GUIDE, PARTNER_HELPS, PARTNER_TURN } from "./guide.ts";
+import type { WidgetKeeper } from "./keeper.ts";
+import { look } from "./program.ts";
+import { inIt } from "./words.ts";
+
+/** After this many answers that the widget didn't accept, the user gets "Try again": the first one and two more. */
+const MOST_TRIES = 3;
+/** The program can hand over again right after Fiever acted, as in "roll, then choose". It must end some time. */
+const MOST_IN_A_ROW = 10;
+/** One answer may take this long, with everything. The model thinks little, so normally it is a few seconds. */
+const LIMIT_MS = 45_000;
+
+class TooLate extends Error {}
+class NotAllowed extends Error {}
+
+export interface PartnerOptions {
+  /** The model the user chose, asked for each time, so a new setting counts at once. */
+  model: () => ChatModel;
+  /** Words for the user, from the widget with this name, about what was asked there. */
+  say: (name: string, asked: string, words: string) => void;
+  log?: (event: string, ms: number) => void;
+  limitMs?: number;
+}
+
+export class Partner {
+  private readonly keeper: WidgetKeeper;
+  private readonly options: PartnerOptions;
+  /** The widgets that Fiever is thinking about now, by id. */
+  private readonly busy = new Map<string, AbortController>();
+
+  constructor(keeper: WidgetKeeper, options: PartnerOptions) {
+    this.keeper = keeper;
+    this.options = options;
+  }
+
+  isThinking(id: string): boolean {
+    return this.busy.has(id);
+  }
+
+  /** The widget asks Fiever, in the program's own words. The page tells it once, and doesn't take taps until we are done. */
+  asked(id: string, words: string): Promise<void> {
+    return this.go(id, words);
+  }
+
+  /** Something changed without the page, such as by voice while the widget is put away. Is it Fiever's turn now? */
+  async check(id: string): Promise<void> {
+    const widget = this.keeper.get(id);
+    if (!widget || this.busy.has(id)) return;
+    const { waits } = await look(widget.program, widget.state);
+    if (waits) await this.go(id, waits);
+    else if (widget.waiting) this.keeper.wait(id, undefined); // somebody else did what it waited for
+  }
+
+  /** The user pressed "Try again". */
+  async retry(id: string): Promise<void> {
+    const waiting = this.keeper.get(id)?.waiting;
+    if (waiting) await this.go(id, waiting.words);
+  }
+
+  /** The helper started. What it was thinking about when it stopped, it thinks about again. */
+  async resume(): Promise<void> {
+    const unfinished = this.keeper.all().filter(({ waiting }) => waiting && waiting.failed === undefined);
+    await Promise.all(unfinished.map(({ id, waiting }) => this.go(id, waiting!.words)));
+  }
+
+  /** The widget is deleted, or written anew. */
+  drop(id: string): void {
+    this.busy.get(id)?.abort();
+    this.busy.delete(id);
+    if (this.keeper.get(id)?.waiting) this.keeper.wait(id, undefined);
+  }
+
+  /** From the moment it is asked until the widget is the user's again. Never rejects, because nobody waits for it. */
+  private async go(id: string, words: string): Promise<void> {
+    try {
+      await this.goOn(id, words);
+    } catch {
+      this.busy.delete(id); // the disk is full, say: then it can't be saved that this failed either
+      this.options.log?.("widget answer could not be saved", 0);
+    }
+  }
+
+  private async goOn(id: string, words: string): Promise<void> {
+    if (this.busy.has(id) || !this.keeper.get(id)) return;
+    const stop = new AbortController();
+    this.busy.set(id, stop);
+    const said: string[] = [];
+    try {
+      let asked: string | undefined = words;
+      for (let n = 0; asked; n++) {
+        if (n === MOST_IN_A_ROW) throw new NotAllowed();
+        const { program, state } = this.keeper.get(id)!;
+        this.keeper.wait(id, { words: asked, turn: (await look(program, state)).waits !== undefined });
+        if (stop.signal.aborted) return;
+        const startedAt = performance.now();
+        const answer = await this.think(id, asked, stop.signal);
+        this.options.log?.("widget answered", performance.now() - startedAt);
+        if (answer) said.push(answer);
+        const widget = this.keeper.get(id);
+        asked = widget && (await look(widget.program, widget.state)).waits;
+      }
+      if (stop.signal.aborted) return;
+      this.busy.delete(id);
+      this.keeper.wait(id, undefined);
+    } catch (error) {
+      if (stop.signal.aborted) return; // dropped: whoever did it has cleaned up
+      this.busy.delete(id);
+      const waiting = this.keeper.get(id)?.waiting;
+      if (waiting) this.keeper.wait(id, { ...waiting, failed: reason(error) });
+      this.options.log?.("widget answer failed", 0);
+    }
+    const name = this.keeper.get(id)?.name;
+    if (name && said.length > 0) this.options.say(name, words, said.join(" "));
+  }
+
+  /** Ask the AI, and do what it writes. Gives the words it wants spoken, often none. */
+  private async think(id: string, asked: string, stop: AbortSignal): Promise<string> {
+    const clock = new AbortController();
+    const timer = setTimeout(() => clock.abort(new TooLate()), this.options.limitMs ?? LIMIT_MS);
+    const signal = AbortSignal.any([stop, clock.signal]);
+    try {
+      const widget = this.keeper.get(id)!;
+      const first = await look(widget.program, widget.state);
+      const isTurn = first.waits !== undefined;
+      // The same for every turn in this widget, so the AI company can read it back from its cache.
+      const system = `${PARTNER_GUIDE}\n${isTurn ? PARTNER_TURN : PARTNER_HELPS}\n\nThe widget "${widget.name}" is this program:\n${widget.program}`;
+      const messages: ChatMessage[] = [{ role: "user", content: `${inIt(first)}\n\nThe widget asks you: ${asked}` }];
+      for (let n = 1; ; n++) {
+        const { text, words, blocks } = await this.read(system, messages, signal);
+        const problem = await this.carryOut(id, isTurn, blocks, words, signal);
+        if (problem === undefined) return words;
+        if (n === MOST_TRIES) throw new NotAllowed();
+        const now = this.keeper.get(id)!;
+        messages.push(
+          { role: "assistant", content: text.trim() || "…" },
+          { role: "user", content: `[That didn't count: ${problem}\n${inIt(await look(now.program, now.state))}\nWrite it again, right this time.]` },
+        );
+      }
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async read(system: string, messages: ChatMessage[], signal: AbortSignal): Promise<{ text: string; words: string; blocks: WidgetBlock[] }> {
+    const splitter = new ReplySplitter();
+    let text = "";
+    const pieces = this.options.model().stream({ system, messages, effort: "low", signal })[Symbol.asyncIterator]();
+    while (true) {
+      const next = await unlessAborted(pieces.next(), signal);
+      signal.throwIfAborted(); // a service ends quietly when it is stopped, and that is no answer
+      if (next.done) break;
+      if (typeof next.value === "string") text += next.value;
+    }
+    const parts = [...splitter.push(text), ...splitter.flush()];
+    return {
+      text,
+      words: parts.flatMap((part) => ("say" in part ? [part.say] : [])).join(" "),
+      blocks: parts.flatMap((part) => ("block" in part && part.block.done ? [part.block] : [])),
+    };
+  }
+
+  /** Gives what was wrong, for the AI, or nothing when it counts. */
+  private async carryOut(id: string, isTurn: boolean, blocks: WidgetBlock[], words: string, signal: AbortSignal): Promise<string | undefined> {
+    const acts = blocks.filter(({ verb }) => verb === "press" || verb === "do");
+    if (acts.length === 0) {
+      if (isTurn) return "It is your turn, so the widget waits until you press something. Write a press block.";
+      return words ? undefined : "You wrote nothing that can be used.";
+    }
+    try {
+      await this.keeper.use(id, acts, () => !signal.aborted);
+      signal.throwIfAborted();
+      return undefined;
+    } catch (error) {
+      signal.throwIfAborted();
+      return error instanceof Error ? error.message : String(error);
+    }
+  }
+}
+
+/** Short, because it stands in the widget beside "Try again". */
+function reason(error: unknown): string {
+  if (error instanceof TooLate) return "That took too long.";
+  if (error instanceof ServiceError) return messageFor(error);
+  return "That didn't work.";
+}

@@ -22,6 +22,11 @@ const Widget = z.object({
   checks: z.array(z.string()),
   /** What is in it now: the program's `$variables`. */
   state: z.record(z.string(), z.unknown()),
+  /**
+   * It asked Fiever something, and that isn't done yet. It is saved, so nothing is lost when the app stops.
+   * words: what it asked. turn: the program can't go on without Fiever. failed: why it didn't work.
+   */
+  waiting: z.object({ words: z.string(), turn: z.boolean(), failed: z.string().optional() }).optional(),
   /** What was still wrong with it when the AI gave up. */
   problems: z.array(z.string()).optional(),
   /** When it was last made, changed or used, as an ISO date. */

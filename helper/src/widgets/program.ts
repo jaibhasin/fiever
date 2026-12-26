@@ -100,6 +100,8 @@ export interface View {
   things: { name: string; ready: boolean }[];
   /** The fields that are on the page. `takes` says what fits, in words for the AI. */
   fields: { name: string; takes: string }[];
+  /** Every `$name` with its value, also those that nobody has changed yet. */
+  state: State;
   /**
    * It is Fiever's turn as things stand, with these words: a Timer that asks Fiever is running. A button that asks
    * is different: then the user wants help, and it can still be their own turn.
@@ -112,7 +114,7 @@ export async function look(program: string, state: State): Promise<View> {
   try {
     const things = pressables(running).map(({ name, ready }) => ({ name, ready }));
     const waits = waitsFor(running);
-    return { things, fields: fieldsOf(running).map(({ name, takes }) => ({ name, takes })), ...(waits ? { waits } : {}) };
+    return { things, fields: fieldsOf(running).map(({ name, takes }) => ({ name, takes })), state: running.state, ...(waits ? { waits } : {}) };
   } finally {
     running.dispose();
   }
@@ -159,17 +161,18 @@ function waitsFor(running: Program): string | undefined {
   return undefined;
 }
 
-/** The label of a button, the name of a 3D part. The renderer has the same rule (`targets`), but leaves out what can't be pressed now. */
+/**
+ * The label of a button, the name of a 3D part. The renderer has the same rule (`targets`), but leaves out what can't
+ * be pressed now and what has no words on it, such as an empty square. Those can still be pressed by number.
+ */
 function pressables(running: Program): { name: string; ready: boolean; element: Element }[] {
-  const now = new Set(running.targets);
   return running.elements.flatMap((element) => {
     const { label, options, onClick, onSwitch, action } = element.props;
     const name = String(label ?? (options as { name?: unknown } | undefined)?.name ?? element.statementId ?? "");
     const act = onClick ?? onSwitch ?? action;
     const isPlan = typeof act === "object" && act !== null && Array.isArray((act as { steps?: unknown }).steps);
-    const steps = isPlan ? (act as { steps: unknown[] }).steps.length : 0;
-    if (!name || element.typeName === "Timer" || (!isPlan && element.typeName !== "Toggle")) return [];
-    return [{ name, ready: now.has(name) && (steps > 0 || !isPlan), element }];
+    if (element.typeName === "Timer" || (!isPlan && element.typeName !== "Toggle")) return [];
+    return [{ name, ready: !isPlan || (act as { steps: unknown[] }).steps.length > 0, element }];
   });
 }
 

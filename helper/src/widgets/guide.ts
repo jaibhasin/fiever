@@ -3,7 +3,7 @@
  *
  * Where it fits: neither is in the system prompt. WRITE_GUIDE comes with a question that asks for a widget, as a
  * group of abilities/groups.ts. ACT_GUIDE is short and comes from keeper.ts, together with the program of a
- * widget that is on the screen or that the user named.
+ * widget that is on the screen or that the user named. The PARTNER ones are for a widget that asks Fiever.
  *
  * There is no ready-made widget in here on purpose, not even as an example: the AI would copy it. The one example
  * is too small to be of use to anybody.
@@ -12,6 +12,17 @@ import { readFileSync } from "node:fs";
 
 /** Controls, the Timer and the functions. The parts that only show something are in drawing/language.txt already. */
 const LANGUAGE = readFileSync(new URL("./language.txt", import.meta.url), "utf8").trim();
+
+/**
+ * Who does what in a widget. It comes with both guides, because the user can ask for either when a widget is new and
+ * later on. The AI decides from what they mean. What it must not do is hide its own part in the program.
+ */
+const WHO_ACTS = `By default everything a widget does follows rules in its program, also what plays against or helps the user: work it out from the state, in the same action, after what the user did.
+Only when the user means that you yourself take part, thinking each time, write no rules for your part. The program is the board and the referee, and hands over to you:
+- Your turn: keep in a $name whose turn it is, and put a Timer in the list of root that asks you while it is yours: yours = Timer(0, @ToAssistant("What your part is, and how they want you to do it"), $turn == "Fiever" && !over). You then use the same buttons and fields as the user, so these must work for you too and put down the right side's mark. Their rules decide what is allowed, and who is next. Give each one a name of its own, such as its place.
+- Help they ask for: a button with @ToAssistant("What to do"). For that you may also change values.
+You see only the program and its values then, never the conversation, so put in the words all that you need to know.
+To switch a widget that is there from one way to the other, change only these lines and keep the $names, so what is in it stays.`;
 
 export const WRITE_GUIDE = `# Widgets
 A widget is a small app that you write for the user: a list, a game, a calculator, a quiz, a timer, a simulation, whatever they ask for. It floats in its own window. They tap it, type in it and talk to it, and Fiever keeps it with everything in it until they delete it.
@@ -38,7 +49,9 @@ In a widget there is no voice to wait for and no sentence between the lines. Pla
 - Lists: add with @Set($list, @Concat($list, {...})). Change one with @Set($list, @Each($list, "x", x.id == item.id ? @Merge(x, {...}) : x)). Take one out with @Filter($list, "id", "!=", item.id). Swap a square with @Replace($cells, i, "X"). A plain list is filtered with "": @Filter($cells, "", "==", "X").
 - A row of an @Each has to be written inside it. A statement of its own doesn't know the letter.
 - Anything that moves by itself needs a Timer, and it only runs when it is in the list of root or a Card. A random start: $deck = null and Timer(0, @Set($deck, @Shuffle(cards)), $deck == null). A clock compares @Now().seconds with a saved time, because Timers stand still while the widget is put away.
-- An opponent is part of the program: work out its answer from the state and @Set it in the same action, after the user's. Win if it can, block if it must, else take a good place. Use @ToAssistant("...") only for something that needs you, such as a hint in words. It takes a few seconds.
+
+## Who acts
+${WHO_ACTS}
 
 ## Make it nice
 - Root is a Card with the title, or a Stack with a Figure. Most important thing first, and only what is needed.
@@ -58,13 +71,34 @@ ${LANGUAGE}`;
 /** All that the AI needs to bring one back. It comes with every question once there is a widget. */
 export const SHOW_GUIDE = `To bring one back, write one line: \`\`\`show <Name>. \`\`\`hide <Name> puts it away and keeps everything. \`\`\`delete <Name> only when the user says so.`;
 
-export const ACT_GUIDE = `To do something in a widget for the user, write a block with an action in the widget's own names. It happens at once, also when the widget is put away:
+/** The two ways to act in a widget. partner.ts sends it too. */
+const PRESS = `\`\`\`press <Name>
+$draft = "text for a field"
+Add
+#3
+\`\`\`
+Each line is one thing, in order: the name of something that can be pressed now, its number when several have the same name, or a value for a field. If one line isn't allowed, none of them count.`;
+
+const DO = `When nothing on the page can do it, such as another order or a result to put in, change the values with an action in the widget's own names:
 \`\`\`do <Name>
 @Set($n, $n + 1)
 \`\`\`
+Never write a list out again, or things get lost. For another order, give the places: @Set($list, @Each([2, 0, 1], "i", $list[i])). Add with @Concat, take out with @Filter, change one with @Replace($list, 0, ...).`;
+
+export const ACT_GUIDE = `To do something in a widget for the user, use it as they would. It happens at once, also when the widget is put away:
+${PRESS}
+${DO}
+${WHO_ACTS}
 To change how it looks or works, write only the lines that change in a \`\`\`widget <Name> block. A line with = null takes one out. What is in it stays.
 ${SHOW_GUIDE}
 Say one short sentence with it. Never say that something is in a widget unless you wrote the block. If the user only asks about it, answer from what is in it.`;
+
+/** For partner.ts: a widget asks Fiever. This is all the AI gets, besides the widget itself. */
+export const PARTNER_GUIDE = `You are Fiever, a helper on the user's Mac. You take part in a widget that you wrote for them, and it asks you now. Look at what is in it, think about what is best, and do your part in a block. The widget does the rest by its own rules.
+${PRESS}
+Do only what you are asked now. You act in silence: write nothing but the block, unless they need an answer in words. Then write at most two short sentences, which are spoken aloud, in the language of the widget.`;
+export const PARTNER_TURN = `It is your turn in it. You can only press and fill in, like the user, and you must.`;
+export const PARTNER_HELPS = `They want your help. ${DO}`;
 
 /** Questions that clearly ask for a widget, so the guide comes along without an extra call to the AI. */
 export const ASKS_FOR_A_WIDGET = new RegExp(
