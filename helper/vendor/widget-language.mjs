@@ -1,4 +1,4 @@
-// panel/node_modules/openui-threejs/dist/standard-CM0KiH4Z.mjs
+// panel/node_modules/openui-threejs/dist/standard-BrBTqADq.mjs
 import { literal, object, z } from "zod/v4";
 import * as z$1 from "zod/v4/core";
 var VENDORS = [
@@ -3472,7 +3472,7 @@ function toQueryNode(statement, context, extraDeps) {
 function createQueryManager(toolProvider) {
   const queries = /* @__PURE__ */ new Map();
   const mutations = /* @__PURE__ */ new Map();
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   const listeners = /* @__PURE__ */ new Set();
   let snapshot = {
     __openui_loading: [],
@@ -3525,13 +3525,13 @@ function createQueryManager(toolProvider) {
     const fetchKey = cacheKey;
     const toolName = q.toolName;
     const args = q.args;
-    let entry = cache.get(fetchKey);
+    let entry = cache2.get(fetchKey);
     if (!entry) {
       entry = {
         data: void 0,
         inFlight: true
       };
-      cache.set(fetchKey, entry);
+      cache2.set(fetchKey, entry);
     } else entry.inFlight = true;
     q.loading = true;
     rebuildSnapshot();
@@ -3593,7 +3593,7 @@ function createQueryManager(toolProvider) {
   }
   function cleanupCacheEntry(cacheKey) {
     for (const q of queries.values()) if (q.cacheKey === cacheKey || q.prevCacheKey === cacheKey) return;
-    cache.delete(cacheKey);
+    cache2.delete(cacheKey);
   }
   function buildNode(statement) {
     const reads = /* @__PURE__ */ new Map();
@@ -3660,7 +3660,7 @@ function createQueryManager(toolProvider) {
       q.waitFor = node.waitFor;
       q.waiting = node.waitFor?.some((dep) => getData(dep) === void 0) ?? false;
       if (q.waiting) continue;
-      const entry = cache.get(cacheKey);
+      const entry = cache2.get(cacheKey);
       const settled = entry && (entry.data !== void 0 || entry.failed);
       if (toolProvider && !settled && !entry?.inFlight) executeFetch(cacheKey, node.statementId);
       const newInterval = node.refreshInterval ?? 0;
@@ -3671,7 +3671,7 @@ function createQueryManager(toolProvider) {
         }
         if (newInterval > 0) q.timer = setInterval(() => {
           if (disposed || !toolProvider || q.waiting) return;
-          if (!cache.get(q.cacheKey)?.inFlight) executeFetch(q.cacheKey, node.statementId);
+          if (!cache2.get(q.cacheKey)?.inFlight) executeFetch(q.cacheKey, node.statementId);
         }, newInterval * 1e3);
         q.refreshInterval = newInterval;
       }
@@ -3681,8 +3681,8 @@ function createQueryManager(toolProvider) {
   function getData(statementId) {
     const q = queries.get(statementId);
     if (!q) return void 0;
-    const data = cache.get(q.cacheKey)?.data;
-    return data !== void 0 || !q.prevCacheKey ? data : cache.get(q.prevCacheKey)?.data;
+    const data = cache2.get(q.cacheKey)?.data;
+    return data !== void 0 || !q.prevCacheKey ? data : cache2.get(q.prevCacheKey)?.data;
   }
   function isPending(statementId, seen2 = /* @__PURE__ */ new Set()) {
     const q = queries.get(statementId);
@@ -3716,7 +3716,7 @@ function createQueryManager(toolProvider) {
     for (const sid of targets) {
       const q = queries.get(sid);
       if (!q || q.waiting) continue;
-      if (cache.get(q.cacheKey)?.inFlight) q.needsRefetch = true;
+      if (cache2.get(q.cacheKey)?.inFlight) q.needsRefetch = true;
       else executeFetch(q.cacheKey, sid);
     }
   }
@@ -5027,7 +5027,7 @@ function createErrorReporter() {
         hint: `The entire response must be valid openui-lang code starting with root = ${library2.root ?? "Root"}(...)`
       });
       if (result?.meta.errors.length) errors.push(...enrichErrors(result.meta.errors, library2.toJSONSchema(), Object.keys(library2.components)));
-      errors.push(...input.runtimeErrors);
+      errors.push(...input.unsetState, ...input.runtimeErrors);
       for (const [owner, error] of renderErrors) if (input.settled || !afterStream.has(owner)) errors.push(error);
       if (input.settled) afterStream.clear();
       errors.push(...input.queryErrors ?? []);
@@ -5259,6 +5259,52 @@ function createToolProvider(read) {
     if (!fn) throw new ToolNotFoundError(toolName, Object.keys(map));
     return fn(args);
   } };
+}
+var cache = /* @__PURE__ */ new WeakMap();
+function unsetState(result, library2, given = {}) {
+  if (result.meta.incomplete) return [];
+  if (!cache.has(result)) cache.set(result, find(result, library2));
+  return [...cache.get(result)].flatMap(([name, error]) => Object.hasOwn(given, name) ? [] : [error]);
+}
+function find(result, { components }) {
+  const { statements, cat } = parsedStatements.get(result) ?? {};
+  const reads = /* @__PURE__ */ new Map();
+  const set = /* @__PURE__ */ new Set();
+  const bind = (node, seen = /* @__PURE__ */ new Set()) => {
+    if (node?.k === "StateRef") set.add(node.n);
+    if (node?.k === "Ternary") [node.then, node.else].forEach((branch) => bind(branch, seen));
+    if (node?.k === "Ref" && !seen.has(node.n)) bind(statements?.get(node.n), seen.add(node.n));
+  };
+  for (const [id, expression] of statements ?? []) {
+    if (id.startsWith("$")) set.add(id);
+    walkAST(expression, (node) => {
+      if (node.k === "StateRef" && !reads.has(node.n)) reads.set(node.n, id);
+      if (node.k === "Assign") set.add(node.target);
+      if (node.k === "Str") set.add(node.v);
+      if (node.k !== "Comp") return;
+      if (node.name === "Set") bind(node.args[0]);
+      if (node.name === "Reset") node.args.forEach((arg) => bind(arg));
+      const shape = components[node.name]?.props?.shape;
+      cat?.get(node.name)?.params.forEach((param, i) => {
+        if (isReactiveSchema(shape?.[param.name])) bind(node.args[i]);
+      });
+    });
+  }
+  const errors = /* @__PURE__ */ new Map();
+  for (const [name, statementId] of reads) {
+    if (set.has(name)) continue;
+    const plain = name.slice(1);
+    const meant = statements?.has(plain) ? ` Did you mean ${plain}, without the $?` : "";
+    errors.set(name, {
+      source: "parser",
+      code: "unset-state",
+      severity: "warning",
+      statementId,
+      message: `${name} is read, but nothing gives it a value.${meant}`,
+      ...!meant && { hint: `Give it a starting value: ${name} = ...` }
+    });
+  }
+  return errors;
 }
 function parse(parser, bundle, isStreaming) {
   let parseError = bundle.error ? {
@@ -5565,6 +5611,7 @@ function createRendererRuntime(options) {
       result: frame.result,
       library: library2,
       parseError: frame.parseError,
+      unsetState: options.reportUnsetState && frame.result && !frame.view.isStreaming ? unsetState(frame.result, library2, frame.initialState) : [],
       runtimeErrors: frame.evaluated.runtimeErrors,
       queryErrors: frame.querySnapshot.__openui_errors,
       settled: !registeredSinceRender(frame)
@@ -6347,13 +6394,27 @@ function createProgramReader(library2) {
     root: "Host"
   });
   const parser = createParser(host.toJSONSchema(), "Host");
-  function read(source, program, view) {
-    const { root, meta } = parser.parse(`${program}
+  function unknownNames(names, { program, parsed, view }) {
+    const known = {
+      ...parsed?.stateDeclarations,
+      ...view.store.getSnapshot()
+    };
+    return names.filter((name) => !Object.hasOwn(known, name)).map((name) => {
+      const plain = name.slice(1);
+      const { meta } = parser.parse(`${program}
+root = Host(${plain})`);
+      return `There is no ${name} in the program${meta.unresolved.includes(plain) ? "" : `. Did you mean ${plain}, without the $?`}`;
+    });
+  }
+  function read(source, running) {
+    const { program, view } = running;
+    const { root, meta, stateDeclarations } = parser.parse(`${program}
 root = Host(${source.trim()}
 )`);
     const errors = [...meta.errors];
     if (meta.incomplete) errors.push({ message: "It ends in the middle" });
     for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
+    for (const message of unknownNames(Object.keys(stateDeclarations), running)) errors.push({ message });
     if (!root || errors.length > 0) throw problem(source, errors);
     const failures = [];
     const evaluated = evaluateElementProps(root, {
@@ -6367,8 +6428,8 @@ root = Host(${source.trim()}
   }
   return {
     read,
-    plan(source, program, view) {
-      const value = read(source, program, view);
+    plan(source, running) {
+      const value = read(source, running);
       if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
       return value;
     }
@@ -6580,6 +6641,7 @@ function createProgram({ library: library2, program, initialState, onAction }) {
   };
   const runtime = createRendererRuntime({
     library: library2,
+    reportUnsetState: true,
     initialState: () => initialState,
     callbacks: () => ({
       onAction: desk.handlers.onAction,
@@ -6641,6 +6703,11 @@ function createProgram({ library: library2, program, initialState, onAction }) {
     statementId: name,
     message: `There is no statement "${name}"`
   }]);
+  const running = () => ({
+    program,
+    parsed: runtime.getParseResult(),
+    view: out.view
+  });
   function* elements(value = out.tree.root) {
     if (Array.isArray(value)) for (const item of value) yield* elements(item);
     else if (isElementNode(value)) {
@@ -6672,9 +6739,9 @@ function createProgram({ library: library2, program, initialState, onAction }) {
       return desk.timers;
     },
     use: desk.use,
-    read: (expression) => reader.read(expression, program, out.view),
+    read: (expression) => reader.read(expression, running()),
     run: (action2) => desk.inTurn(async () => {
-      const plan = reader.plan(action2, program, out.view);
+      const plan = reader.plan(action2, running());
       await desk.acting("host", () => out.view.triggerAction("", void 0, plan));
       refresh();
     }),
@@ -6695,9 +6762,9 @@ function createProgram({ library: library2, program, initialState, onAction }) {
       const here = new Set(timers.map(({ path }) => path));
       for (const path of firstRuns) if (!here.has(path)) firstRuns.delete(path);
       for (const { el, path } of timers) {
-        const { seconds, action: action2, running } = el.props;
+        const { seconds, action: action2, running: running2 } = el.props;
         if (!isPlan(action2)) continue;
-        if (running !== void 0 && !running) {
+        if (running2 !== void 0 && !running2) {
           firstRuns.delete(path);
           continue;
         }

@@ -1,4 +1,4 @@
-// panel/node_modules/openui-threejs/dist/standard-CM0KiH4Z.mjs
+// panel/node_modules/openui-threejs/dist/standard-BrBTqADq.mjs
 import { literal, object, z } from "zod/v4";
 import * as z$1 from "zod/v4/core";
 var VENDORS = [
@@ -3482,7 +3482,7 @@ function toQueryNode(statement, context, extraDeps) {
 function createQueryManager(toolProvider) {
   const queries = /* @__PURE__ */ new Map();
   const mutations = /* @__PURE__ */ new Map();
-  const cache = /* @__PURE__ */ new Map();
+  const cache2 = /* @__PURE__ */ new Map();
   const listeners = /* @__PURE__ */ new Set();
   let snapshot = {
     __openui_loading: [],
@@ -3535,13 +3535,13 @@ function createQueryManager(toolProvider) {
     const fetchKey = cacheKey;
     const toolName = q.toolName;
     const args = q.args;
-    let entry = cache.get(fetchKey);
+    let entry = cache2.get(fetchKey);
     if (!entry) {
       entry = {
         data: void 0,
         inFlight: true
       };
-      cache.set(fetchKey, entry);
+      cache2.set(fetchKey, entry);
     } else entry.inFlight = true;
     q.loading = true;
     rebuildSnapshot();
@@ -3603,7 +3603,7 @@ function createQueryManager(toolProvider) {
   }
   function cleanupCacheEntry(cacheKey) {
     for (const q of queries.values()) if (q.cacheKey === cacheKey || q.prevCacheKey === cacheKey) return;
-    cache.delete(cacheKey);
+    cache2.delete(cacheKey);
   }
   function buildNode(statement) {
     const reads = /* @__PURE__ */ new Map();
@@ -3670,7 +3670,7 @@ function createQueryManager(toolProvider) {
       q.waitFor = node2.waitFor;
       q.waiting = node2.waitFor?.some((dep) => getData(dep) === void 0) ?? false;
       if (q.waiting) continue;
-      const entry = cache.get(cacheKey);
+      const entry = cache2.get(cacheKey);
       const settled = entry && (entry.data !== void 0 || entry.failed);
       if (toolProvider && !settled && !entry?.inFlight) executeFetch(cacheKey, node2.statementId);
       const newInterval = node2.refreshInterval ?? 0;
@@ -3681,7 +3681,7 @@ function createQueryManager(toolProvider) {
         }
         if (newInterval > 0) q.timer = setInterval(() => {
           if (disposed || !toolProvider || q.waiting) return;
-          if (!cache.get(q.cacheKey)?.inFlight) executeFetch(q.cacheKey, node2.statementId);
+          if (!cache2.get(q.cacheKey)?.inFlight) executeFetch(q.cacheKey, node2.statementId);
         }, newInterval * 1e3);
         q.refreshInterval = newInterval;
       }
@@ -3691,8 +3691,8 @@ function createQueryManager(toolProvider) {
   function getData(statementId) {
     const q = queries.get(statementId);
     if (!q) return void 0;
-    const data = cache.get(q.cacheKey)?.data;
-    return data !== void 0 || !q.prevCacheKey ? data : cache.get(q.prevCacheKey)?.data;
+    const data = cache2.get(q.cacheKey)?.data;
+    return data !== void 0 || !q.prevCacheKey ? data : cache2.get(q.prevCacheKey)?.data;
   }
   function isPending(statementId, seen2 = /* @__PURE__ */ new Set()) {
     const q = queries.get(statementId);
@@ -3726,7 +3726,7 @@ function createQueryManager(toolProvider) {
     for (const sid of targets) {
       const q = queries.get(sid);
       if (!q || q.waiting) continue;
-      if (cache.get(q.cacheKey)?.inFlight) q.needsRefetch = true;
+      if (cache2.get(q.cacheKey)?.inFlight) q.needsRefetch = true;
       else executeFetch(q.cacheKey, sid);
     }
   }
@@ -5037,7 +5037,7 @@ function createErrorReporter() {
         hint: `The entire response must be valid openui-lang code starting with root = ${library.root ?? "Root"}(...)`
       });
       if (result?.meta.errors.length) errors.push(...enrichErrors(result.meta.errors, library.toJSONSchema(), Object.keys(library.components)));
-      errors.push(...input.runtimeErrors);
+      errors.push(...input.unsetState, ...input.runtimeErrors);
       for (const [owner, error] of renderErrors) if (input.settled || !afterStream.has(owner)) errors.push(error);
       if (input.settled) afterStream.clear();
       errors.push(...input.queryErrors ?? []);
@@ -5269,6 +5269,52 @@ function createToolProvider(read) {
     if (!fn) throw new ToolNotFoundError(toolName, Object.keys(map));
     return fn(args);
   } };
+}
+var cache = /* @__PURE__ */ new WeakMap();
+function unsetState(result, library, given = {}) {
+  if (result.meta.incomplete) return [];
+  if (!cache.has(result)) cache.set(result, find(result, library));
+  return [...cache.get(result)].flatMap(([name, error]) => Object.hasOwn(given, name) ? [] : [error]);
+}
+function find(result, { components }) {
+  const { statements, cat } = parsedStatements.get(result) ?? {};
+  const reads = /* @__PURE__ */ new Map();
+  const set = /* @__PURE__ */ new Set();
+  const bind = (node2, seen = /* @__PURE__ */ new Set()) => {
+    if (node2?.k === "StateRef") set.add(node2.n);
+    if (node2?.k === "Ternary") [node2.then, node2.else].forEach((branch) => bind(branch, seen));
+    if (node2?.k === "Ref" && !seen.has(node2.n)) bind(statements?.get(node2.n), seen.add(node2.n));
+  };
+  for (const [id, expression] of statements ?? []) {
+    if (id.startsWith("$")) set.add(id);
+    walkAST(expression, (node2) => {
+      if (node2.k === "StateRef" && !reads.has(node2.n)) reads.set(node2.n, id);
+      if (node2.k === "Assign") set.add(node2.target);
+      if (node2.k === "Str") set.add(node2.v);
+      if (node2.k !== "Comp") return;
+      if (node2.name === "Set") bind(node2.args[0]);
+      if (node2.name === "Reset") node2.args.forEach((arg) => bind(arg));
+      const shape = components[node2.name]?.props?.shape;
+      cat?.get(node2.name)?.params.forEach((param, i) => {
+        if (isReactiveSchema(shape?.[param.name])) bind(node2.args[i]);
+      });
+    });
+  }
+  const errors = /* @__PURE__ */ new Map();
+  for (const [name, statementId] of reads) {
+    if (set.has(name)) continue;
+    const plain = name.slice(1);
+    const meant = statements?.has(plain) ? ` Did you mean ${plain}, without the $?` : "";
+    errors.set(name, {
+      source: "parser",
+      code: "unset-state",
+      severity: "warning",
+      statementId,
+      message: `${name} is read, but nothing gives it a value.${meant}`,
+      ...!meant && { hint: `Give it a starting value: ${name} = ...` }
+    });
+  }
+  return errors;
 }
 function parse(parser, bundle, isStreaming) {
   let parseError = bundle.error ? {
@@ -5575,6 +5621,7 @@ function createRendererRuntime(options) {
       result: frame.result,
       library,
       parseError: frame.parseError,
+      unsetState: options.reportUnsetState && frame.result && !frame.view.isStreaming ? unsetState(frame.result, library, frame.initialState) : [],
       runtimeErrors: frame.evaluated.runtimeErrors,
       queryErrors: frame.querySnapshot.__openui_errors,
       settled: !registeredSinceRender(frame)
@@ -6428,13 +6475,27 @@ function createProgramReader(library) {
     root: "Host"
   });
   const parser = createParser(host.toJSONSchema(), "Host");
-  function read(source, program, view) {
-    const { root, meta } = parser.parse(`${program}
+  function unknownNames(names, { program, parsed, view }) {
+    const known = {
+      ...parsed?.stateDeclarations,
+      ...view.store.getSnapshot()
+    };
+    return names.filter((name) => !Object.hasOwn(known, name)).map((name) => {
+      const plain = name.slice(1);
+      const { meta } = parser.parse(`${program}
+root = Host(${plain})`);
+      return `There is no ${name} in the program${meta.unresolved.includes(plain) ? "" : `. Did you mean ${plain}, without the $?`}`;
+    });
+  }
+  function read(source, running) {
+    const { program, view } = running;
+    const { root, meta, stateDeclarations } = parser.parse(`${program}
 root = Host(${source.trim()}
 )`);
     const errors = [...meta.errors];
     if (meta.incomplete) errors.push({ message: "It ends in the middle" });
     for (const name of meta.unresolved) errors.push({ message: `There is no statement "${name}"` });
+    for (const message of unknownNames(Object.keys(stateDeclarations), running)) errors.push({ message });
     if (!root || errors.length > 0) throw problem(source, errors);
     const failures = [];
     const evaluated = evaluateElementProps(root, {
@@ -6448,8 +6509,8 @@ root = Host(${source.trim()}
   }
   return {
     read,
-    plan(source, program, view) {
-      const value = read(source, program, view);
+    plan(source, running) {
+      const value = read(source, running);
       if (!value || typeof value !== "object" || !Array.isArray(value.steps)) throw problem(source, [{ message: "It is not an action, such as @Set($count, 1)" }]);
       return value;
     }
@@ -8043,6 +8104,7 @@ function createRenderer(container, options) {
   const opts = options;
   const runtime = createRendererRuntime({
     library: opts.library,
+    reportUnsetState: true,
     initialState: () => opts.initialState,
     toolProvider: () => opts.toolProvider,
     callbacks: () => ({
@@ -8169,9 +8231,14 @@ function createRenderer(container, options) {
   let reader = null;
   function running() {
     if (disposed || !mounted || text2 === null) throw new Error("No program is running");
+    reader ??= createProgramReader(opts.library);
     return {
-      reader: reader ??= createProgramReader(opts.library),
-      program: text2
+      reader,
+      now: {
+        program: text2,
+        parsed: runtime.getParseResult(),
+        view: base.view
+      }
     };
   }
   return {
@@ -8184,15 +8251,15 @@ function createRenderer(container, options) {
     use: desk.use,
     lock: lock.close,
     run: (action2) => desk.inTurn(async () => {
-      const { reader: reader2, program } = running();
+      const { reader: reader2, now: now2 } = running();
       if (streaming) throw new Error("The reply is still streaming");
-      const plan = reader2.plan(action2, program, base.view);
+      const plan = reader2.plan(action2, now2);
       await desk.acting("host", () => base.view.triggerAction("", void 0, plan));
       render2();
     }),
     read(expression) {
-      const { reader: reader2, program } = running();
-      return reader2.read(expression, program, base.view);
+      const { reader: reader2, now: now2 } = running();
+      return reader2.read(expression, now2);
     },
     update(nextText, isStreaming) {
       if (disposed) return;
