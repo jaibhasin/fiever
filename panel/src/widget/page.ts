@@ -1,11 +1,15 @@
 // widget/page.ts: the page of one widget that the AI wrote and Fiever keeps: a list, a game, a calculator
 // (docs/widgets.md). Fits in: runs in the web view of a widget's own window (app/Sources/Fiever/KeptWidgets.swift).
 //
-//   the app ──▶ show(program, state, writing)     draw it, with what was in it last time
+//   the app ──▶ show(program, state, writing, waiting)   draw it, with what was in it last time
 //   the app ◀── { state }                         something in it changed: keep it
-//   the app ◀── { asked }                         a button in it asks Fiever for an answer
+//   the app ◀── { asked }                         the program asks Fiever for something: a button, or its turn
+//   the app ◀── { retry }                         that failed, and the user wants it tried again
 //   the app ◀── { typing }                        the user clicked into a text field, or left it
 //   the app ◀── { height }                        how tall it wants to be
+//
+// Once it has asked, nothing in it can be pressed until the app says that Fiever is done (`waiting`), so the user can't
+// do Fiever's part by mistake. Timers go on: a clock keeps running while Fiever thinks.
 //
 // This page knows nothing about any kind of widget. The rules, the look and the state are all in the program,
 // and the renderer runs it. Text from the AI only ever goes to the renderer, never into the page as HTML.
@@ -17,15 +21,23 @@ import { keepLabelsInside } from "../labelFit.ts";
 import { hover, listen, makeTouchable, valuesChanged } from "../touch.ts";
 import { watchZoom } from "../zoom.ts";
 
-export type WidgetMessage = "ready" | { state: string } | { asked: string } | { typing: boolean } | { height: number };
+export type WidgetMessage = "ready" | { state: string } | { asked: string } | { retry: true } | { typing: boolean } | { height: number };
+
+/** The widget asked Fiever something. Without `failed`, Fiever is thinking about it. */
+export interface Waiting {
+  /** Nothing in the widget can be used. */
+  locked: boolean;
+  /** Why it didn't work, for the user. */
+  failed?: string;
+}
 
 /** The functions the app calls. */
 export interface WidgetApi {
   /**
    * Draw this program. `state` is JSON: values to put in, or null to keep what is there. While the AI is still
-   * `writing`, the program may be half finished, and nothing in it can be used yet.
+   * `writing`, the program may be half finished, and nothing in it can be used yet. `waiting`: null when it isn't.
    */
-  show(program: string, state: string | null, writing: boolean): void;
+  show(program: string, state: string | null, writing: boolean, waiting?: Waiting | null): void;
   /** The window is closing: tell the last change now. */
   leave(): void;
   /** Where the pointer is on the page, or -1, -1 when it left. macOS tells only the app, not the page. */
@@ -36,6 +48,8 @@ export interface WidgetApi {
 const REPORT_MS = 400;
 const TEXT_FIELD = "input:not([type=checkbox], [type=range]), textarea";
 const LONGEST_ASK = 280;
+/** A change on its way to the app when the app changes something too: they can cross within this time. */
+const CROSSING_MS = 300;
 
 const stage = document.getElementById("stage")!;
 fitControls(threeLibrary);
@@ -69,7 +83,9 @@ const options: RendererOptions = {
   },
   onAction: ({ type, humanFriendlyMessage: words }) => {
     if (type !== "continue_conversation" || typeof words !== "string" || !words.trim()) return; // a link, say
+    if (waiting?.locked) return; // it has asked already, and starts again here, say after it was put away
     report(); // the answer has to know how things stand
+    wait({ locked: true });
     post({ asked: words.trim().slice(0, LONGEST_ASK) });
   },
   onStateUpdate: (values) => {
@@ -99,10 +115,48 @@ watchGpu(() => {
   draw(state);
 });
 
+// ---- waiting for Fiever ----
+
+let waiting: Waiting | null = null;
+const sign = document.createElement("div");
+sign.id = "waiting";
+sign.setAttribute("role", "status");
+document.body.append(sign);
+
+/** Lock the widget or open it, and say what is going on: "Fiever is thinking", or what went wrong and "Try again". */
+function wait(next: Waiting | null): void {
+  if (JSON.stringify(next) === JSON.stringify(waiting)) return;
+  waiting = next;
+  const locked = next?.locked === true;
+  if (locked) (document.activeElement as HTMLElement | null)?.blur(); // and the keyboard goes back
+  stage.toggleAttribute("inert", locked);
+  document.body.classList.toggle("locked", locked);
+  document.body.classList.toggle("failed", next?.failed !== undefined);
+  if (!next) return sign.replaceChildren();
+  if (next.failed === undefined) return sign.replaceChildren("Fiever is thinking", document.createElement("i"));
+  const again = document.createElement("button");
+  again.textContent = "Try again";
+  again.addEventListener("click", () => {
+    wait({ locked: true });
+    post({ retry: true });
+  });
+  sign.replaceChildren(next.failed, again);
+}
+
+// `inert` keeps the pointer and the keyboard out. A press that was already on its way ends here.
+for (const type of ["click", "keydown"]) {
+  stage.addEventListener(type, (event) => {
+    if (!waiting?.locked) return;
+    event.stopImmediatePropagation();
+    event.preventDefault();
+  }, true);
+}
+
 // ---- telling the app ----
 
 let timer: ReturnType<typeof setTimeout> | undefined;
 let reported = "{}";
+let reportedAt = -Infinity;
 
 function report(): void {
   clearTimeout(timer);
@@ -111,6 +165,7 @@ function report(): void {
   const now = JSON.stringify(state);
   if (now === reported) return;
   reported = now;
+  reportedAt = performance.now();
   post({ state: now });
 }
 
@@ -125,7 +180,12 @@ new ResizeObserver(() => {
 
 // ---- touching and typing ----
 
-listen({ tap: ({ act }) => act?.(), invites: ({ act }) => act !== undefined });
+listen({
+  tap: ({ act }) => {
+    if (!waiting?.locked) act?.();
+  },
+  invites: ({ act }) => act !== undefined && !waiting?.locked,
+});
 
 // The app in front keeps the keyboard until the user clicks into a text field. A press is the sign, because
 // macOS doesn't tell a page about focus while its window has no keyboard.
@@ -140,12 +200,18 @@ document.addEventListener("keydown", (event) => {
 });
 
 const api: WidgetApi = {
-  show(program, values, writing) {
+  show(program, values, writing, nowWaiting = null) {
     shown = { program: String(program), writing: writing === true };
+    wait(nowWaiting); // first, so a program that asks as soon as it is drawn doesn't ask twice
     if (values === null) return draw();
     const given = JSON.parse(values) as Record<string, unknown>;
     state = { ...state, ...given };
     if (timer === undefined) reported = JSON.stringify(state); // the app knows this already
+    // Unless we told it something just now: that has old values for what came here, and would undo it.
+    if (performance.now() - reportedAt < CROSSING_MS) {
+      reported = "";
+      reportSoon();
+    }
     draw(given);
   },
   leave: report,

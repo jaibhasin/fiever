@@ -42,7 +42,8 @@ beforeAll(async () => {
   api = (window as unknown as { fiever: WidgetApi }).fiever;
   expect(posted).toEqual(["ready"]);
 });
-beforeEach(() => {
+beforeEach(async () => {
+  await vi.advanceTimersByTimeAsync(1000); // what the test before told the app is no news any more
   posted.length = 0;
 });
 
@@ -154,5 +155,77 @@ squares = Group(@Each(@Range(3), "i", Box([1, 0.1, 1], [(i - 1) * 1.1, 0, 0], "s
     expect(() => api.show("nonsense (((", null, false)).not.toThrow();
     api.show(LIST, '{"$items": [{"text": "Still here"}]}', false);
     expect(text()).toContain("Still here");
+  });
+});
+
+/** The program hands over to Fiever, and the page waits (page.ts, "waiting for Fiever"). */
+describe("a widget that asks Fiever", () => {
+  const TURNS = `root = Card("Turns", [more, count, help, yours])
+$n = 0
+more = Button("More", @Set($n, $n + 1))
+count = Text("n is " + $n)
+help = Button("Help", @ToAssistant("Help with this"))
+yours = Timer(0, @ToAssistant("Your turn"), $n % 2 == 1)`;
+  const asked = () => posted.flatMap((m) => (typeof m === "object" && m && "asked" in m ? [(m as { asked: string }).asked] : []));
+  const sign = () => document.getElementById("waiting")!.textContent;
+  const later = () => vi.advanceTimersByTimeAsync(3000);
+  beforeEach(async () => {
+    api.show(TURNS, '{"$n": 0}', false, null);
+    await later();
+    posted.length = 0;
+  });
+
+  it("asks when it is Fiever's turn, tells how things stand first, and takes no press until it is over", async () => {
+    click("More");
+    await later();
+    expect(posted).toEqual([{ state: expect.stringContaining('"$n":1') }, { asked: "Your turn" }]);
+    expect(sign()).toBe("Fiever is thinking");
+    expect(document.getElementById("stage")!.hasAttribute("inert")).toBe(true);
+    click("More");
+    click("Help");
+    await later();
+    expect(text()).toContain("n is 1");
+    expect(asked()).toEqual(["Your turn"]);
+    api.show(TURNS, null, false, { locked: true }); // the helper has heard it
+    api.show(TURNS, '{"$n": 2}', false, { locked: true }); // Fiever acts
+    api.show(TURNS, null, false, null);
+    await later();
+    expect(text()).toContain("n is 2");
+    expect(sign()).toBe("");
+    click("More");
+    await later();
+    expect(asked()).toEqual(["Your turn", "Your turn"]);
+  });
+
+  it("doesn't ask again when it comes back while Fiever thinks", async () => {
+    api.show(TURNS, '{"$n": 3}', false, { locked: true });
+    await later();
+    expect(asked()).toEqual([]);
+    expect(sign()).toBe("Fiever is thinking");
+  });
+
+  it("offers to try again, and stays locked only when it can't go on without Fiever", async () => {
+    api.show(TURNS, null, false, { locked: false, failed: "That took too long." });
+    await drawn();
+    expect(sign()).toBe("That took too long.Try again");
+    click("More"); // still the user's own turn
+    api.show(TURNS, '{"$n": 1}', false, { locked: true, failed: "That took too long." });
+    click("More");
+    await drawn();
+    expect(text()).toContain("n is 1");
+    posted.length = 0;
+    click("Try again");
+    expect(posted).toContainEqual({ retry: true });
+    expect(sign()).toBe("Fiever is thinking");
+  });
+
+  it("tells everything again when a change of its own crossed one of the app's", async () => {
+    click("More"); // it is Fiever's turn, so the page tells the app at once
+    await drawn();
+    expect(states().at(-1)).toMatchObject({ $n: 1 });
+    api.show(TURNS, '{"$n": 5}', false, { locked: true });
+    posted.length = 0;
+    await vi.advanceTimersByTimeAsync(500);
+    expect(states().at(-1)).toMatchObject({ $n: 5 });
   });
 });
