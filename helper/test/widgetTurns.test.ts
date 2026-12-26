@@ -139,6 +139,9 @@ describe("writing a widget", () => {
     await t.say("Make me a shopping list", ["I'll make you a list.", GUIDE], ["Your list is made.", GUIDE], ["It's all ready now.", GUIDE], `Your list is ready.\n${block(LIST)}\nThere, your list is done. Enjoy your list!`);
     expect(t.spoken()).toEqual(["I'll make you a list.", "Your list is ready."]);
     expect(store().list()).toHaveLength(1);
+    const same = setup();
+    await same.say("Make me a shopping list", [GUIDE], `Your list is ready.\nYour list is ready.\n${block(LIST)}`);
+    expect(same.spoken()).toEqual(["Your list is ready."]);
     // Words that only come behind it are still heard.
     const after = setup();
     await after.say("Make me a shopping list", [GUIDE], `${block(LIST, "Another list")}\nYour list is ready.`);

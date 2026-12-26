@@ -299,6 +299,7 @@ add = Button("Add", $n == 0 ? Action([]) : Action([
       const text = `Here it is. ${PROGRAM.split("\n").slice(1).join("\n")}\nTap the button when you have one.`;
       expect(split(text, size)).toEqual({ said: ["Here it is.", "Tap the button when you have one."], blocks: [], lost: true });
       expect(split(`Say a = Box([1]) out loud.\n`, size)).toEqual({ said: [], blocks: [], lost: true });
+      expect(split("It is ready. Concern: slider max=100 step 1. Fine. Great.", size).said).toEqual(["It is ready."]); // it thinks aloud
     }
   });
 

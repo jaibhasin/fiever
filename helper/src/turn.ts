@@ -843,8 +843,11 @@ export class TurnRunner {
       let saidNow = 0; // since it was asked last
       let held: string[] | undefined;
       let afterWidget = false;
+      const spoken = new Set<string>();
       function* speak(sentences: string[]): Generator<string> {
         for (const sentence of sentences) {
+          if (spoken.has(sentence) && writesWidgets()) continue; // the same words, once before a lookup and once after
+          spoken.add(sentence);
           said++;
           saidNow++;
           yield sentence;
