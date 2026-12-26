@@ -73,25 +73,66 @@ What this can't catch: a rule that the AI has misunderstood in the same way in t
 
 ## Using one
 
-**Touch.** Everything happens in the page, at once and for free. No AI is asked. An opponent's move is a rule
-in the program too. Where the AI has something to add, a button uses `@ToAssistant("...")`.
+**Touch.** Everything happens in the page, at once and for free. No AI is asked, unless the program hands over to
+Fiever (below).
 
 **Typing.** Fiever's windows never take the keyboard, so that your app keeps it. A text field needs it. So a
 widget's window takes the keys when you click into a field, and only then. Escape, or a click anywhere else,
 gives them back. The app you were in stays the active one all the time.
 
-**Voice.** Hold the keys and say it, or press the microphone on the widget. The AI answers with an action in
-the program's own words:
+**Voice.** Hold the keys and say it, or press the microphone on the widget. The AI uses the widget as you would,
+with the name of a button or a 3D part, its number when several are called the same, or a value for a field:
 
-    ```do To-do
-    @Set($todos, @Concat($todos, {text: "Buy milk", done: false}))
+    ```press To-do
+    $draft = "Buy milk"
+    Add
     ```
 
-The helper runs it on the saved state, so it also works while the widget is hidden. It can do what a button of
-that widget could do, and nothing else: change its `$variables`.
+When nothing on the page can do it, such as another order, it changes the values with an action in the
+program's own words:
+
+    ```do To-do
+    @Set($todos, @Each([2, 0, 1], "i", $todos[i]))
+    ```
+
+The helper runs both on the saved state, so they also work while the widget is hidden. A block counts as a whole
+or not at all.
 
 **Hiding.** ✕ or "hide it" closes the window. The program and the state stay. "Show me my to-do list" opens it
 again, and so does a click on its name in the notch's home. "Delete it" removes it for good.
+
+## When Fiever itself takes part
+
+Normally everything a widget does follows rules in its own program, also what plays against you. That is quick and
+free. But you can ask Fiever itself to take part, in any words: then the program has no rules for Fiever's side.
+The widget is the board and the referee, and Fiever uses it like you do.
+
+```
+ the program hands over          its turn:  a Timer that asks Fiever is running    @ToAssistant("...")
+        │                        help:      you pressed a button that asks
+        ▼
+ the page locks itself and says "Fiever is thinking"        saved with the widget as `waiting`
+        │
+        ▼
+ the AI gets this one program, its values, and what can be pressed now     low effort, no conversation
+        │
+        ▼
+ press / do ──▶ the widget's own rules ──▶ allowed: the widget goes on, and it is yours again
+                        └── not allowed: nothing has changed, and the AI hears why (twice at most)
+```
+
+- **Its turn and help are different.** In its turn Fiever can only press, so it can't get round the rules, and
+  its presses stop counting when the turn is over. For help it may also change values, if no control can do it.
+- **Lists stay whole.** After a `do`, the helper compares every list with how it was. If something would be gone or
+  there twice, nothing is changed (`lists.ts`).
+- **It is quiet.** This is no turn of the conversation, so it can't cut off Fiever's voice or your question. Words
+  only come when they were asked for, and wait until nobody is talking.
+- **Nothing gets stuck.** Hide the widget and Fiever's move is in it when it comes back. After a restart, Fiever
+  thinks again about what it hadn't finished. An error or 45 seconds without an answer brings "Try again".
+- **You can switch** a widget either way. Only the lines about who acts change, and what is in it stays.
+
+The AI only sees the widget then. What you told it before, such as "go easy on me", it has to write into the words
+with which the program asks.
 
 ## Limits
 
@@ -106,8 +147,11 @@ again, and so does a click on its name in the notch's home. "Delete it" removes 
 | | |
 | --- | --- |
 | `helper/src/widgets/store.ts` | the files on disk |
-| `helper/src/widgets/program.ts` | runs a program without a page: merging changes, checks, actions |
+| `helper/src/widgets/program.ts` | runs a program without a page: merging changes, checks, actions, presses |
 | `helper/src/widgets/keeper.ts` | puts it together for one answer: write, show, check, act |
+| `helper/src/widgets/partner.ts` | Fiever takes part: from the widget's question to a press |
+| `helper/src/widgets/lists.ts` | notices when a list would lose or double something |
+| `helper/src/widgets/words.ts` | how a widget is described to the AI |
 | `helper/src/widgets/guide.ts` | what the AI is told |
 | `helper/dev/widgets/` | eight answers written by hand, to test with. The app never sees them |
 | `helper/vendor/widget-language.mjs` | the renderer's language without its drawing code |
@@ -115,4 +159,5 @@ again, and so does a click on its name in the notch's home. "Delete it" removes 
 | `panel/src/touch.ts` | taps on 3D parts |
 | `app/Sources/Fiever/KeptWidgets.swift` | one window for each widget |
 
-Try it with real answers: `cd helper && node dev/try-widgets.ts`.
+Try it with real answers: `cd helper && node dev/try-widgets.ts`, and with Fiever taking part:
+`node dev/try-partner.ts`.

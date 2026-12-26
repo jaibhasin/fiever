@@ -1,6 +1,6 @@
 /**
- * The user touched something and wants an answer: a part of a 3D drawing they asked about, or a button in a widget
- * that asks Fiever for help.
+ * The user touched something and wants an answer: a part of a 3D drawing they asked about. (A widget that asks Fiever
+ * is no turn of the conversation. See widgets/partner.ts.)
  *
  * Where it fits: the page tells the Mac app, and the app tells us. turn.ts then asks the AI, with these words.
  */
