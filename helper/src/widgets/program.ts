@@ -8,13 +8,15 @@
  *   change(old, text)     the same, for an answer that has only the lines that change
  *   findProblems(...)     runs it, presses everything once, does the checks: what is wrong, in words for the AI
  *   act(...)              runs an action, as a button would, and gives the new state
+ *   look(...)             what can be pressed and filled in now, and whether the program waits for Fiever
+ *   press(...)            presses and fills in, as the user would, so the widget's own rules decide what is allowed
  *
  * A check is one line that the AI writes with the widget. It is never drawn:
  *
  *   sum = Check("7 + 5 is 12", {}, ["7", "+", "5", "="], $shown == "12")
  *               what          the state to start from   what to tap   what must be true then
  */
-import type { Program } from "../../vendor/widget-language.mjs";
+import type { Element, Program } from "../../vendor/widget-language.mjs";
 
 type Language = typeof import("../../vendor/widget-language.mjs");
 let language: Promise<Language> | undefined;
@@ -33,6 +35,8 @@ export interface Code {
 const MOST_PROBLEMS = 6;
 /** A board may have a hundred squares. Pressing more than this many tells nothing new. */
 const MOST_PRESSED = 40;
+/** So many things to press are listed for the AI. A big board fits. */
+const MOST_LISTED = 120;
 /** The state in a message about a check that failed. */
 const LONGEST_STATE = 600;
 
@@ -66,10 +70,13 @@ export async function change(old: Code, text: string): Promise<Code> {
   return { program: changes.program ? mergeStatements(old.program, changes.program) : old.program, checks: [...checks.values()] };
 }
 
-/** Start a program as the page does: with this state, and with what it sets up by itself at the start. */
-async function start(code: string, state: State = {}): Promise<Program> {
+/** Start a program as the page does: with this state, and with what it sets up by itself at the start. `asked` hears `@ToAssistant`. */
+async function start(code: string, state: State = {}, asked: (words: string) => void = () => {}): Promise<Program> {
   const { createProgram, library } = await load();
-  const program = createProgram({ library, program: code, initialState: state });
+  const onAction = ({ type, humanFriendlyMessage: words }: { type?: unknown; humanFriendlyMessage?: unknown }) => {
+    if (type === "continue_conversation" && typeof words === "string" && words.trim()) asked(words.trim());
+  };
+  const program = createProgram({ library, program: code, initialState: state, onAction });
   // Setting one thing up can be what another one waits for. A few rounds are always enough.
   for (let round = 0; round < 5 && (await program.tick("once")) > 0; round++);
   return program;
@@ -86,6 +93,130 @@ export async function act(program: string, state: State, action: string): Promis
     running.dispose();
   }
 }
+
+/** What there is to press and to fill in, as the user sees it now. */
+export interface View {
+  /** Every button, switch and tappable part in reading order. The first is number 1. */
+  things: { name: string; ready: boolean }[];
+  /** The fields that are on the page. `takes` says what fits, in words for the AI. */
+  fields: { name: string; takes: string }[];
+  /** The program waits for Fiever as things stand, with these words. It asks again each time it is opened. */
+  waits?: string;
+}
+
+export async function look(program: string, state: State): Promise<View> {
+  let waits: string | undefined;
+  const running = await start(program, state, (words) => (waits = words));
+  try {
+    const things = pressables(running).map(({ name, ready }) => ({ name, ready }));
+    return { things, fields: fieldsOf(running).map(({ name, takes }) => ({ name, takes })), ...(waits ? { waits } : {}) };
+  } finally {
+    running.dispose();
+  }
+}
+
+/**
+ * Use the widget as the user would. Each line is a name to press, `#3` for the third thing, or `$name = value` for a field.
+ * It is all or nothing: throws, in words for the AI, at the first line that the widget doesn't allow. `asked` is
+ * what the program asked Fiever because of it, unless it still waits for Fiever: look() tells that.
+ */
+export async function press(program: string, state: State, lines: string[]): Promise<{ state: State; asked: string[] }> {
+  if (lines.length === 0) throw new Error("There is nothing in the block. Write one thing to press on each line.");
+  const asked: string[] = [];
+  let listening = false;
+  const running = await start(program, state, (words) => void (listening && asked.push(words)));
+  listening = true;
+  try {
+    for (const line of lines) {
+      const field = /^\$(\w+)\s*=(?!=)\s*([\s\S]+)$/.exec(line);
+      if (field) await fillIn(running, `$${field[1]}`, field[2]!);
+      else await pressOne(running, line);
+      const problem = running.problems[0];
+      if (problem) throw new Error(`"${line}" broke the widget: ${problem.message}`);
+    }
+    return { state: running.state, asked };
+  } finally {
+    running.dispose();
+  }
+}
+
+/** The label of a button, the name of a 3D part. The renderer has the same rule (`targets`), but leaves out what can't be pressed now. */
+function pressables(running: Program): { name: string; ready: boolean; element: Element }[] {
+  const now = new Set(running.targets);
+  return running.elements.flatMap((element) => {
+    const { label, options, onClick, onSwitch, action } = element.props;
+    const name = String(label ?? (options as { name?: unknown } | undefined)?.name ?? element.statementId ?? "");
+    const act = onClick ?? onSwitch ?? action;
+    const isPlan = typeof act === "object" && act !== null && Array.isArray((act as { steps?: unknown }).steps);
+    const steps = isPlan ? (act as { steps: unknown[] }).steps.length : 0;
+    if (!name || element.typeName === "Timer" || (!isPlan && element.typeName !== "Toggle")) return [];
+    return [{ name, ready: now.has(name) && (steps > 0 || !isPlan), element }];
+  });
+}
+
+async function pressOne(running: Program, line: string): Promise<void> {
+  const all = pressables(running);
+  const said = line.replace(/^(["'`])(.*)\1$/, "$2").trim();
+  const number = /^#(\d+)\b/.exec(said)?.[1];
+  const found = number ? all.slice(Number(number) - 1, Number(number)) : all.filter(({ name }) => name === said);
+  const ready = found.filter((thing) => thing.ready);
+  const can = `Can be pressed now: ${listed(all) || "nothing"}.`;
+  if (found.length === 0) throw new Error(`There is no "${said}". ${can}`);
+  if (ready.length === 0) throw new Error(`"${said}" can't be pressed now. ${can}`);
+  if (ready.length > 1) throw new Error(`There are ${ready.length} called "${said}". Write the number of the one you mean. ${can}`);
+
+  // The renderer presses the first thing with a name. Two can have the same one, so this one gets its own for a moment.
+  const { element, name } = ready[0]!;
+  const key = element.props.label === undefined ? "options" : "label";
+  const before = element.props[key];
+  const own = "\u0000this one";
+  element.props[key] = key === "label" ? own : { ...(before as object | undefined), name: own };
+  const [had, asks] = [JSON.stringify(running.state), JSON.stringify(element.props).includes('"continue_conversation"')];
+  try {
+    await running.tap(own);
+  } finally {
+    element.props[key] = before;
+  }
+  await running.tick("once");
+  if (JSON.stringify(running.state) === had) {
+    throw new Error(asks ? `"${name}" only asks you, so it isn't yours to press. ${can}` : `Pressing "${name}" changed nothing, so the widget doesn't allow it now. ${can}`);
+  }
+}
+
+/** Text fields, sliders and lists to choose from. A switch is pressed. Only what is bound to a `$name` can be filled in. */
+function fieldsOf(running: Program): { name: string; takes: string; fits: (value: unknown) => boolean }[] {
+  return running.elements.flatMap(({ typeName, props }) => {
+    const name = (props.value as { target?: unknown } | undefined)?.target;
+    if (typeof name !== "string") return [];
+    if (typeName === "Input") return [{ name, takes: "text", fits: (value) => typeof value === "string" }];
+    if (typeName === "Slider") {
+      const [min, max] = [Number(props.min ?? 0), Number(props.max ?? 1)];
+      return [{ name, takes: `a number from ${min} to ${max}`, fits: (value) => typeof value === "number" && value >= min && value <= max }];
+    }
+    if (typeName !== "Select") return [];
+    const choices = ((props.items ?? []) as { props?: { value?: unknown } }[]).map((item) => item.props?.value);
+    return [{ name, takes: `one of ${quoted(choices.map(String))}`, fits: (value) => choices.includes(value) }];
+  });
+}
+
+async function fillIn(running: Program, name: string, text: string): Promise<void> {
+  const fields = fieldsOf(running);
+  const field = fields.find((one) => one.name === name);
+  if (!field) throw new Error(`${name} isn't a field on the page now, so it can't be filled in. ${fields.length > 0 ? `There is ${fields.map((one) => `${one.name} (${one.takes})`).join(", ")}.` : "There are none."}`);
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error(`${name} takes ${field.takes}. Write text in "double quotes".`);
+  }
+  if (!field.fits(value)) throw new Error(`${name} takes ${field.takes}.`);
+  await running.run(`@Set(${name}, ${JSON.stringify(value)})`);
+  await running.tick("once");
+}
+
+/** `#3 "Add"`: everything that can be pressed now, with its number among all there is. */
+export const listed = (things: View["things"]): string =>
+  things.flatMap(({ name, ready }, i) => (ready ? [`#${i + 1} "${name}"`] : [])).slice(0, MOST_LISTED).join(", ");
 
 /** Everything that is wrong with a widget. `state` is what is in it now, so a change must work with that too. */
 export async function findProblems({ program, checks }: Code, state: State = {}): Promise<string[]> {
