@@ -3,6 +3,8 @@
 
 /** One mistake in a program, in words an AI can act on. */
 export interface Problem {
+  /** What kind it is, such as "unset-state": a `$name` that nothing sets. */
+  code: string;
   message: string;
   /** What to do about it. */
   hint?: string;

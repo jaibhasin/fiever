@@ -288,11 +288,19 @@ export async function findProblems({ program, checks }: Code, state: State = {})
         found.add(`${check} is a Check, which is no part of the page: take it out of the list of root, or of the part it is in.`);
         continue;
       }
-      found.add(`${statementId ? `${statementId}: ` : ""}${message}${when}${hint ? `. ${hint}` : ""}`);
+      const [words, more] = [`${statementId ? `${statementId}: ` : ""}${message}`, hint ? `. ${hint}` : ""];
+      if (!found.has(words + more)) found.add(words + when + more); // it is there from the start, so no tap brought it up
     }
   };
   const first = await start(program, state);
   hear(first);
+  // A $name that the program no longer sets can still have its value from before, and then nobody misses it. It would
+  // never change again. Without that value, the renderer sees it.
+  const empty = await start(program);
+  for (const { code, statementId, message, hint } of empty.problems) {
+    if (code === "unset-state") found.add(`${statementId}: ${message}${hint ? `. ${hint}` : ""}`);
+  }
+  empty.dispose();
   if (first.elements.length === 0) found.add("Nothing is shown: root has no parts.");
   for (const name of first.unused) found.add(`Nothing uses ${name}, so it does nothing. Put it in the list of root or of another part, also when it is a Timer.`);
   for (const problem of badStarts(program, first, Object.keys(library.functions ?? {}))) found.add(problem);

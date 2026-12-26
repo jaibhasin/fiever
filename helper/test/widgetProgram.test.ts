@@ -46,13 +46,30 @@ describe("a widget with a mistake", () => {
     ["a Timer left out of every list", 'root = Card("x", [Text($n)])\n$n = 0\ntick = Timer(1, @Set($n, $n + 1))', "Nothing uses tick"],
     ["a random start that the language can't do", 'root = Card("x", [Text(@Count($d))])\n$d = @Shuffle([1, 2, 3])', "$d can't start with @Shuffle"],
     ["a setup that would run each time it is opened", 'root = Card("x", [Text($n), t])\n$n = 0\nt = Timer(0, @Set($n, 5))', "third argument"],
-    ["a mistake that only shows after a tap", 'root = Card("x", [go, show])\n$on = false\ngo = Button("Go", @Set($on, true))\nshow = $on ? Text(@Slice([1, 2])) : null', 'after a tap on "Go"'],
+    ["a mistake that only shows after a tap", 'root = Card("x", [go, show])\n$n = 3\ngo = Button("Go", @Set($n, "ten"))\nshow = Text(@Count(@Range($n)))', 'after a tap on "Go"'],
     ["a check that taps something that isn't there", `${COUNTER}\nbad = Check("reset", {}, ["Reset"], $n == 0)`, 'nothing that can be tapped is called "Reset"'],
     ["a check that isn't valid", `${COUNTER}\nbad = Check("x", {}, [], nope)`, "nope"],
   ])("%s", async (_, text, expected) => {
     const problems = await problemsOf(text);
     if (expected === undefined) expect(problems).toEqual([]); // it is dull, but not wrong
     else expect(problems.join("\n")).toContain(expected);
+  });
+
+  const OVER = `root = Card("x", [more, late])
+$n = 0
+over = $n > 1
+more = Button("More", $n > 5 ? Action([]) : @Set($n, $n + 1))
+late = Text($over ? "over" : "on")`;
+
+  it("says once that nothing sets a $name, and what was meant", async () => {
+    const problems = await problemsOf(OVER);
+    expect(problems.filter((problem) => problem.includes("$over"))).toEqual(["late: $over is read, but nothing gives it a value. Did you mean over, without the $?"]);
+  });
+
+  it("isn't fooled by a value that is left from before", async () => {
+    // The page saves every $name it reads, so after one use there is a value for $over in the file.
+    expect((await problemsOf(OVER, { $n: 1, $over: null })).join()).toContain("Did you mean over");
+    expect((await problemsOf(OVER, { $n: 1, $over: true })).join()).toContain("Did you mean over");
   });
 
   it("gives a handful at once, not a wall", async () => {
