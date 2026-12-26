@@ -1,0 +1,40 @@
+/** Tests for keeping lists whole when Fiever changes a widget's values (widgets/lists.ts). */
+import { expect, it } from "vitest";
+import { listProblems } from "../src/widgets/lists.ts";
+
+const items = [{ id: 1, text: "Milk" }, { id: 2, text: "Eggs" }, { id: 3, text: "Tea" }];
+const [milk, eggs, tea] = items;
+
+it.each([
+  ["another order", { $l: ["a", "b", "c"] }, { $l: ["c", "a", "b"] }, "@Set($l, @Each([2, 0, 1], \"i\", $l[i]))"],
+  ["another order, with one of them changed", { $l: items }, { $l: [tea, { ...milk, done: true }, eggs] }, "@Set($l, [...])"],
+  ["one changed where it is", { $l: ["a", "b"] }, { $l: ["a", "B"] }, "@Set($l, @Replace($l, 1, \"B\"))"],
+  ["a square of a board", { $l: ["", "", "X"] }, { $l: ["X", "", "X"] }, "@Set($l, @Replace($l, 0, \"X\"))"],
+  ["one more", { $l: ["a"] }, { $l: ["a", "b"] }, "@Set($l, @Concat($l, \"b\"))"],
+  ["the same result again, added on purpose", { $l: [12, 9] }, { $l: [12, 9, 12] }, "@Set($l, @Concat($l, 12))"],
+  ["one taken out on purpose", { $l: items }, { $l: [milk, tea] }, "@Set($l, @Filter($l, \"id\", \"!=\", 2))"],
+  ["emptied on purpose", { $l: ["a"] }, { $l: [] }, "@Set($l, [])"],
+  ["moved to another list", { $a: ["x", "y"], $b: ["z"] }, { $a: ["y"], $b: ["z", "x"] }, '@Set($a, ["y"])\n@Set($b, ["z", "x"])'],
+  ["things that were double before", { $l: ["a", "a", "b"] }, { $l: ["b", "a", "a"] }, "@Set($l, [...])"],
+  ["values that are no list", { $n: 1, $s: "x" }, { $n: 2, $s: "y" }, "@Set($n, 2)"],
+])("lets through %s", (_, before, after, action) => {
+  expect(listProblems(before, after, action)).toEqual([]);
+});
+
+it.each([
+  ["one forgotten", { $l: ["a", "b", "c"] }, { $l: ["c", "a"] }, ['$l would lose "b".']],
+  ["one twice", { $l: ["a", "b"] }, { $l: ["b", "a", "b"] }, ['$l would have "b" twice.']],
+  ["one twice in place of another", { $l: items }, { $l: [tea, tea, milk] }, ['$l would lose {"id":2,"text":"Eggs"}.', '$l would have {"id":3,"text":"Tea"} twice.']],
+  ["the same id with other words", { $l: items }, { $l: [...items, { id: 1, text: "Oat milk" }] }, ['$l would have {"id":1,"text":"Oat milk"} twice.']],
+  ["one written wrongly in another order", { $l: ["Milk", "Eggs", "Tea"] }, { $l: ["Tea", "Mlik", "Eggs"] }, ['$l would lose "Milk".']],
+  ["a list inside a thing", { $l: [{ id: 1, sub: ["a", "b"] }] }, { $l: [{ id: 1, sub: ["b"] }] }, ['$l.sub would lose "a".']],
+  ["a list inside a group", { $g: { x: ["a", "b"] } }, { $g: { x: ["a"] } }, ['$g.x would lose "b".']],
+  ["a list that became something else", { $l: ["a"] }, { $l: null }, ['$l would lose "a".']],
+])("stops %s", (_, before, after, problems) => {
+  expect(listProblems(before, after, "@Set($l, [...])\n@Set($g, {...})")).toEqual(problems);
+});
+
+it("looks at the steps of each list by themselves", () => {
+  const action = '@Set($a, @Filter($a, "", "!=", "x"))\n@Set($b, ["q"])';
+  expect(listProblems({ $a: ["x"], $b: ["p", "q"] }, { $a: [], $b: ["q"] }, action)).toEqual(['$b would lose "p".']);
+});

@@ -1,0 +1,98 @@
+/**
+ * Makes sure that Fiever never loses or doubles anything in a list when it changes a widget's values.
+ *
+ * Where it fits: keeper.ts asks it after every `do` block, before anything is saved. An AI that writes a long list
+ * again in a better order easily forgets an item or writes one twice, and nobody would notice until it is needed.
+ *
+ *   before  [milk, eggs, tea]
+ *   after   [tea, milk]            ──▶ "$items would lose "eggs"."   nothing is saved, and the AI hears why
+ *   after   [tea, milk, eggs]      ──▶ fine, only the order is new
+ *
+ * It compares what was there with what is there now, and knows nothing about what a list is for. Taking something
+ * out and adding something have their own functions, so an action that uses them means it.
+ */
+import type { State } from "./program.ts";
+
+type Json = unknown;
+const text = (value: Json) => JSON.stringify(value);
+const isObject = (value: Json): value is Record<string, Json> => typeof value === "object" && value !== null && !Array.isArray(value);
+/** Things in a list often have an id. The one with the same id is the same thing, whatever else changed in it. */
+const idOf = (value: Json) => (isObject(value) && value.id !== undefined ? text(value.id) : undefined);
+
+/** What is not in the right number any more. */
+interface Difference {
+  lost: { name: string; item: Json }[];
+  /** New in the list, though not always new in the widget: it may have moved here from another list. */
+  added: { name: string; item: Json; isDouble: boolean }[];
+}
+
+/** What would go wrong if `after` were saved, in words for the AI. Empty when every item is still there once. */
+export function listProblems(before: State, after: State, action: string): string[] {
+  const found: Difference = { lost: [], added: [] };
+  for (const [name, value] of Object.entries(before)) compare(name, value, after[name], found);
+
+  // Gone from one list and new in another: it moved.
+  const lost = found.lost.filter(({ item }) => {
+    const moved = found.added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item)));
+    if (moved < 0) return true;
+    found.added.splice(moved, 1);
+    return false;
+  });
+  const steps = stepsOf(action);
+  const means = (name: string, word: RegExp) => word.test(steps.get(name.split(".")[0]!) ?? "");
+  return [
+    ...lost.filter(({ name }) => !means(name, TAKES_OUT)).map(({ name, item }) => `${name} would lose ${short(item)}.`),
+    // The same number twice in a list of results is fine when it was added on purpose. The same id never is.
+    ...found.added.filter(({ name, item, isDouble }) => isDouble && (idOf(item) !== undefined || !means(name, ADDS))).map(({ name, item }) => `${name} would have ${short(item)} twice.`),
+  ];
+}
+
+/** Written like this, the AI means to take something out: a filter, an empty list, back to the start. */
+const TAKES_OUT = /@Filter\(|@Reset\(|,\s*\[\s*\]\s*\)/;
+const ADDS = /@Concat\(/;
+
+function compare(name: string, before: Json, after: Json, found: Difference): void {
+  if (isObject(before) && isObject(after)) {
+    for (const [key, value] of Object.entries(before)) compare(`${name}.${key}`, value, after[key], found);
+    return;
+  }
+  if (!Array.isArray(before)) return;
+  const now: Json[] = Array.isArray(after) ? after : [];
+  // 1. The same thing: first those that didn't move, then wherever it is now. On a board many are the same.
+  const left = new Map(now.map((item, i) => [i, item]));
+  const gone = new Map<number, Json>();
+  const takeOne = (fits: (item: Json) => boolean) => {
+    for (const [i, item] of left) if (fits(item)) return left.delete(i) && { item };
+    return undefined;
+  };
+  const movedOrGone = [...before.entries()].filter(([i, item]) => !(left.has(i) && text(now[i]) === text(item) && left.delete(i)));
+  movedOrGone.forEach(([i, item]) => {
+    if (!takeOne((other) => text(other) === text(item))) gone.set(i, item);
+  });
+  // 2. The same thing, changed: the same id, or the same place in a list that is as long as before.
+  for (const [i, item] of gone) {
+    const id = idOf(item);
+    const changed = id !== undefined ? takeOne((other) => idOf(other) === id) : now.length === before.length && left.has(i) ? { item: left.get(i) } : undefined;
+    if (!changed) {
+      found.lost.push({ name, item });
+      continue;
+    }
+    if (id === undefined) left.delete(i);
+    compare(name, item, changed.item, found); // a thing can have a list of its own
+  }
+  const had = new Set(before.map((item) => idOf(item) ?? text(item)));
+  for (const item of left.values()) found.added.push({ name, item, isDouble: had.has(idOf(item) ?? text(item)) });
+}
+
+/** For each `$name`, the steps of an action that set it. */
+function stepsOf(action: string): Map<string, string> {
+  const steps = new Map<string, string>();
+  const starts = [...action.matchAll(/@(?:Set|Reset)\(\s*(\$\w+)/g)];
+  starts.forEach((start, i) => {
+    const name = start[1]!;
+    steps.set(name, `${steps.get(name) ?? ""}\n${action.slice(start.index, starts[i + 1]?.index)}`);
+  });
+  return steps;
+}
+
+const short = (item: Json) => (text(item).length > 80 ? `${text(item).slice(0, 80)}…` : text(item));
