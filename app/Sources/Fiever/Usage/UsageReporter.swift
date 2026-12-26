@@ -5,7 +5,8 @@
 //   closed the window instead ──▶ everything kept for it is deleted, and nothing is ever sent
 //   turned chats off in Settings ──▶ chats that haven't left are dropped, the counts go on
 //
-// They wait only in memory. Without internet they are tried again later, until Fiever quits.
+// They wait only in memory. Without internet they are tried again later, until Fiever quits. Only the
+// email is remembered longer, until it has arrived, because it is given just once.
 
 import FieverCore
 import Foundation
@@ -52,14 +53,15 @@ final class UsageReporter {
     settings.sharesUsage = true
     settings.email = email
     changeBook { $0.isRunning = true }
-    wait(UsageEntry(email: email, at: .now))
+    store.set(true, forKey: Self.emailWaitsKey)
+    sendEmail()
   }
 
   /// The window was closed without an email.
   func decline() {
     settings.sharesUsage = false
     settings.email = nil
-    for key in [Self.idKey, Self.bookKey, Self.setupKey] { store.removeObject(forKey: key) }
+    for key in [Self.idKey, Self.bookKey, Self.setupKey, Self.emailWaitsKey] { store.removeObject(forKey: key) }
     stopSending()
     waiting = []
   }
@@ -79,6 +81,14 @@ final class UsageReporter {
     (sending, leaving) = (nil, [])
     session.invalidateAndCancel()
     session = URLSession(configuration: network)
+  }
+
+  /// Without the usual pause, because someone who is trying Fiever out may quit right after setup.
+  private func sendEmail() {
+    guard let email = settings.email, store.bool(forKey: Self.emailWaitsKey),
+      !(leaving + waiting).contains(where: \.isEmail)
+    else { return }
+    wait(UsageEntry(email: email, at: .now), pause: .zero)
   }
 
   // ---- counting ----
@@ -115,6 +125,7 @@ final class UsageReporter {
   /// Fiever has started. If it is still marked as running, it didn't quit properly last time.
   func started() {
     guard isOn else { return }
+    sendEmail()  // if it didn't arrive last time
     let crashed = book?.isRunning == true
     changeBook { $0.isRunning = true }
     count(UsageCount(.opened))
@@ -154,11 +165,12 @@ final class UsageReporter {
 
   // ---- sending ----
 
-  private func wait(_ entry: UsageEntry) {
+  private func wait(_ entry: UsageEntry, pause: Duration? = nil) {
     waiting.append(entry)
     if waiting.count > Self.most { waiting.removeFirst(waiting.count - Self.most) }
     guard sending == nil else { return }
-    sending = Task { [weak self, pause] in
+    let pause = pause ?? self.pause
+    sending = Task { [weak self] in
       try? await Task.sleep(for: pause)
       if !Task.isCancelled { await self?.send() }
     }
@@ -175,6 +187,7 @@ final class UsageReporter {
     guard !Task.isCancelled else { return }  // stopSending() has taken care of them
     (sending, leaving) = (nil, [])
     let status = answer?.statusCode ?? 500
+    if (200..<300).contains(status), entries.contains(where: \.isEmail) { store.removeObject(forKey: Self.emailWaitsKey) }
     // No answer, or trouble at PostHog: they go along with the next count. A refusal would only repeat.
     if status >= 500 { waiting = Array((entries + waiting).suffix(Self.most)) }
   }
@@ -184,6 +197,8 @@ final class UsageReporter {
   private static let idKey = "usageID"
   private static let bookKey = "usageBook"
   private static let setupKey = "usageSetup"
+  /// The email was given but hasn't arrived yet.
+  private static let emailWaitsKey = "usageEmailWaits"
 
   /// Made the first time something is counted. It says nothing about the user or the Mac.
   private var id: UUID {

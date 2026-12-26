@@ -164,6 +164,30 @@ private final class Catcher: URLProtocol, @unchecked Sendable {
     #expect(Catcher.events == [["chatted"]])
   }
 
+  @Test func anEmailIsSentAtOnceAndNotTwice() async throws {
+    let slow = try reporter(pause: .seconds(60))
+    slow.begin(email: "person@example.com")
+    await settle()
+    #expect(Catcher.events == [["$set"]])
+    Catcher.reset()
+    usage.started()
+    await settle()
+    #expect(!Catcher.events.joined().contains("$set"))
+  }
+
+  @Test func anEmailThatDidNotArriveGoesAtTheNextStart() async throws {
+    Catcher.answer(503)
+    usage.begin(email: "person@example.com")
+    usage.quitting()
+    await settle()
+    Catcher.reset()
+    let next = try reporter(pause: .milliseconds(20))
+    next.started()
+    await settle()
+    #expect(Catcher.events == [["$set", "new day", "opened"]])
+    #expect(Catcher.details(of: "$set").first?["$set"] as? [String: String] == ["email": "person@example.com"])
+  }
+
   @Test func countsWaitWhilePostHogIsDown() async {
     Catcher.answer(503)
     usage.begin(email: "person@example.com")

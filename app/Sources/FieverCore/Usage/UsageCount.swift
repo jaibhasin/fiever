@@ -103,6 +103,7 @@ public struct UsageEntry: Sendable {
   public init(email: String, at time: Date) { (what, self.time) = (.email(email), time) }
 
   public var isChat: Bool { if case .chat = what { true } else { false } }
+  public var isEmail: Bool { if case .email = what { true } else { false } }
 
   var name: String {
     switch what {
