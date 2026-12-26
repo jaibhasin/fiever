@@ -92,6 +92,15 @@ describe("using it", () => {
     expect(live.state).toEqual({ $taken: ["me", "", "fiever"], $turn: "me" });
   });
 
+  it("takes the name and the id together, as a small model may write them", async () => {
+    const { live, view } = await seen(TWINS);
+    await live.use([press(`"Delete" ${view.controls[1]!.id}`)]);
+    expect(live.state.$things).toEqual([MILK_1, EGGS]);
+    // Not when they don't belong together, and not when that id is from somewhere else.
+    await expect(live.use([press(`Clear ${view.controls[0]!.id}`)])).rejects.toThrow(/Nothing is called/);
+    await expect((await Live.start(TWINS, {})).use([press(`Delete ${view.controls[0]!.id}`)])).rejects.toThrow(/not from the list as it is now/);
+  });
+
   it("goes by name when only one can be meant", async () => {
     expect((await use(STORY, {}, press("Finished"))).state.$done).toBe(true);
     expect((await use(PLACES, { $taken: ["me", "fiever", ""], $turn: "fiever" }, press("free"))).state.$taken).toEqual(["me", "fiever", "fiever"]);

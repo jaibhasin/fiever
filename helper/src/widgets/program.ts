@@ -226,13 +226,17 @@ export class Live {
    * may have used one. What it didn't see, such as a button that comes up by an earlier step, goes by its name.
    */
   private pick(step: ControlStep): ControlStep {
-    const { control } = step;
     const now = this.program.controls;
+    let { control } = step;
+    // `Delete #rows.2:1`: the name and its id together say the same as the id. `isWith`: do these two belong together?
+    const [, name, id] = /^["']?(.+?)["']?\s+(#\S+)$/.exec(control) ?? [];
+    const isWith = (one: Control) => one.name === name && (one.id === id || !this.seen);
+    if (id && !now.some((one) => one.name === control) && (this.seen ?? now).some(isWith)) control = id;
     const isId = control.startsWith("#") && !now.some(({ name }) => name === control);
     if (isId && (!this.seen || this.stale.has(control))) throw new Error(`"${control}" is not from the list as it is now. Look at it again.`);
     const seen = (this.seen ?? now).filter(({ id, name }) => (isId ? id : name) === control);
     if (seen.length > 1 && now.filter(({ name }) => name === control).length !== seen.length) throw new Error(CHANGED);
-    if (seen.length !== 1) return step;
+    if (seen.length !== 1) return { ...step, control };
     const [before, after] = [seen[0]!, now.find(({ id }) => id === seen[0]!.id)];
     if (after && this.wordsOf(after) !== this.wordsOf(before)) throw new Error(CHANGED);
     return { ...step, control: before.id };
