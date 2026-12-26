@@ -151,6 +151,15 @@ squares = Group(@Each(@Range(3), "i", Box([1, 0.1, 1], [(i - 1) * 1.1, 0, 0], "s
     vi.restoreAllMocks();
   });
 
+  it("tells the app about a press at once, so Fiever never acts on how it was before", async () => {
+    api.show(LIST, '{"$items": [], "$draft": "Tea"}', false);
+    await vi.advanceTimersByTimeAsync(1000);
+    posted.length = 0;
+    click("Add");
+    await vi.advanceTimersByTimeAsync(20);
+    expect(states()).toEqual([expect.objectContaining({ $items: [{ text: "Tea" }] })]);
+  });
+
   it("survives a program that makes no sense", () => {
     expect(() => api.show("nonsense (((", null, false)).not.toThrow();
     api.show(LIST, '{"$items": [{"text": "Still here"}]}', false);

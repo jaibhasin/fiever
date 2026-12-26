@@ -187,10 +187,16 @@ new ResizeObserver(() => {
 
 listen({
   tap: ({ act }) => {
-    if (!waiting?.locked) act?.();
+    if (waiting?.locked) return;
+    act?.();
+    setTimeout(report, 0);
   },
   invites: ({ act }) => act !== undefined && !waiting?.locked,
 });
+
+// A press is told at once, and not with the next report: Fiever may be about to act in the widget, and what it does
+// then would undo a press that it doesn't know of. Typing and clocks can wait. They come many times in a second.
+stage.addEventListener("click", () => setTimeout(report, 0));
 
 // The app in front keeps the keyboard until the user clicks into a text field. A press is the sign, because
 // macOS doesn't tell a page about focus while its window has no keyboard.
