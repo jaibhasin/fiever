@@ -19,7 +19,7 @@ import { plain } from "../note.ts";
 import type { HelperMessage } from "../protocol.ts";
 import type { WidgetBlock } from "../reply.ts";
 import { ACT_GUIDE, SHOW_GUIDE } from "./guide.ts";
-import { listProblems, neverShown } from "./lists.ts";
+import { goneAfter, listProblems, neverShown } from "./lists.ts";
 import { Partner } from "./partner.ts";
 import type { PartnerOptions } from "./partner.ts";
 import { act, change, CHANGED, findProblems, Live, startOf, tidy } from "./program.ts";
@@ -232,6 +232,8 @@ interface Draft {
   code: Code;
   /** The name and the text as the AI wrote them last. */
   written: { name: string; text: string };
+  /** What the old and the new program start with, if there is an old one. */
+  starts?: { before: State; after: State };
   /** The block is complete, so it can be checked. */
   whole: boolean;
   /** It has been on the screen. If it isn't any more, the user closed it, and it doesn't come up again. */
@@ -352,8 +354,9 @@ export class WidgetAnswer {
       if (old) this.keeper.partner?.drop(old.id); // what it is thinking about may not be asked any more
     }
     const code = base ? await change(base, text) : await tidy(text);
+    const starts = done && draft.old ? { before: await startOf(draft.old.program), after: await startOf(code.program) } : undefined;
     if (this.over) return;
-    if (done) Object.assign(draft, { code, written: { name, text }, whole: true });
+    if (done) Object.assign(draft, { code, starts, written: { name, text }, whole: true });
     // The page can draw half a program, but not one without its root.
     if (!/^\s*root\s*=/m.test(code.program) || this.wasClosed(draft)) return;
     draft.shown = true;
@@ -369,8 +372,7 @@ export class WidgetAnswer {
     if (this.over) return [];
     const problems = this.failed.splice(0);
     for (const [key, draft] of this.drafts) {
-      const unseen = draft.whole && draft.old ? await this.unseenIn(draft.old, draft.code) : undefined;
-      if (this.over) return [];
+      const unseen = this.unseenIn(draft);
       if (unseen) {
         const old = draft.old!;
         this.putBack(old);
@@ -394,15 +396,21 @@ export class WidgetAnswer {
   }
 
   /**
-   * New things to start with, for a list that has things saved in it. Saving that would drop them without a word, and if
-   * the user wanted another widget, this one would be gone. So nothing is changed, and the AI decides what was meant.
+   * New things to start with, for a list that has things in it, or a program without the things that the user has.
+   * Saving that would drop them without a word, and if the user wanted another widget, this one would be gone. So
+   * nothing is changed, and the AI decides what was meant.
    */
-  private async unseenIn(old: Widget, { program }: Code): Promise<string | undefined> {
+  private unseenIn({ old, starts }: Draft): string | undefined {
+    if (!old || !starts) return undefined;
     const saved = this.store.get(old.id)?.state ?? old.state;
-    const lists = neverShown(await startOf(old.program), await startOf(program), saved);
-    if (lists.length === 0) return undefined;
-    const what = lists.map(({ name, items }) => `${name} already has things in it, which stay, so what you wrote there would never show: ${items}.`).join(" ");
-    return `${old.name} was left as it is. ${what} If the user wants them in this widget, add them with the tool use_widget. If they want another widget, write it whole, under a name that no widget has yet. For any other change, write the block again without that line.`;
+    const gone = goneAfter(starts.before, starts.after, saved);
+    const lists = neverShown(starts.before, starts.after, saved);
+    if (gone.length + lists.length === 0) return undefined;
+    const what = [
+      ...gone.map(({ name, items }) => `${name} has things in it that would be gone: ${items}.`),
+      ...lists.map(({ name, items }) => `${name} already has things in it, which stay, so what you wrote there would never show: ${items}.`),
+    ].join(" ");
+    return `${old.name} was left as it is. ${what} If the user wants new things in this widget, add them with the tool use_widget, and take out with it only what they want gone. If they want another widget, write it whole, under a name that no widget has yet. For any other change, write the block again without that line.`;
   }
 
   /** As it was before this answer began to write it anew. */
@@ -416,7 +424,7 @@ export class WidgetAnswer {
     if (this.over) return;
     this.over = true;
     for (const draft of this.drafts.values()) {
-      if (draft.whole) this.keep(draft, []);
+      if (draft.whole && !this.unseenIn(draft)) this.keep(draft, []);
       else if (draft.old) {
         this.keeper.show(this.store.get(draft.id) ?? draft.old);
         void this.keeper.partner?.check(draft.id);

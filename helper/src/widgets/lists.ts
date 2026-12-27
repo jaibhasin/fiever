@@ -32,20 +32,39 @@ export function listProblems(before: State, after: State, action: string): strin
   const steps = stepsOf(action);
   const means = (name: string, word: RegExp) => word.test(steps.get(name.split(".")[0]!) ?? "");
   for (const [name, value] of Object.entries(before)) compare(name, value, after[name], found, means(name, EDITS));
-
-  // Gone from one list and new in another: it moved.
-  const lost = found.lost.filter(({ item }) => {
-    const moved = found.added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item) && hasSameWords(item, other.item)));
-    if (moved < 0) return true;
-    found.added.splice(moved, 1);
-    return false;
-  });
   return [
-    ...lost.filter(({ name }) => !means(name, TAKES_OUT)).map(({ name, item }) => `${name} would lose ${short(item)}.`),
+    ...notMoved(found).filter(({ name }) => !means(name, TAKES_OUT)).map(({ name, item }) => `${name} would lose ${short(item)}.`),
     // The same number twice in a list of results is fine when it was added on purpose. The same id never is.
     ...found.added.filter(({ name, item, isDouble }) => isDouble && (idOf(item) !== undefined || !means(name, ADDS))).map(({ name, item }) => `${name} would have ${short(item)} twice.`),
   ];
 }
+
+/** What is lost for good. Gone from one list and new in another, it only moved, and then it isn't `added` any more. */
+function notMoved({ lost, added }: Difference): Difference["lost"] {
+  return lost.filter(({ item }) => {
+    const moved = added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item) && hasSameWords(item, other.item)));
+    if (moved < 0) return true;
+    added.splice(moved, 1);
+    return false;
+  });
+}
+
+/**
+ * What the user has in lists and wouldn't see any more after the AI wrote the widget again. What a list starts with is
+ * only in the program as long as nobody has touched it, so a new program can drop it. `before` and `after` are as below.
+ */
+export function goneAfter(before: State, after: State, saved: State): { name: string; items: string }[] {
+  const found: Difference = { lost: [], added: [] };
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    const [had, has] = [before, after].map((start) => (name in start && name in saved ? saved[name] : start[name]));
+    compare(name, had ?? [], has, found, false);
+  }
+  const lost = notMoved(found).filter(({ item }) => !isBlank(item));
+  return [...new Set(lost.map(({ name }) => name))].map((name) => ({ name, items: shortList(lost.filter((one) => one.name === name).map(({ item }) => item)) }));
+}
+
+/** Such as a free square of a board: a place for something, and nothing that could get lost. */
+const isBlank = (item: Json): boolean => item === "" || item === null || item === 0 || item === false || (isObject(item) && Object.entries(item).every(([key, value]) => key === "id" || isBlank(value)));
 
 /**
  * What the AI wrote as the start of a list that already has things saved in it. The saved ones win, so nobody would ever
@@ -57,7 +76,7 @@ export function neverShown(before: State, after: State, saved: State): { name: s
     if (!Array.isArray(list) || !Array.isArray(has)) return [];
     const known = new Set([has, before[name] ?? []].flat().map(text));
     const items = list.filter((item) => !known.has(text(item)));
-    return items.length > 0 ? [{ name, items: items.slice(0, 20).map(short).join(", ") }] : [];
+    return items.length > 0 ? [{ name, items: shortList(items) }] : [];
   });
 }
 
@@ -122,3 +141,4 @@ function stepsOf(action: string): Map<string, string> {
 }
 
 const short = (item: Json) => (text(item).length > 80 ? `${text(item).slice(0, 80)}…` : text(item));
+const shortList = (items: Json[]) => items.slice(0, 20).map(short).join(", ");

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ToolCalls } from "../src/models/types.ts";
 import { WidgetKeeper } from "../src/widgets/keeper.ts";
+import { startOf } from "../src/widgets/program.ts";
 import { WidgetStore } from "../src/widgets/store.ts";
 import { setupTurns } from "./setupTurns.ts";
 
@@ -25,11 +26,11 @@ const use = (...inputs: Input[]): ToolCalls => ({ calls: inputs.map((input, i) =
 const press = (name: string): Input => ({ steps: [{ press: name }] });
 const block = (verb: string, text: string, name = "To-Do List") => `\`\`\`${verb} ${name}\n${text}\n\`\`\`\n`;
 
-/** A list that the user has used, so it has things saved in it. */
-function setup() {
+/** A list that the user has used, so it has things saved in it. With other `kept` things, it is as they are. */
+function setup(kept: { program?: string; state?: Record<string, unknown> } = {}) {
   const store = () => new WidgetStore(folder);
   const id = store().newId();
-  store().save({ id, name: "To-Do List", program: LIST, checks: [], state: { $items: [SHOES, SUNGLASSES] } });
+  store().save({ id, name: "To-Do List", program: LIST, checks: [], state: { $items: [SHOES, SUNGLASSES] }, ...kept });
   const t = setupTurns((send) => new WidgetKeeper({ store: store(), send }));
   t.keeper.openById(id);
   t.sent.length = 0;
@@ -225,5 +226,58 @@ describe("a list that has things in it", () => {
     expect(t.calls).toHaveLength(1);
     expect(t.store().get(t.id)!.program).toContain('"Jobs"');
     expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+  });
+});
+
+describe("a list that nobody has touched since it was written", () => {
+  const NEW_ITEMS = LIST.replace(/\$items = .*/, '$items = [{id: 1, text: "Milk", done: false}, {id: 2, text: "Eggs", done: false}]');
+  const add = use({ change: ['@Set($items, @Concat($items, {id: 3, text: "Milk", done: false}))'] });
+  const texts = (t: ReturnType<typeof setup>) => t.items().map(({ text }) => text);
+
+  it("isn't replaced by a new one of the same name, and the new things are added", async () => {
+    const t = setup({ state: {} });
+    const { messages } = await t.say("Make a to-do list with milk", `Here it is.\n${block("widget", NEW_ITEMS)}`, [add], "Milk is on it.");
+    expect(JSON.stringify(messages)).toContain("Sunglasses");
+    expect(t.store().get(t.id)!.program).toBe(LIST);
+    expect(texts(t)).toEqual(["Shoes", "Sunglasses", "Milk"]);
+  });
+
+  const OTHERS = {
+    "an empty one": LIST.replace(/\$items = .*/, "$items = []"),
+    "one that keeps its things under another name": NEW_ITEMS.replaceAll("$items", "$todos"),
+    "one whose list was taken out": `${NEW_ITEMS.replaceAll("$items", "$todos")}\n$items = null`,
+  };
+  it.each(Object.entries(OTHERS).flatMap(([what, program]) => [{ what, program, state: {} }, { what: `${what}, also when it was touched`, program, state: { $items: [SHOES, SUNGLASSES] } }]))("isn't replaced by $what", async ({ program, state }) => {
+    const t = setup({ state });
+    await t.say("Make a to-do list", `Here it is.\n${block("widget", program)}`, "OK");
+    const now = t.store().get(t.id)!;
+    expect({ ...(await startOf(now.program)), ...now.state }.$items).toMatchObject([{ text: "Shoes" }, { text: "Sunglasses" }]);
+    expect(now.program).toContain("@Each($items"); // and it still shows them
+  });
+
+  it("isn't replaced either when the user interrupts right behind the block", async () => {
+    const t = setup({ state: {} });
+    await t.say("Make a to-do list with milk", (async function* () {
+      yield `Here it is.\n${block("widget", NEW_ITEMS)}`;
+      await new Promise((done) => setTimeout(done, 50));
+      t.runner.cancel("turn-1", 0);
+    })());
+    expect(t.store().get(t.id)!.program).toBe(LIST);
+  });
+
+  it("may get more things and another look in a block, because nothing is lost then", async () => {
+    const t = setup({ state: {} });
+    const more = LIST.replace('"To-do"', '"Jobs"').replace('done: false}]', 'done: false}, {id: 3, text: "Milk", done: false}]');
+    await t.say("Call it Jobs and add milk", `Done.\n${block("widget", more)}`);
+    expect(t.calls).toHaveLength(1);
+    expect(t.store().get(t.id)!.program).toContain("Milk");
+  });
+
+  it.each([[3, 4], [4, 3]])("may become another board, from %i squares to %i, because empty ones are nothing to lose", async (from, to) => {
+    const board = (size: number) => `root = Card("Board", [row])\n$cells = [${Array(size).fill('""').join(", ")}]\nrow = Stack(@Each(@Range(${size}), "i", Button("Square " + i, @Set($cells, @Replace($cells, i, "X")))), "row")`;
+    const t = setup({ program: board(from), state: {} });
+    await t.say("Another size", `Done.\n${block("widget", board(to))}`);
+    expect(t.calls).toHaveLength(1);
+    expect(t.store().get(t.id)!.program).toContain(`@Range(${to})`);
   });
 });
