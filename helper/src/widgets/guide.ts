@@ -111,7 +111,7 @@ const say = { type: "string", description: "Only if they need an answer in words
 /** By voice, in the conversation (turn.ts). It comes with a question when the AI is shown what is in a widget. */
 export const USE_TOOL: Tool = {
   name: "use_widget",
-  description: "Do something in one of the user's widgets, as they would: press, fill in, tick, add, take out. Only when they want it changed or tell you that something in it is out of date, never for a question or when they ask for ideas. Use steps when something on the page can do it, and change only when nothing can. You hear whether it worked, and what is in the widget then.",
+  description: "Do something in one of the user's widgets, as they would: press, fill in, tick, add, take out. Only when they want it changed or tell you that something in it is out of date, never for a question or when they ask for ideas. Use steps when something on the page can do it, and change only when nothing can. The program itself can't be changed with it, that is for a widget block. You hear whether it worked, and what is in the widget then.",
   parameters: {
     type: "object",
     properties: {

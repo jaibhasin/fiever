@@ -172,6 +172,15 @@ describe("a list that has things in it", () => {
     expect(t.items()).toEqual([{ ...SHOES, text: "Boots" }, { ...SUNGLASSES, done: true }]);
   });
 
+  it("makes a separate one at once when its name is only close to the old one", async () => {
+    const t = setup();
+    await t.say("Make a new to-do list with milk and eggs", `Here it is.\n${block("widget", NEW_ITEMS, "To-Do")}`);
+    expect(t.calls).toHaveLength(1);
+    expect(t.store().list().map(({ name }) => name).sort()).toEqual(["To-Do", "To-Do List"]);
+    expect(t.store().find("To-Do")!.program).toContain("Milk");
+    expect(t.store().get(t.id)).toMatchObject({ program: LIST, state: { $items: [SHOES, SUNGLASSES] } });
+  });
+
   it("still changes how it looks, also when the starting items are written again", async () => {
     const t = setup();
     await t.say("Call it Jobs", `Done.\n${block("widget", LIST.replace('"To-do"', '"Jobs"'))}`);

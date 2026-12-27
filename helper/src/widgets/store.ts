@@ -36,7 +36,7 @@ const Widget = z.object({
 export type Widget = z.infer<typeof Widget>;
 
 const KEEP_DELETED_MS = 7 * 24 * 60 * 60_000;
-const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+export const plain = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 export class WidgetStore {
   private readonly folder: string;

@@ -25,6 +25,7 @@ import type { PartnerOptions } from "./partner.ts";
 import { act, change, CHANGED, findProblems, Live, startOf, tidy } from "./program.ts";
 import type { Code, State } from "./program.ts";
 import type { ControlStep } from "../../vendor/widget-language.mjs";
+import { plain as plainName } from "./store.ts";
 import type { Widget, WidgetStore } from "./store.ts";
 import { actsOf, describe, Doing, inIt } from "./words.ts";
 
@@ -229,6 +230,8 @@ interface Draft {
   /** How it was before, if the answer changes one. */
   old: Widget | undefined;
   code: Code;
+  /** The name and the text as the AI wrote them last. */
+  written: { name: string; text: string };
   /** The block is complete, so it can be checked. */
   whole: boolean;
   /** It has been on the screen. If it isn't any more, the user closed it, and it doesn't come up again. */
@@ -341,13 +344,13 @@ export class WidgetAnswer {
     if (!draft) {
       const known = this.store.find(name);
       const old = known && this.told.has(known.id) ? known : undefined;
-      draft = { id: old?.id ?? this.store.newId(), name: old?.name ?? this.store.freeName(name), old, code: { program: "", checks: [] }, whole: false, shown: false };
+      draft = { id: old?.id ?? this.store.newId(), name: old?.name ?? this.store.freeName(name), old, code: { program: "", checks: [] }, written: { name, text }, whole: false, shown: false };
       this.drafts.set(key, draft);
       if (old) this.keeper.partner?.drop(old.id); // what it is thinking about may not be asked any more
     }
     const code = base ? await change(base, text) : await tidy(text);
     if (this.over) return;
-    if (done) Object.assign(draft, { code, whole: true });
+    if (done) Object.assign(draft, { code, written: { name, text }, whole: true });
     // The page can draw half a program, but not one without its root.
     if (!/^\s*root\s*=/m.test(code.program) || this.wasClosed(draft)) return;
     draft.shown = true;
@@ -366,10 +369,16 @@ export class WidgetAnswer {
       const unseen = draft.whole && draft.old ? await this.unseenIn(draft.old, draft.code) : undefined;
       if (this.over) return [];
       if (unseen) {
-        problems.push(unseen);
-        this.drafts.delete(key);
-        this.putBack(draft.old!);
-        continue;
+        const old = draft.old!;
+        this.putBack(old);
+        const { name, text } = draft.written;
+        if (plainName(name) === plainName(old.name)) {
+          problems.push(unseen);
+          this.drafts.delete(key);
+          continue;
+        }
+        // Other things under another name, "To-do" beside "To-do list": that is a widget of its own.
+        Object.assign(draft, { id: this.store.newId(), name: this.store.freeName(name), old: undefined, code: await tidy(text), shown: false });
       }
       const wrong = draft.whole ? await findProblems(draft.code, draft.old?.state) : ["It ends in the middle. Write the whole block again."];
       if (this.over) return [];
