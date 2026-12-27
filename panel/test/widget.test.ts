@@ -64,6 +64,22 @@ describe("the page of a widget", () => {
     expect(states().at(-1)).toMatchObject({ $items: [{ text: "Milk" }, { text: "Eggs" }], $draft: "" });
   });
 
+  it("lights up what Fiever changed, and nothing when it is opened or written", async () => {
+    const lit: string[] = [];
+    Element.prototype.animate = function (this: Element) { lit.push(this.textContent!); return {} as Animation; } as typeof Element.prototype.animate;
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    api.show(LIST, '{"$items": [{"text": "Milk"}]}', true);
+    api.show(LIST, '{"$items": [{"text": "Milk"}]}', false);
+    await drawn();
+    expect(lit).toEqual([]);
+    api.show(LIST, '{"$items": [{"text": "Milk"}, {"text": "Oats"}]}', false);
+    await drawn();
+    expect(lit).toEqual(["Oats"]);
+    api.show(LIST, null, false); // it only waits, or not any more
+    await drawn();
+    expect(lit).toEqual(["Oats"]);
+  });
+
   it("never tells the app what the app has just told it, so opening a widget can't empty it", async () => {
     api.show(LIST, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
     vi.advanceTimersByTime(1000);

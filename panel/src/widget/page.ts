@@ -20,6 +20,7 @@ import { watchGpu } from "../gpu.ts";
 import { keepLabelsInside } from "../labelFit.ts";
 import { hover, listen, makeTouchable, valuesChanged } from "../touch.ts";
 import { watchZoom } from "../zoom.ts";
+import { look, showChanges } from "./changes.ts";
 
 export type WidgetMessage = "ready" | { state: string } | { asked: string } | { retry: true } | { typing: boolean } | { height: number };
 
@@ -212,6 +213,8 @@ document.addEventListener("keydown", (event) => {
 
 const api: WidgetApi = {
   show(program, values, writing, nowWaiting = null) {
+    // The same program with other values: Fiever changed something in it, and the user should see what.
+    const before = values !== null && !writing && shown?.writing === false && shown.program === program ? look(stage) : undefined;
     shown = { program: String(program), writing: writing === true };
     wait(nowWaiting); // first, so a program that asks as soon as it is drawn doesn't ask twice
     if (values === null) return draw();
@@ -225,6 +228,7 @@ const api: WidgetApi = {
       reportSoon();
     }
     draw(given);
+    if (before) showChanges(stage, before);
   },
   leave: report,
   hover(x, y) {
