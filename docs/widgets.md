@@ -99,7 +99,9 @@ something is changed.
 
 A small model sometimes says "Added a hat" and doesn't use the tool at all. So when an answer changed nothing while the
 tool was there, a very short second request sees only Fiever's own words: do they say that something was changed? If so,
-the AI has to do it now, in silence, or say that it can't.
+the AI has to do it now, in silence, or say that it can't. Bringing a widget up is no change, so this is asked then, too.
+Because nobody sees this second try, it can only add and tick. What would untick, remove or rename something is refused,
+and if you did want that, you hear that it hasn't happened.
 
 The renderer lists what can be used now, and the AI sees each one with the words next to it. When several have the
 same name, it gets an id for each, and picks by those words:
@@ -146,8 +148,10 @@ The widget is the board and the referee, and Fiever uses it like you do.
 - **Its turn and help are different.** In its turn Fiever can only press, so it can't get round the rules, and
   its presses stop counting when the turn is over. For help it may also change values, if no control can do it.
 - **Lists stay whole.** After a `change`, the helper compares every list with how it was. If something would be gone or
-  there twice, nothing is changed (`lists.ts`). And when the AI writes a widget again with new things in a list that has
-  saved ones, the old widget stays as it was: the AI hears it, and adds them or makes a separate widget.
+  there twice, nothing is changed (`lists.ts`). Others in the same places, or under the same ids, are no edit: a thing's
+  own words have to stay, unless the action changes just some of them. And when the AI writes a widget again with new
+  things in a list that has some, or without that list, the old widget stays as it was, also if you never touched it.
+  The AI hears it, and adds them or makes a separate widget.
 - **It is quiet.** This is no turn of the conversation, so it can't cut off Fiever's voice or your question. Words
   only come when they were asked for, and wait until nobody is talking.
 - **Nothing gets stuck.** Hide the widget and Fiever's move is in it when it comes back. After a restart, Fiever
