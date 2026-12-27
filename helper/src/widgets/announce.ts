@@ -21,12 +21,13 @@ Write SKIP unless you are sure that something in one of the widgets below is abo
 - they ask something, think aloud, or want ideas or advice
 - it isn't clear which thing they mean
 - it is like that in the widget already, or the widget has nothing to do with it
-- they want a new widget, or one to look or work differently, or to be shown, hidden or deleted
-- they want anything else besides a change in a widget.
+- they want a new widget, or one to look or work differently, or to be shown, hidden or deleted.
+If they want such a change and something else too, your phrase is only about the change.
 
 Your phrase:
-- says what is being done to what, as something that is happening at this moment
+- says what is being done to what, as something that is happening at this moment: in English, it begins with a verb in -ing
 - never says or sounds as if it is done already
+- says how it is done only if the user said how. If they only told you some news, the assistant decides that, so say that you are noting the news
 - is in the language the user speaks, plain and friendly
 - has no greeting, no question, no reason, no dash and no quotation marks.`;
 
