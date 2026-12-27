@@ -19,10 +19,10 @@ import { plain } from "../note.ts";
 import type { HelperMessage } from "../protocol.ts";
 import type { WidgetBlock } from "../reply.ts";
 import { ACT_GUIDE, SHOW_GUIDE } from "./guide.ts";
-import { listProblems } from "./lists.ts";
+import { listProblems, neverShown } from "./lists.ts";
 import { Partner } from "./partner.ts";
 import type { PartnerOptions } from "./partner.ts";
-import { act, change, CHANGED, findProblems, Live, tidy } from "./program.ts";
+import { act, change, CHANGED, findProblems, Live, startOf, tidy } from "./program.ts";
 import type { Code, State } from "./program.ts";
 import type { ControlStep } from "../../vendor/widget-language.mjs";
 import type { Widget, WidgetStore } from "./store.ts";
@@ -363,6 +363,14 @@ export class WidgetAnswer {
     if (this.over) return [];
     const problems = this.failed.splice(0);
     for (const [key, draft] of this.drafts) {
+      const unseen = draft.whole && draft.old ? await this.unseenIn(draft.old, draft.code) : undefined;
+      if (this.over) return [];
+      if (unseen) {
+        problems.push(unseen);
+        this.drafts.delete(key);
+        this.putBack(draft.old!);
+        continue;
+      }
       const wrong = draft.whole ? await findProblems(draft.code, draft.old?.state) : ["It ends in the middle. Write the whole block again."];
       if (this.over) return [];
       problems.push(...wrong.map((problem) => `${draft.name}: ${problem}`));
@@ -371,6 +379,24 @@ export class WidgetAnswer {
       this.keep(draft, wrong);
     }
     return problems;
+  }
+
+  /**
+   * New things to start with, for a list that has things saved in it. Saving that would drop them without a word, and if
+   * the user wanted another widget, this one would be gone. So nothing is changed, and the AI decides what was meant.
+   */
+  private async unseenIn(old: Widget, { program }: Code): Promise<string | undefined> {
+    const saved = this.store.get(old.id)?.state ?? old.state;
+    const lists = neverShown(await startOf(old.program), await startOf(program), saved);
+    if (lists.length === 0) return undefined;
+    const what = lists.map(({ name, items }) => `${name} already has things in it, which stay, so what you wrote there would never show: ${items}.`).join(" ");
+    return `${old.name} was left as it is. ${what} If the user wants them in this widget, add them with the tool use_widget. If they want another widget, write it whole, under a name that no widget has yet. For any other change, write the block again without that line.`;
+  }
+
+  /** As it was before this answer began to write it anew. */
+  private putBack(old: Widget): void {
+    if (this.keeper.isOpen(old.id)) this.keeper.show(this.store.get(old.id) ?? old);
+    void this.keeper.partner?.check(old.id);
   }
 
   /** The user interrupted. What is complete stays, and what is half written goes. */

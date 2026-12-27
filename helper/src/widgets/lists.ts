@@ -47,6 +47,20 @@ export function listProblems(before: State, after: State, action: string): strin
   ];
 }
 
+/**
+ * What the AI wrote as the start of a list that already has things saved in it. The saved ones win, so nobody would ever
+ * see these. `before` and `after` are what the old and the new program start with.
+ */
+export function neverShown(before: State, after: State, saved: State): { name: string; items: string }[] {
+  return Object.entries(after).flatMap(([name, list]) => {
+    const has = saved[name];
+    if (!Array.isArray(list) || !Array.isArray(has)) return [];
+    const known = new Set([has, before[name] ?? []].flat().map(text));
+    const items = list.filter((item) => !known.has(text(item)));
+    return items.length > 0 ? [{ name, items: items.slice(0, 20).map(short).join(", ") }] : [];
+  });
+}
+
 /** Written like this, the AI means to take something out: a filter, an empty list, back to the start. */
 const TAKES_OUT = /@Filter\(|@Reset\(|,\s*\[\s*\]\s*\)/;
 const ADDS = /@Concat\(/;

@@ -135,3 +135,33 @@ describe("Fiever acts first, then says it", () => {
     expect(t.calls[0]!.tools).toEqual(["use_widget"]);
   });
 });
+
+describe("a list that has things in it", () => {
+  const NEW_ITEMS = LIST.replace(/\$items = .*/, '$items = [{id: 1, text: "Milk", done: false}, {id: 2, text: "Eggs", done: false}]');
+
+  it("tells the AI when new starting items would never show, and it adds them", async () => {
+    const t = setup();
+    const { messages } = await t.say("Update my to-do list with milk", `Your list has milk.\n${block("widget", NEW_ITEMS)}`, [use({ change: ['@Set($items, @Concat($items, {id: 3, text: "Milk", done: false}))'] })], "Milk is on it.");
+    const told = JSON.stringify(messages);
+    expect(told).toContain("$items");
+    expect(told).toMatch(/already has/);
+    expect(told).toContain("Milk");
+    expect(t.items().map(({ text }) => text)).toEqual(["Shoes", "Sunglasses", "Milk"]);
+    expect(t.store().list()).toHaveLength(1);
+  });
+
+  it("makes a separate one under another name, and leaves the old one as it was", async () => {
+    const t = setup();
+    await t.say("Make a new to-do list with milk and eggs", `Here it is.\n${block("widget", NEW_ITEMS)}`, block("widget", NEW_ITEMS, "Groceries"));
+    expect(t.store().list().map(({ name }) => name).sort()).toEqual(["Groceries", "To-Do List"]);
+    expect(t.store().get(t.id)).toMatchObject({ program: LIST, state: { $items: [SHOES, SUNGLASSES] } });
+  });
+
+  it("still changes how it looks, also when the starting items are written again", async () => {
+    const t = setup();
+    await t.say("Call it Jobs", `Done.\n${block("widget", LIST.replace('"To-do"', '"Jobs"'))}`);
+    expect(t.calls).toHaveLength(1);
+    expect(t.store().get(t.id)!.program).toContain('"Jobs"');
+    expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+  });
+});

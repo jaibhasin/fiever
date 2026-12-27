@@ -76,6 +76,13 @@ async function start(code: string, state: State = {}): Promise<Program> {
   return program;
 }
 
+/** What a program holds before anybody has used it. */
+export async function startOf(code: string): Promise<State> {
+  const running = await start(code);
+  running.dispose();
+  return running.state;
+}
+
 /** Setting one thing up can be what another one waits for. A few rounds are always enough. */
 async function settle(program: Program): Promise<void> {
   for (let round = 0; round < 5 && (await program.tick("once")) > 0; round++);
