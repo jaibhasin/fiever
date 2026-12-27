@@ -101,6 +101,17 @@ A small model sometimes says "Added a hat" and doesn't use the tool at all. So w
 tool was there, a very short second request sees only Fiever's own words: do they say that something was changed? If so,
 the AI has to do it now, in silence, or say that it can't.
 
+**What you hear and see meanwhile.** The same second, a small request writes a few words about what is being done, such as
+"Adding a hat" (`helper/src/widgets/announce.ts`). It is asked with every question while the AI can use a widget, and
+answers SKIP when nothing is to be changed. If the change is quicker, the words are dropped. They are a promise: if
+nothing was done, the AI has to do it now, or say why it can't.
+
+When the change is there, its part of the widget glows for a moment, and something new slides in
+(`panel/src/widget/changes.ts`). The page compares its parts before and after, so this works for a list and a board
+alike. Only parts of the page can glow, not shapes inside a 3D figure, and when more than eight changed at once, none
+does. After such words, and with the widget on the screen, Fiever doesn't say "done" as well: you saw it. It still speaks
+when it failed, when the widget is hidden, or when you asked for something else too.
+
 The renderer lists what can be used now, and the AI sees each one with the words next to it. When several have the
 same name, it gets an id for each, and picks by those words:
 
