@@ -263,6 +263,22 @@ tick = Timer(1, @Set($s, $s + 1))`;
     await expect(clock.live.use([press(rows[2]!.id)])).rejects.toThrow(/not from the list as it is now/);
   });
 
+  it("doesn't press another row when a new copy started without the AI looking", async () => {
+    // Emptying a Form needs a new copy. In it, Eggs has the id that a Milk had before.
+    const program = `${TWINS.replace("[rows, clear]", "[f, rows, clear]")}\nf = Form("f", [Input("mail", "Email"), Button("Send", @Set($picked, "sent"))])`;
+    const milk = await seen(program);
+    await milk.live.use([{ control: "Email", value: "a" }]);
+    const row = milk.view.controls.filter(({ name }) => name === "Delete")[1]!;
+    await milk.live.put({ $things: [MILK_2, EGGS] });
+    await expect(milk.live.use([press(row.id)])).rejects.toThrow(/has changed since you looked/);
+    expect(milk.live.state.$things).toEqual([MILK_2, EGGS]);
+    // The same by a name that only one row has.
+    const named = await seen(program.replace('Button("Delete"', 'Button("Delete " + t.name'), { $things: [MILK_1, EGGS] });
+    await named.live.use([{ control: "Email", value: "a" }]);
+    await named.live.put({ $things: [EGGS, MILK_2] });
+    await expect(named.live.use([press("Delete Milk")])).rejects.toThrow(/has changed since you looked/);
+  });
+
   it("can put back everything, also what was typed into a Form", async () => {
     const form = 'root = Card("x", [f])\n$n = 0\nf = Form("f", [Input("mail", "Email"), Button("More", @Set($n, $n + 1))])';
     const { live } = await seen(form);

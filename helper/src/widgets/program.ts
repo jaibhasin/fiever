@@ -246,6 +246,8 @@ export class Live {
     if (seen.length > 1 && now.filter(({ name }) => name === control).length !== seen.length) throw new Error(CHANGED);
     if (seen.length !== 1) return { ...step, control };
     const [before, after] = [seen[0]!, now.find(({ id }) => id === seen[0]!.id)];
+    // A row that the AI saw in the copy before this one. Here its id can mean another row (see `controls`).
+    if (before.id.includes(":") && !before.id.endsWith(this.mark)) throw new Error(CHANGED);
     if (after && this.wordsOf(after) !== this.wordsOf(before)) throw new Error(CHANGED);
     return { ...step, control: before.id.endsWith(this.mark) ? before.id.slice(0, before.id.length - this.mark.length) : before.id };
   }
