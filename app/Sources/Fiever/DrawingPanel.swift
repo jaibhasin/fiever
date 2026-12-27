@@ -606,7 +606,6 @@ private final class WidgetWindow: NSPanel {
       self?.movedByUser = true
       self?.movedByVoice = false
     }
-    bar.onReleasedWithoutMove = { [weak self] in self?.settle() }
     bar.addSubview(FirstClickButton.close("Close widget", target: self, action: #selector(closePressed)))
 
     content.addSubview(web)
@@ -722,13 +721,8 @@ private final class WidgetWindow: NSPanel {
     setFrame(start, display: true)
     fitPage()
     guard glide != nil else { return }
-    guard let link = contentView?.displayLink(target: self, selector: #selector(glideOn)) else {
-      glide = nil
-      setFrame(target, display: true)
-      return
-    }
-    ticker = link
-    link.add(to: .main, forMode: .common)
+    ticker = contentView?.displayLink(target: self, selector: #selector(glideOn))
+    ticker?.add(to: .main, forMode: .common)
   }
 
   @objc private func glideOn(_ link: CADisplayLink) {
