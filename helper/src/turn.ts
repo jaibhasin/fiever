@@ -117,7 +117,7 @@ const NO_WIDGET = "You opened the guide for widgets, but there is no block in yo
 const AFTER_USE = (ok: boolean, wrote: boolean) =>
   ok
     ? wrote ? "The user hears what you wrote with this now, so don't say it again. Go on only if there is more to do or to say." : "Now tell the user in one short sentence."
-    : `${wrote ? "The user hasn't heard what you wrote with this. " : ""}Put it right, or tell the user in one short sentence what didn't work.`;
+    : `${wrote ? "The user hasn't heard what you wrote with this. " : ""}Put it right, and then don't mention that it failed at first. If you can't, tell the user in one short sentence what didn't work.`;
 const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tell them in one short sentence.]";
 const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 

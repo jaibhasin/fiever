@@ -75,9 +75,9 @@ export const SHOW_GUIDE = `To bring one back, write one line: \`\`\`show <Name>.
 const CHANGES = `Never write a list out again, or things get lost. For another order, give the places: @Set($list, @Each([2, 0, 1], "i", $list[i])). Add with @Concat, take out with @Filter, change one with @Replace($list, 0, ...).`;
 
 export const ACT_GUIDE = `To do something in a widget for the user, call the tool use_widget. It also works while the widget is put away. Only the tool changes what is in a widget, never your words. So when they want something in it to be different, or tell you something that makes it out of date, call the tool first, without a word, and when it worked say one short sentence.
-A question or a wish for ideas is not that, also when your answer would fit in the widget. Then answer in words, from what is in it if that helps, and change nothing. You can offer to put it in.
+A question or a wish for ideas is not that, also when your answer would fit in the widget. Then answer in words, from what is in it if that helps, and change nothing. You can offer to put it in. Never change anything besides what they mean.
 ${WHO_ACTS}
-To change how it looks or works, write only the lines that change in a \`\`\`widget <Name> block. A line with = null takes one out. What is in it stays, so never put new things in a list that way: that is for the tool.
+To change how it looks or works, write only the lines that change in a \`\`\`widget <Name> block. Do that also when they want something in it that the widget has no place for yet, instead of saying that it can't be done. A line with = null takes one out. What is in it stays, so never put new things in a list that way: that is for the tool.
 When the user wants another one besides it, write a whole new program, under a name that no widget has yet.
 ${SHOW_GUIDE}`;
 
@@ -111,7 +111,7 @@ const say = { type: "string", description: "Only if they need an answer in words
 /** By voice, in the conversation (turn.ts). It comes with a question when the AI is shown what is in a widget. */
 export const USE_TOOL: Tool = {
   name: "use_widget",
-  description: "Do something in one of the user's widgets, as they would: press, fill in, tick, add, take out. Use steps when something on the page can do it, and change only when nothing can. You hear whether it worked, and what is in the widget then.",
+  description: "Do something in one of the user's widgets, as they would: press, fill in, tick, add, take out. Only when they want it changed or tell you that something in it is out of date, never for a question or when they ask for ideas. Use steps when something on the page can do it, and change only when nothing can. You hear whether it worked, and what is in the widget then.",
   parameters: {
     type: "object",
     properties: {
