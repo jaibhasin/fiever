@@ -157,6 +157,21 @@ describe("a list that has things in it", () => {
     expect(t.store().get(t.id)).toMatchObject({ program: LIST, state: { $items: [SHOES, SUNGLASSES] } });
   });
 
+  it("isn't written over with other things under the same ids", async () => {
+    const t = setup();
+    const other = '@Set($items, [{id: 1, text: "Milk", done: false}, {id: 2, text: "Eggs", done: false}])';
+    await t.say("Make me a to-do list with milk and eggs", [use({ change: [other] })], "That didn't work.");
+    expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+    expect(t.heard()).toContain('$items would lose {"id":1,"text":"Shoes","done":true}.');
+  });
+
+  it("still lets one be renamed, and all of them be ticked in a list that is written out", async () => {
+    const t = setup();
+    await t.say("Call the shoes boots", [use({ change: ['@Set($items, @Each($items, "x", x.id == 1 ? @Merge(x, {text: "Boots"}) : x))'] })], "Done.");
+    await t.say("Tick all", [use({ change: ['@Set($items, [{id: 1, text: "Boots", done: true}, {id: 2, text: "Sunglasses", done: true}])'] })], "Done.");
+    expect(t.items()).toEqual([{ ...SHOES, text: "Boots" }, { ...SUNGLASSES, done: true }]);
+  });
+
   it("still changes how it looks, also when the starting items are written again", async () => {
     const t = setup();
     await t.say("Call it Jobs", `Done.\n${block("widget", LIST.replace('"To-do"', '"Jobs"'))}`);

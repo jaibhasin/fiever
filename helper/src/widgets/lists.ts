@@ -29,17 +29,17 @@ interface Difference {
 /** What would go wrong if `after` were saved, in words for the AI. Empty when every item is still there once. */
 export function listProblems(before: State, after: State, action: string): string[] {
   const found: Difference = { lost: [], added: [] };
-  for (const [name, value] of Object.entries(before)) compare(name, value, after[name], found);
+  const steps = stepsOf(action);
+  const means = (name: string, word: RegExp) => word.test(steps.get(name.split(".")[0]!) ?? "");
+  for (const [name, value] of Object.entries(before)) compare(name, value, after[name], found, means(name, EDITS));
 
   // Gone from one list and new in another: it moved.
   const lost = found.lost.filter(({ item }) => {
-    const moved = found.added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item)));
+    const moved = found.added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item) && hasSameWords(item, other.item)));
     if (moved < 0) return true;
     found.added.splice(moved, 1);
     return false;
   });
-  const steps = stepsOf(action);
-  const means = (name: string, word: RegExp) => word.test(steps.get(name.split(".")[0]!) ?? "");
   return [
     ...lost.filter(({ name }) => !means(name, TAKES_OUT)).map(({ name, item }) => `${name} would lose ${short(item)}.`),
     // The same number twice in a list of results is fine when it was added on purpose. The same id never is.
@@ -64,10 +64,22 @@ export function neverShown(before: State, after: State, saved: State): { name: s
 /** Written like this, the AI means to take something out: a filter, an empty list, back to the start. */
 const TAKES_OUT = /@Filter\(|@Reset\(|,\s*\[\s*\]\s*\)/;
 const ADDS = /@Concat\(/;
+/** This one takes an item that is there and changes it. */
+const EDITS = /@(?:Each|Merge|Replace)\(/;
 
-function compare(name: string, before: Json, after: Json, found: Difference): void {
+/**
+ * A list that is written out again counts its ids from 1 again, also when other things are in it. So there, the same id
+ * is only the same thing when some of its words are still the same.
+ */
+function hasSameWords(before: Json, after: Json): boolean {
+  const words = (item: Json) => (isObject(item) ? Object.entries(item).filter(([key, value]) => key !== "id" && typeof value === "string" && value !== "") : []);
+  const [had, has] = [words(before), new Map(words(after))];
+  return had.length === 0 || had.some(([key, value]) => has.get(key) === value);
+}
+
+function compare(name: string, before: Json, after: Json, found: Difference, isEdit: boolean): void {
   if (isObject(before) && isObject(after)) {
-    for (const [key, value] of Object.entries(before)) compare(`${name}.${key}`, value, after[key], found);
+    for (const [key, value] of Object.entries(before)) compare(`${name}.${key}`, value, after[key], found, isEdit);
     return;
   }
   if (!Array.isArray(before)) return;
@@ -86,13 +98,13 @@ function compare(name: string, before: Json, after: Json, found: Difference): vo
   // 2. The same thing, changed: the same id, or the same place in a list that is as long as before.
   for (const [i, item] of gone) {
     const id = idOf(item);
-    const changed = id !== undefined ? takeOne((other) => idOf(other) === id) : now.length === before.length && left.has(i) ? { item: left.get(i) } : undefined;
+    const changed = id !== undefined ? takeOne((other) => idOf(other) === id && (isEdit || hasSameWords(item, other))) : now.length === before.length && left.has(i) ? { item: left.get(i) } : undefined;
     if (!changed) {
       found.lost.push({ name, item });
       continue;
     }
     if (id === undefined) left.delete(i);
-    compare(name, item, changed.item, found); // a thing can have a list of its own
+    compare(name, item, changed.item, found, isEdit); // a thing can have a list of its own
   }
   const had = new Set(before.map((item) => idOf(item) ?? text(item)));
   for (const item of left.values()) found.added.push({ name, item, isDouble: had.has(idOf(item) ?? text(item)) });
