@@ -21,8 +21,44 @@ type Kind = "news" | "fact" | "box" | "other";
 const KINDS: Record<string, Kind> = { News: "news", Show: "news", Fact: "fact", Metric: "box", Card: "box", Table: "box" };
 
 const STATEMENT = /^\s*\$?(\w+)\s*=\s*([A-Z]\w*)\(/;
-/** A stack that names its parts, `Stack([a, b], "row")`, also when it is written inside another part. */
-const STACK = /Stack\(\s*\[([\w\s,]*)\]\s*(?:,\s*["'](\w+)["'])?/g;
+const TEXT = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+const STACK = /\bStack\(\s*\[/g;
+const NAME = /^\w+$/;
+const WRITTEN_OUT = /^([A-Z]\w*)\(/;
+const DIRECTION = /^\s*,\s*["'](\w+)["']/;
+const OPENS = "([{";
+const CLOSES = ")]}";
+
+interface Row {
+  items: string[];
+  direction?: string;
+}
+
+/**
+ * Every stack that lists its parts, `Stack([a, Show(4), b], "row")`, also when it is written inside another
+ * part. An item is a name, or a part written out in the list.
+ */
+function stacksIn(program: string): Row[] {
+  // The words of a title can hold brackets and commas, or look like a stack. Blanked out, they keep their length.
+  const plain = program.replace(TEXT, (words) => `"${" ".repeat(words.length - 2)}"`);
+  const rows: Row[] = [];
+  for (const found of plain.matchAll(STACK)) {
+    const items: string[] = [];
+    let [depth, from, at] = [0, found.index + found[0].length, found.index + found[0].length];
+    for (; at < plain.length && depth >= 0; at++) {
+      const sign = plain[at]!;
+      if (OPENS.includes(sign)) depth++;
+      else if (CLOSES.includes(sign)) depth--;
+      if ((sign === "," && depth === 0) || depth < 0) {
+        items.push(plain.slice(from, at).trim());
+        from = at + 1;
+      }
+    }
+    if (depth >= 0) continue; // the list never ends
+    rows.push({ items: items.filter(Boolean), direction: DIRECTION.exec(program.slice(at))?.[1] });
+  }
+  return rows;
+}
 
 export const Soon: Component = defineComponent<HTMLElement>({
   name: "Soon",
@@ -56,17 +92,18 @@ export function withPlaces(program: string, waiting: string[]): string {
   const shown = kindsIn(program.split("\n"));
   const written = kindsIn(waiting);
   const places = new Map<string, Kind>();
-  for (const [, list, direction] of program.matchAll(STACK)) {
-    const names = list!.split(",").map((name) => name.trim()).filter(Boolean);
-    if (!names.some((name) => shown.has(name))) continue; // nothing there yet that could change
+  for (const { items, direction } of stacksIn(program)) {
+    const isThere = (item: string) => !NAME.test(item) || shown.has(item);
+    if (!items.some(isThere)) continue; // nothing there yet that could change
     const isRow = direction === "row";
     let before: Kind = "other";
-    for (const name of names) {
+    for (const item of items) {
+      const writtenOut = WRITTEN_OUT.exec(item)?.[1];
       // A part that isn't written yet is most likely one more of the same.
-      const kind: Kind = shown.get(name) ?? written.get(name) ?? before;
+      const kind: Kind = writtenOut ? (KINDS[writtenOut] ?? "other") : (shown.get(item) ?? written.get(item) ?? before);
       before = kind;
-      if (shown.has(name)) continue;
-      if (isRow || kind === "news" || kind === "fact") places.set(name, kind);
+      if (isThere(item)) continue;
+      if (isRow || kind === "news" || kind === "fact") places.set(item, kind);
     }
   }
   if (places.size === 0) return program;
