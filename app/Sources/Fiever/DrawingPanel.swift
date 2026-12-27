@@ -554,7 +554,7 @@ private final class WidgetWindow: NSPanel {
     guard !opened, !crashed, let firstLine, firstLine <= spokenLine else { return }
     opened = true
     if isVisible {
-      oldDrawing.stand(at: home)  // right behind this window, which comes to the front below
+      oldDrawing.stand(at: home, behind: windowNumber)
     } else {
       placeInitial()
       // It opens unseen, and shows itself once its page has something to show: see resizeTo.
