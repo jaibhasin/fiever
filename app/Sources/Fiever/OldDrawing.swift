@@ -43,36 +43,28 @@ final class OldDrawing: NSPanel {
     part.rect = CGRect(origin: .zero, size: size)
     part.afterScreenUpdates = false
     picture.image = nil
-    pending = nil
     asked += 1
     web.takeSnapshot(with: part) { [weak self, asked] image, _ in
       guard let self, asked == self.asked else { return }
       self.picture.image = image
-      if let pending = self.pending, image != nil {
-        self.pending = nil
-        self.show(at: pending.frame, behind: pending.behind)
-      }
+      if let pending = self.pending, image != nil { self.show(at: pending.frame, behind: pending.behind) }
     }
   }
 
   /// Show it where the drawing in it is, behind its window.
   func stand(at frame: CGRect, behind windowNumber: Int) {
-    guard picture.image != nil else {
-      pending = (frame, windowNumber)
-      return
-    }
-    pending = nil
+    guard picture.image != nil else { return pending = (frame, windowNumber) }  // the picture is still being taken
     show(at: frame, behind: windowNumber)
   }
 
   private func show(at frame: CGRect, behind windowNumber: Int) {
+    pending = nil
     setFrame(frame, display: true)
     alphaValue = 1
     order(.below, relativeTo: windowNumber)
   }
 
   func fadeOut() {
-    pending = nil
     guard isVisible else { return forget() }
     let current = asked
     NSAnimationContext.runAnimationGroup { context in

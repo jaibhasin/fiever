@@ -372,6 +372,7 @@ private final class WidgetWindow: NSPanel {
   private var moveWatch: [NSObjectProtocol] = []
   /// On the screen, but with nothing in it to look at yet.
   private var isUnseen = false
+  /// Shows the window after three seconds, also when its page never says anything.
   private var showFallback: Task<Void, Never>?
 
   private struct Call {
@@ -694,8 +695,6 @@ private final class WidgetWindow: NSPanel {
   /// The page needs a moment to draw itself for a new size or place. Until then its window would show what was
   /// there before. A page in a window that is quite invisible isn't drawn at all, so this one only nearly is.
   private func hide() {
-    showFallback?.cancel()
-    showFallback = nil
     isUnseen = true
     ignoresMouseEvents = true
     alphaValue = 0.01
@@ -703,8 +702,6 @@ private final class WidgetWindow: NSPanel {
 
   private func showOnceDrawn() {
     guard isUnseen else { return }
-    showFallback?.cancel()
-    showFallback = nil
     let drawn = "await Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise((done) => setTimeout(done, 250))])"
     web.callAsyncJavaScript(drawn, arguments: [:], in: nil, in: .page) { [weak self] _ in
       guard let self, self.isUnseen else { return }
@@ -765,8 +762,7 @@ private final class WidgetWindow: NSPanel {
     if let glide { setFrameOrigin(glide.target.origin) }
     stopGliding()
     oldDrawing.forget()
-    showFallback?.cancel()
-    showFallback = nil
+    showFallback?.cancel()  // or it would show the next drawing in this window too early
     animationBehavior = isUnseen ? .none : .utilityWindow  // what can be seen fades away
     alphaValue = 1
     ignoresMouseEvents = false
