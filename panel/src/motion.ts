@@ -193,8 +193,10 @@ export function createMotion(stage: HTMLElement, options: MotionOptions): Motion
     const hidden = words?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: "ease-in", fill: "forwards" });
     const decoded = Promise.race([image.decode().catch(() => {}), new Promise((done) => setTimeout(done, 400))]);
     void Promise.all([decoded, hidden ? new Promise((done) => setTimeout(done, 130)) : undefined]).then(() => {
-      change(show);
       hidden?.cancel();
+      // Its drawing was replaced meanwhile: the new one must not be measured or moved for this photo.
+      if (!card.isConnected) return show();
+      change(show);
       const soft = { duration: 320, easing: "ease-out" };
       words?.animate([{ opacity: 0 }, { opacity: 1 }], soft);
       for (const picture of card.querySelectorAll(".fv-photo, .fv-glow")) picture.animate([{ opacity: 0 }, { opacity: 1 }], soft);

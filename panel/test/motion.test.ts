@@ -103,4 +103,20 @@ describe("motion", () => {
     motion.change(() => add("a", 0, 0));
     expect(sizes).toEqual([]);
   });
+
+  it("leaves a new drawing alone when a photo of the old one comes late", async () => {
+    const card = add("card", 0, 50, "fv-card");
+    const image = Object.assign(document.createElement("img"), { decode: () => Promise.resolve() });
+    const steps: string[] = [];
+    motion.change(() => {});
+    motion.latePhoto(card, image, () => steps.push("load"), () => steps.push("show"));
+    card.remove();
+    motion.replace();
+    motion.change(() => add("next", 0, 80));
+    const [playedBefore, sizesBefore] = [played.length, sizes.length];
+    await vi.advanceTimersByTimeAsync(500);
+    expect(steps).toEqual(["load", "show"]);
+    expect(played.slice(playedBefore).filter((p) => p.part === "card" || p.part === "next")).toEqual([]);
+    expect(sizes.length).toBe(sizesBefore);
+  });
 });
