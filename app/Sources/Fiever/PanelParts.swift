@@ -62,6 +62,8 @@ final class DragBar: NSView {
   /// The user takes hold of the bar. Whatever moves the window has to let go of it.
   var onGrabbed: () -> Void = {}
   var onMoved: () -> Void = {}
+  /// The user let go without moving the window.
+  var onReleasedWithoutMove: () -> Void = {}
 
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -69,7 +71,7 @@ final class DragBar: NSView {
     onGrabbed()
     let before = window?.frame.origin
     window?.performDrag(with: event)  // returns when the user lets go
-    if window?.frame.origin != before { onMoved() }
+    if window?.frame.origin != before { onMoved() } else { onReleasedWithoutMove() }
   }
 }
 
