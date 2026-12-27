@@ -39,8 +39,19 @@ interface Part extends Statement {
 /** `root = Stack(...)` and `fig = Figure(...)` are scaffolding: they take no time in the pacing. */
 const FREE = /^\$?\w+\s*=\s*(?:Stack|Figure)\(/;
 const NAME = /^(\$?\w+)\s*=/;
-/** Scaffolding with nothing in it yet. `root = Stack([News(1, ...)])` holds its cards, so that is not empty. */
-const EMPTY = /^\$?\w+\s*=\s*(?:Stack|Figure)\((?![\s\S]*[A-Z]\w*\()/;
+const TEXT = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+const PART = /\b[A-Z]\w*\(/g;
+
+/**
+ * Scaffolding with nothing in it yet. `root = Stack([News(1, ...)])` holds its cards, so that is not empty.
+ * `root = Stack([Stack([a, b], "row")])` is: scaffolding inside scaffolding still shows nothing. Words in a
+ * title, as in `Figure("Plot of Sin(x)", [a])`, are not parts.
+ */
+function isEmpty(code: string): boolean {
+  if (!FREE.test(code)) return false;
+  const parts = code.replace(TEXT, '""').match(PART) ?? [];
+  return parts.every((part) => part === "Stack(" || part === "Figure(");
+}
 
 /** Put `changes` into `base`: the same name replaces the old statement, a new name goes at the end. */
 function merge(base: Statement[], changes: Statement[]): Statement[] {
@@ -193,7 +204,7 @@ export class Pacer {
   }
 
   private hasSomethingToSee(): boolean {
-    return this.parts.some((p) => p.shown && !EMPTY.test(p.code));
+    return this.parts.some((p) => p.shown && !isEmpty(p.code));
   }
 
   /** The statements the AI has already written, but whose moment hasn't come. */

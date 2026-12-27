@@ -256,6 +256,25 @@ describe("a second answer", () => {
     expect([t.names(), t.cleared()]).toEqual([["root", "c"], 1]);
   });
 
+  it("sees no part in a frame inside a frame, or in the words of a title", () => {
+    for (const frame of ['root = Stack([Stack([c, d], "row")])', 'root = Stack([Figure("Motor", [c, d])])', 'root = Figure("Plot of Sin(x)", [c, d])']) {
+      const t = drawn();
+      t.pacer.draw(0, frame);
+      t.pacer.draw(1, "c = Box(9)");
+      t.pacer.lineStarted(0, 0);
+      expect([frame, t.names(), t.cleared()]).toEqual([frame, ["root", "fig", "a", "b"], 0]);
+      t.pacer.lineStarted(1, 0);
+      expect([frame, t.names(), t.cleared()]).toEqual([frame, ["root", "c"], 1]);
+    }
+  });
+
+  it("takes a card written inside the frame as something to see", () => {
+    const t = drawn();
+    t.pacer.draw(0, 'root = Stack([News(1, "First")])');
+    t.pacer.lineStarted(0, 0);
+    expect([t.names(), t.cleared()]).toEqual([["root"], 1]);
+  });
+
   it("keeps the old drawing when a new one never got further than its frame", () => {
     const t = drawn();
     t.pacer.draw(0, "root = Stack([c])");
