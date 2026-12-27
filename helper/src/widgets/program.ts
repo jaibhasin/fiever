@@ -195,7 +195,7 @@ export class Live {
    * the caller puts back what was there. Gives what a pressed button asks Fiever, if one does.
    */
   async use(steps: ControlStep[]): Promise<string | undefined> {
-    if (steps.length === 0) throw new Error("There is nothing in the block. Write one thing to use on each line.");
+    if (steps.length === 0) throw new Error("There is nothing to do. Give at least one step.");
     const isTurn = this.waits !== undefined;
     const broken = this.program.problems.length;
     const picked = steps.map((step) => this.pick(step));

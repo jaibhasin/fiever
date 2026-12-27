@@ -74,25 +74,12 @@ export const SHOW_GUIDE = `To bring one back, write one line: \`\`\`show <Name>.
 
 const CHANGES = `Never write a list out again, or things get lost. For another order, give the places: @Set($list, @Each([2, 0, 1], "i", $list[i])). Add with @Concat, take out with @Filter, change one with @Replace($list, 0, ...).`;
 
-/** The two ways to act in a widget, as blocks in an answer. */
-const PRESS = `\`\`\`press <Name>
-<name of a field> = "text"
-<name of a button>
-\`\`\`
-The first <Name> is the name of the widget. Each line is one thing from the list of what can be used now, by its name. When several have that name, write the id behind the right one instead: the words next to it say which it is. A field, a slider or a choice gets its value with =. They happen in order, and if one isn't allowed, none of them count. What isn't in the list can't be used yet, but an earlier line can bring it up, such as a button that waits for text.`;
-const DO = `When nothing on the page can do it, such as another order or a result to put in, change the values with an action in the widget's own names:
-\`\`\`do <Name>
-@Set($n, $n + 1)
-\`\`\`
-${CHANGES}`;
-
-export const ACT_GUIDE = `To do something in a widget for the user, use it as they would. It happens at once, also when the widget is put away:
-${PRESS}
-${DO}
+export const ACT_GUIDE = `To do something in a widget for the user, call the tool use_widget. It also works while the widget is put away. Only the tool changes what is in a widget, never your words. So when they want something in it to be different, or tell you something that makes it out of date, call the tool first, without a word, and when it worked say one short sentence.
+A question or a wish for ideas is not that, also when your answer would fit in the widget. Then answer in words, from what is in it if that helps, and change nothing. You can offer to put it in.
 ${WHO_ACTS}
-To change how it looks or works, write only the lines that change in a \`\`\`widget <Name> block. A line with = null takes one out. What is in it stays.
-${SHOW_GUIDE}
-Say one short sentence with it. Never say that something is in a widget unless you wrote the block. If the user only asks about it, answer from what is in it.`;
+To change how it looks or works, write only the lines that change in a \`\`\`widget <Name> block. A line with = null takes one out. What is in it stays, so never put new things in a list that way: that is for the tool.
+When the user wants another one besides it, write a whole new program, under a name that no widget has yet.
+${SHOW_GUIDE}`;
 
 /**
  * For partner.ts: a widget asks Fiever. This is all the AI gets, besides the widget itself and the tool below. It is a
@@ -119,7 +106,23 @@ const steps = (required: string[]) => ({
   description: "What you do in it, in order, as the user would. If one step isn't allowed, none of them count.",
   items: { type: "object", properties: { fill, press: pressIt }, required, additionalProperties: false },
 });
+const changeIt = { type: "array", items: { type: "string" }, description: `Actions in the program's language and names, in order, such as @Set($n, $n + 1). ${CHANGES}` };
 const say = { type: "string", description: "Only if they need an answer in words: at most two short sentences, spoken aloud, in the language of the widget. Normally left out, because you act in silence." };
+/** By voice, in the conversation (turn.ts). It comes with a question when the AI is shown what is in a widget. */
+export const USE_TOOL: Tool = {
+  name: "use_widget",
+  description: "Do something in one of the user's widgets, as they would: press, fill in, tick, add, take out. Use steps when something on the page can do it, and change only when nothing can. You hear whether it worked, and what is in the widget then.",
+  parameters: {
+    type: "object",
+    properties: {
+      widget: { type: "string", description: "The name of the widget." },
+      steps: steps([]),
+      change: changeIt,
+    },
+    required: ["widget"],
+    additionalProperties: false,
+  },
+};
 /** Its turn: only what is on the page, so there is no way round the rules. */
 export const TURN_TOOL: Tool = {
   name: "act",
@@ -134,7 +137,7 @@ export const HELP_TOOL: Tool = {
     type: "object",
     properties: {
       steps: steps([]), // to put something in a field for them can be all the help they want
-      change: { type: "array", items: { type: "string" }, description: `Actions in the program's language and names, in order, such as @Set($n, $n + 1). ${CHANGES}` },
+      change: changeIt,
       say,
     },
     additionalProperties: false,

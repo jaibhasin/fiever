@@ -6,13 +6,15 @@
  *
  *   ```widget To-do   ──▶ shown while it is being written ──▶ findProblems() ──▶ saved
  *                                                                 └──▶ the AI hears what is wrong, and writes again
- *   ```press, ```do   ──▶ use() on a running copy of what is saved ──▶ saved, and shown if it is open
+ *   use_widget, a tool ──▶ use() on a running copy of what is saved ──▶ saved, and shown if it is open
+ *                                └──▶ the AI hears whether it worked, and only then speaks (turn.ts)
  *   it asks Fiever    ──▶ partner.ts thinks about it, and calls use() as well
  *   a tap, a word     ──▶ the page does it by itself ──▶ widget.changed ──▶ saved
  *
  * The page has the newest state while a widget is open, and the file has it when it is not. The page tells
  * within half a second, so there is one truth to act on: the saved one.
  */
+import { z } from "zod";
 import { plain } from "../note.ts";
 import type { HelperMessage } from "../protocol.ts";
 import type { WidgetBlock } from "../reply.ts";
@@ -24,7 +26,7 @@ import { act, change, CHANGED, findProblems, Live, tidy } from "./program.ts";
 import type { Code, State } from "./program.ts";
 import type { ControlStep } from "../../vendor/widget-language.mjs";
 import type { Widget, WidgetStore } from "./store.ts";
-import { describe, inIt, readSteps } from "./words.ts";
+import { actsOf, describe, Doing, inIt } from "./words.ts";
 
 /** Widgets are windows of the app like the video or a drawing. This is what they are called there. */
 const WINDOW = "kept:";
@@ -34,6 +36,8 @@ const MOST_IN_FULL = 2;
 const LONGEST_PROGRAM = 40_000;
 
 const json = (state: State) => (Object.keys(state).length > 0 ? JSON.stringify(state) : undefined);
+
+const UseInput = Doing.extend({ widget: z.string() });
 
 /** One thing to do in a widget: use what is on the page, or change its values with an action. */
 export type Act = { steps: ControlStep[] } | { action: string };
@@ -209,7 +213,7 @@ export class WidgetKeeper {
   /** For what no control can do. The action is tried in another copy, so `live` only gets what is all right. */
   private async changeValues({ program }: Widget, live: Live, action: string): Promise<void> {
     // Its rules are in its controls. Setting values would go round them.
-    if (live.waits !== undefined) throw new Error("It is your turn in it, so you can only press what is on the page. Write a press block.");
+    if (live.waits !== undefined) throw new Error("It is your turn in it, so you can only press what is on the page.");
     const before = live.state;
     const state = await act(program, before, asOneAction(action));
     const problems = listProblems(before, state, action);
@@ -270,24 +274,10 @@ export class WidgetAnswer {
       const widget = this.store.find(name) ?? this.store.restore(name);
       return widget ? this.keeper.show(this.store.save(widget)) : this.unknown(name);
     }
-    const acts = verb === "do" || verb === "press";
-    const widget = this.store.find(name) ?? (acts ? this.keeper.onlyOpen : undefined);
+    if (verb === "do" || verb === "press") throw new Error("Nothing was done, because a block can't do anything in a widget. Call the tool use_widget for it.");
+    const widget = this.store.find(name);
     if (!widget) return this.unknown(name);
     const { partner } = this.keeper;
-    if (acts) {
-      if (partner?.isThinking(widget.id)) throw new Error("You are thinking about what this widget asked you, so nothing else can be done in it now. Don't write this block again.");
-      const live = this.told.get(widget.id) ?? this.met.get(widget.id) ?? (await Live.start(widget.program, widget.state));
-      if (!this.told.has(widget.id)) this.met.set(widget.id, live);
-      let asked: string | undefined;
-      try {
-        asked = await this.keeper.use(widget.id, live, [verb === "press" ? { steps: readSteps(text) } : { action: text }], () => !this.over);
-      } catch (error) {
-        throw new Error(`${error instanceof Error ? error.message : String(error)}\n${inIt(live.look())}`);
-      }
-      // Not waited for: the answer goes on while Fiever thinks about the widget.
-      void (asked ? partner?.asked(widget.id, asked) : partner?.check(widget.id));
-      return;
-    }
     if (verb === "delete") partner?.drop(widget.id);
     this.keeper.hide(widget.id);
     if (verb === "delete") {
@@ -296,9 +286,51 @@ export class WidgetAnswer {
     }
   }
 
+  /**
+   * The AI calls the tool use_widget. It waits for what was written before, and is all or nothing. `text` is what the AI
+   * hears: what is in the widget then, or why nothing has changed.
+   */
+  use(input: unknown): Promise<{ ok: boolean; text: string }> {
+    const result = this.work.then(async () => {
+      try {
+        return { ok: true, text: `Done. ${await this.act(input)}` };
+      } catch (error) {
+        return { ok: false, text: `Not done, and nothing has changed: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    });
+    this.work = result.then(() => {});
+    return result;
+  }
+
+  private async act(input: unknown): Promise<string> {
+    const { data } = UseInput.safeParse(input);
+    if (!data) throw new Error("Wrong input. Give the name of the widget, and steps or change.");
+    const widget = this.store.find(data.widget) ?? this.keeper.onlyOpen;
+    if (!widget) throw new Error(this.noSuch(data.widget));
+    const acts = actsOf(data);
+    if (acts.length === 0) throw new Error("There is nothing to do. Give steps or change.");
+    const { partner } = this.keeper;
+    if (partner?.isThinking(widget.id)) throw new Error("You are thinking about what this widget asked you, so nothing else can be done in it now. Don't try again.");
+    const live = this.told.get(widget.id) ?? this.met.get(widget.id) ?? (await Live.start(widget.program, widget.state));
+    if (!this.told.has(widget.id)) this.met.set(widget.id, live);
+    let asked: string | undefined;
+    try {
+      asked = await this.keeper.use(widget.id, live, acts, () => !this.over);
+    } catch (error) {
+      throw new Error(`${error instanceof Error ? error.message : String(error)}\n${inIt(live.look())}`);
+    }
+    // Not waited for: the answer goes on while Fiever thinks about the widget.
+    void (asked ? partner?.asked(widget.id, asked) : partner?.check(widget.id));
+    return inIt(live.look());
+  }
+
   private unknown(name: string): void {
+    this.failed.push(this.noSuch(name));
+  }
+
+  private noSuch(name: string): string {
     const known = this.store.list().map((widget) => widget.name);
-    this.failed.push(`There is no widget called "${plain(name)}". ${known.length > 0 ? `There is ${known.slice(0, 20).map((n) => `"${n}"`).join(", ")}.` : "There is none yet."}`);
+    return `There is no widget called "${plain(name)}". ${known.length > 0 ? `There is ${known.slice(0, 20).map((n) => `"${n}"`).join(", ")}.` : "There is none yet."}`;
   }
 
   private async write(name: string, text: string, done: boolean): Promise<void> {

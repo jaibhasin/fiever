@@ -49,7 +49,7 @@ import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
 import { messageFor, ServiceError } from "./errors.ts";
 import type { Service } from "./errors.ts";
-import type { ChatMessage, ChatModel, ToolCalls } from "./models/types.ts";
+import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./models/types.ts";
 import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
 import { closingQuestion, isChoices, readChoices } from "./drawing/choices.ts";
@@ -75,6 +75,7 @@ import type { SpeechToText, SttSession, TextToSpeech } from "./speech/types.ts";
 import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
 import { SentenceSplitter } from "./sentences.ts";
+import { USE_TOOL } from "./widgets/guide.ts";
 import type { WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
@@ -105,13 +106,19 @@ export const MAX_OPENINGS = 2;
 export const MAX_REPAIRS = 2;
 const list = (lines: string[]) => lines.map((line) => `- ${line}`).join("\n");
 const REPAIR = (wrong: string[], heardNothing: boolean) =>
-  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again. In a widget block, only the lines that change. A block that isn't named here has worked, so don't repeat it. ${heardNothing ? "The user has heard nothing yet, so say one short sentence before it." : "The user doesn't know about this, so say nothing."}]`;
+  `[This isn't right yet:\n${list(wrong)}\nPut it right now: write the block again, or do what it says there. In a widget block, only the lines that change. A block that isn't named here has worked, so don't repeat it. ${heardNothing ? "The user has heard nothing yet, so say one short sentence before it." : "The user doesn't know about this, so say nothing."}]`;
 const NOT_REPAIRED = (wrong: string[]) =>
   `[It still isn't right:\n${list(wrong)}\nLeave it now. Tell the user in one short spoken sentence, in plain words, what doesn't work yet. Write no block.]`;
 
 /** Code that stood in no block and was no drawing. The user neither heard nor saw it (reply.ts). */
-const LOST_CODE = "What you wrote was code outside a block, so nothing was made or changed. The block begins with a line ```widget <Name> (or ```press, ```do) and ends with a line ```. Write all of it again.";
+const LOST_CODE = "What you wrote was code outside a block, so nothing was made or changed. The block begins with a line ```widget <Name> and ends with a line ```. Write all of it again.";
 const NO_WIDGET = "You opened the guide for widgets, but there is no block in your answer, so the user got no widget. Write it now, in its block.";
+/** What the AI hears with the result of use_widget, about the words that it wrote in the same step. */
+const AFTER_USE = (ok: boolean, wrote: boolean) =>
+  ok
+    ? wrote ? "The user hears what you wrote with this now, so don't say it again. Go on only if there is more to do or to say." : "Now tell the user in one short sentence."
+    : `${wrote ? "The user hasn't heard what you wrote with this. " : ""}Put it right, or tell the user in one short sentence what didn't work.`;
+const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tell them in one short sentence.]";
 const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
@@ -736,20 +743,25 @@ export class TurnRunner {
     // Whatever this question needs on top is added behind it, never here.
     const menu = openTool(abilities);
     const tools = [...abilities.filter(({ group }) => !group).map(toGuidedTool), ...(menu ? [menu] : [])];
-    const open = (names: Iterable<GroupName>) => {
+    // It can act in a widget when it was shown what is in it.
+    const canUse = known !== undefined && known.told.size > 0;
+    const open = (names: Iterable<GroupName>, more: Tool[] = []) => {
       const added = new Set([...names].filter((name) => !turn.open.has(name)));
-      if (added.size === 0) return;
       for (const name of added) turn.open.add(name);
-      const tools = abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool);
+      const tools = [...abilities.filter(({ group }) => group && added.has(group)).map(toGuidedTool), ...more];
       if (tools.length > 0) messages.push({ role: "opened", tools }); // a guide brings none
     };
-    // After a card or a tap the tools are off, and a walkthrough step has its tools already.
-    if (turn.play === undefined) open(ready);
+    // After a card or a tap these tools are off, and a walkthrough step has its tools already.
+    if (turn.play === undefined) open(ready, canUse ? [USE_TOOL] : []);
+    // The words of a tap come from the drawing, so they may move nothing but the user's widgets.
+    const toolsNow = turn.play !== undefined && canUse ? [USE_TOOL] : tools;
+    const areOff = (round: number) => round >= MAX_ROUNDS || turn.card === true || (turn.play !== undefined && !canUse);
     // Plain talk thinks less, so its first word comes sooner. See effort.ts.
     const marked = turn.screen?.status === "shown" && turn.screen.images.some((shot) => shot.markedAt !== undefined);
     // A walkthrough step is one circle and one sentence, so it thinks little and answers fast.
+    let justUsed = false; // all that is left is a sentence about it
     const effort = (round: number) =>
-      turn.walk || turn.card || turn.play !== undefined
+      justUsed || turn.walk || turn.card || turn.play !== undefined
         ? "low"
         : effortFor({ question: turn.question, round, marked, drawingOnPanel: drawing.length > 0, writesWidget: turn.open.has("make_widget") });
     // After the last round the tools stay listed but are off, so the model has to answer.
@@ -759,8 +771,8 @@ export class TurnRunner {
           model.stream({
             system,
             messages,
-            tools,
-            toolsOff: round >= MAX_ROUNDS || turn.card === true || turn.play !== undefined,
+            tools: toolsNow,
+            toolsOff: areOff(round),
             effort: effort(round),
             signal,
             onActivity: alive,
@@ -771,10 +783,18 @@ export class TurnRunner {
         tooLate: new ServiceError(service, "unavailable"),
       });
     const finalAbility = (name: string) => abilities.some((ability) => ability.name === name && ability.final === true);
-    const lookUp = async (asked: ToolCalls) => {
+    const uses = (asked: ToolCalls | undefined) => asked?.calls.some(({ name }) => name === USE_TOOL.name) === true;
+    /** False if something in a widget should have changed and didn't. `wrote`: the AI also wrote words, and they wait. */
+    const lookUp = async (asked: ToolCalls, wrote: boolean) => {
       const opened: GroupName[] = [];
-      messages.push({ role: "tools", asked, results: await this.runCalls(turn, asked, opened) });
+      const results = await this.runCalls(turn, asked, opened);
+      const ok = results.every(({ failed }) => !failed);
+      const last = asked.calls.findLastIndex(({ name }) => name === USE_TOOL.name);
+      messages.push({ role: "tools", asked, results: results.map(({ id, text }, i) => ({ id, text: i === last ? `${text}\n${AFTER_USE(ok, wrote)}` : text })) });
       open(opened);
+      if (ok && last >= 0) turn.wroteBlock = true;
+      justUsed = ok && asked.calls.every(({ name }) => name === USE_TOOL.name);
+      return ok;
     };
 
     // A walkthrough step without a circle leaves the user stuck, so the model may not stop there.
@@ -838,6 +858,10 @@ export class TurnRunner {
       // opened more. Behind a widget nothing is said, unless there was nothing before it.
       let saidNow = 0; // since it was asked last
       let held: string[] | undefined;
+      // The same while it can act in a widget. That it wants to is only known at the end of a step, and "Done" may
+      // only be heard when it is. If it failed, the words are dropped.
+      let waits = false;
+      let untold = false; // it failed, and the user doesn't know yet
       let afterWidget = false;
       const spoken = new Set<string>();
       function* speak(sentences: string[]): Generator<string> {
@@ -858,7 +882,7 @@ export class TurnRunner {
       function* sort(parts: ReplyPart[]): Generator<string> {
         for (const part of parts) {
           if ("block" in part) {
-            yield* letGo();
+            if (!waits || part.block.verb === "widget") yield* letGo();
             widgets?.take(part.block);
             if (!part.block.done) continue;
             blocks++;
@@ -872,7 +896,10 @@ export class TurnRunner {
           else if (isCanvas(part.draw)) pen(part.draw, part.line);
           else if (isPlacement(part.draw)) place(part.draw);
           else if (isChoices(part.draw)) turn.choices = readChoices(part.draw);
-          else timing.place(part.draw, part.line).forEach(draw);
+          else {
+            if (waits) yield* letGo(); // a drawing takes long to write, and it explains something: no change comes with it
+            timing.place(part.draw, part.line).forEach(draw);
+          }
         }
       }
       let openings = 0;
@@ -882,7 +909,8 @@ export class TurnRunner {
         timing.startRound(said);
         saidNow = 0;
         afterWidget = false;
-        held = openings > 0 && turn.used.has("make_widget") ? [] : undefined;
+        waits = canUse && !areOff(round);
+        held = waits || (openings > 0 && turn.used.has("make_widget")) ? [] : undefined;
         splitter.lostCode = false;
         for await (const piece of ask(round)) {
           if (first) logTime();
@@ -900,7 +928,7 @@ export class TurnRunner {
         yield* sort(splitter.flush());
         const onlyOpens = asked?.calls.every(({ name }) => name === OPEN_TOOLS) === true;
         if (onlyOpens && said > 0) held = undefined;
-        yield* letGo();
+        if (!waits) yield* letGo();
         timing.flush().forEach(draw);
         if (!asked || round === MAX_ROUNDS) {
           // Everything is written: try the widgets out, before the user can touch them.
@@ -912,6 +940,7 @@ export class TurnRunner {
             else if (turn.used.has("make_widget") && !closingQuestion([wrote.trim()]) && reminders++ === 0) wrong.push(NO_WIDGET);
           }
           if (wrong.length > 0) {
+            held = undefined;
             messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: giveUp ? NOT_REPAIRED(wrong) : REPAIR(wrong, said === 0) });
             repairs = giveUp ? MAX_REPAIRS + 1 : repairs + 1;
             silent = !giveUp && said > 0;
@@ -920,8 +949,13 @@ export class TurnRunner {
             continue;
           }
         }
+        if (!uses(asked)) yield* letGo();
         if (round === MAX_ROUNDS) return;
         if (!asked) {
+          if (untold && saidNow === 0 && reminders++ === 0) {
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: TELL_IT });
+            continue;
+          }
           if (said === 0 && blocks === 0 && splitter.lostCode && reminders++ === 0 && round < MAX_ROUNDS) {
             messages.push({ role: "assistant", content: wrote.trim() }, { role: "user", content: SAY_IT });
             continue;
@@ -933,7 +967,10 @@ export class TurnRunner {
           continue;
         }
         silent = false;
-        await lookUp(asked);
+        const words = held ?? [];
+        held = undefined;
+        untold = !(await lookUp(asked, words.length > 0));
+        if (!untold) yield* speak(words);
         // Nothing was looked up yet, so the model still has all its rounds.
         if (onlyOpens && openings++ < MAX_OPENINGS) round--;
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
@@ -954,11 +991,16 @@ export class TurnRunner {
    * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
    * groups it wants open are added to `opened`.
    */
-  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string }[]> {
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string; failed?: boolean }[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
-        if (i >= MAX_CALLS) return { id, text: "Not done: too many at once." };
+        if (i >= MAX_CALLS) return { id, text: "Not done: too many at once.", failed: name === USE_TOOL.name };
+        if (name === USE_TOOL.name && turn.widgets) {
+          const { ok, text } = await turn.widgets.use(input);
+          this.deps.log(`widget use ${ok ? "worked" : "failed"}`, 0);
+          return { id, text, failed: !ok };
+        }
         if (name === OPEN_TOOLS) {
           const asked = openGroups(this.deps.abilities, input, turn.open);
           opened.push(...asked.opened);

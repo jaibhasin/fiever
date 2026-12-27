@@ -6,19 +6,19 @@ import type { HelperMessage } from "../src/protocol.ts";
 import { TurnRunner } from "../src/turn.ts";
 import type { WidgetKeeper } from "../src/widgets/keeper.ts";
 
-export type Answer = string | (string | ToolCalls)[];
+export type Answer = string | (string | ToolCalls)[] | AsyncIterable<string | ToolCalls>;
 
 export function setupTurns(widgets?: (send: (message: HelperMessage) => void) => WidgetKeeper) {
   const sent: HelperMessage[] = [];
-  const calls: { user: string; messages: ChatMessage[]; off: boolean; effort: string | undefined; system: string }[] = [];
+  const calls: { user: string; messages: ChatMessage[]; off: boolean; tools: string[]; effort: string | undefined; system: string }[] = [];
   const saved: string[] = [];
   const learned: string[] = [];
   let answers: Answer[] = [];
   let words = "";
   const model: ChatModel = {
-    async *stream({ messages, toolsOff, effort, system }) {
+    async *stream({ messages, tools, toolsOff, effort, system }) {
       const user = messages.filter((m) => m.role === "user").at(-1) as { content: string };
-      calls.push({ user: user.content, messages: [...messages], off: toolsOff === true, effort, system });
+      calls.push({ user: user.content, messages: [...messages], off: toolsOff === true, tools: (tools ?? []).map(({ name }) => name), effort, system });
       const answer = answers.shift() ?? "Done.";
       yield* typeof answer === "string" ? [answer] : answer;
     },

@@ -181,8 +181,7 @@ describe("while Fiever thinks", () => {
     await vi.waitFor(() => expect(t.calls).toHaveLength(1));
     await t.partner.asked(t.id, "Take a free place.");
     const voice = t.keeper.answer((await t.keeper.note("W")).told);
-    voice.take({ verb: "press", name: "W", text: "Place 2", done: true });
-    expect(await voice.settle(true)).toEqual([expect.stringContaining("nothing else can be done in it now")]);
+    expect(await voice.use({ widget: "W", ...press("Place 2") })).toMatchObject({ ok: false, text: expect.stringContaining("nothing else can be done in it now") });
     expect((await t.keeper.note("What's on W?")).text).toContain("You are thinking about what it asked you right now");
     give(press("Place 3"));
     await thinking;
@@ -403,20 +402,22 @@ describe("asked by voice", () => {
     const t = setupTurns((send) => new WidgetKeeper({ store: new WidgetStore(folder), send, partner: { model: () => model, say: () => {} } }));
     return { ...t, id, saved: () => new WidgetStore(folder).get(id)! };
   }
+  const use = (input: Act): ToolCalls => ({ calls: [{ id: "u", name: "use_widget", input: { widget: "W", ...input } }], replay: [] });
+  /** What the AI heard back from the first thing it did. */
+  const heard = (messages: ChatMessage[]) => messages.find((m) => m.role === "tools")!.results[0]!.text;
 
   it("puts a list in another order, and stops at a lost item", async () => {
     const t = voice(TASKS);
-    const { messages } = await t.say("Put W in a better order", `Done.\n${block("do", '@Set($tasks, [{id: 3, text: "Pack"}])')}`, block("do", PACK_FIRST));
-    const heard = (messages.at(-1) as { content: string }).content;
-    expect(heard).toContain('$tasks would lose {"id":1,"text":"Call"}.');
-    expect(heard).toContain("In it now");
+    const { messages } = await t.say("Put W in a better order", ["Done.", use(change('@Set($tasks, [{id: 3, text: "Pack"}])'))], [use(change(PACK_FIRST))], "Pack is first.");
+    expect(heard(messages)).toContain('$tasks would lose {"id":1,"text":"Call"}.');
+    expect(heard(messages)).toContain("In it now");
     expect((t.saved().state.$tasks as { id: number }[]).map(({ id }) => id)).toEqual([3, 1, 2]);
-    expect(t.spoken()).toEqual(["Done."]);
+    expect(t.spoken()).toEqual(["Pack is first."]);
   });
 
   it("presses for the user, and then it is Fiever's turn by itself, also when it is put away", async () => {
     const t = voice(PLACES, {}, press("Place 4"));
-    const { user } = await t.say("On W, take the first place for me", `Yours.\n${block("press", "Place 1")}`);
+    const { user } = await t.say("On W, take the first place for me", [use(press("Place 1"))], "Yours.");
     expect(user).toContain('"Place 1" (button)');
     await vi.waitFor(() => expect(t.saved().state).toEqual({ $taken: ["me", "", "", "Fiever"], $turn: "me" }));
     expect(t.sent.some(({ type }) => type === "widget.show")).toBe(false);
@@ -424,8 +425,8 @@ describe("asked by voice", () => {
 
   it("can't change values while it is Fiever's turn", async () => {
     const t = voice(PLACES, { ...HIS_TURN });
-    const { messages } = await t.say("W: go on", `Ok.\n${block("do", '@Set($turn, "me")')}`, block("press", "Place 2"));
-    expect((messages.at(-1) as { content: string }).content).toContain("you can only press what is on the page");
+    const { messages } = await t.say("W: go on", [use(change('@Set($turn, "me")'))], [use(press("Place 2"))], "Ok.");
+    expect(heard(messages)).toContain("you can only press what is on the page");
     expect(t.saved().state.$taken).toEqual(["me", "Fiever", "", ""]);
   });
 

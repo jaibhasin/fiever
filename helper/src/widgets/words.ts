@@ -1,10 +1,12 @@
 /**
  * How a widget is described to the AI: what it is made of, what is in it, and what can be used now. And the other way
- * round: what the lines of a press block mean.
+ * round: what the AI does in one with a tool.
  *
  * Where it fits: keeper.ts puts it in front of the user's question, and partner.ts sends it when a widget asks Fiever.
  */
-import type { Control, ControlStep } from "../../vendor/widget-language.mjs";
+import { z } from "zod";
+import type { Control } from "../../vendor/widget-language.mjs";
+import type { Act } from "./keeper.ts";
 import type { View } from "./program.ts";
 import type { Widget } from "./store.ts";
 
@@ -61,20 +63,15 @@ export function inIt({ state, controls, waits }: View): string {
   ].join("\n");
 }
 
-/** The lines of a press block: `Add` is a press, and `Add a task = "Milk"` fills in a field. */
-export function readSteps(text: string): ControlStep[] {
-  const bare = (words: string) => words.trim().replace(/^(["'`])(.*)\1$/, "$2");
-  return text.split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
-    const [, control, given] = /^("[^"]*"|.+?)\s*=\s*(.+)$/.exec(line) ?? [];
-    if (control === undefined || given === undefined) return { control: bare(line) };
-    try {
-      const value: unknown = JSON.parse(given);
-      if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return { control: bare(control), value };
-    } catch {
-      // Text without its quotes: what is meant is still clear.
-    }
-    return { control: bare(control), value: given };
-  });
+/** What the AI gives the tools that act in a widget (guide.ts). One step is a press, with what to fill in before it. */
+const Fill = z.object({ control: z.string().trim().min(1), value: z.union([z.string(), z.number(), z.boolean()]) });
+const Step = z.object({ fill: z.array(Fill).default([]), press: z.string().trim().default("") });
+export const Doing = z.object({ steps: z.array(Step).default([]), change: z.array(z.string()).default([]) });
+
+/** The same, in the order in which it is done. */
+export function actsOf({ steps, change }: z.infer<typeof Doing>): Act[] {
+  const inOrder = steps.flatMap(({ fill, press }) => [...fill, ...(press ? [{ control: press }] : [])]);
+  return [...(inOrder.length > 0 ? [{ steps: inOrder }] : []), ...(change.length > 0 ? [{ action: change.join("\n") }] : [])];
 }
 
 export function describe({ name, program, checks, problems, waiting }: Widget, view: View): string {

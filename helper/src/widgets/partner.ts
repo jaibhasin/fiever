@@ -24,10 +24,10 @@ import type { ChatMessage, ChatModel, Tool, ToolCalls } from "../models/types.ts
 import { spokenWords } from "../reply.ts";
 import { unlessAborted } from "../streams.ts";
 import { HELP_TOOL, PARTNER_GUIDE, TURN_TOOL } from "./guide.ts";
-import type { Act, WidgetKeeper } from "./keeper.ts";
+import type { WidgetKeeper } from "./keeper.ts";
 import { Live } from "./program.ts";
 import type { Widget } from "./store.ts";
-import { inIt } from "./words.ts";
+import { actsOf, Doing, inIt } from "./words.ts";
 
 /** After this many answers that the widget didn't accept, the user gets "Try again": the first one and two more. */
 const MOST_TRIES = 3;
@@ -37,9 +37,7 @@ const MOST_IN_A_ROW = 10;
 const LIMIT_MS = 45_000;
 
 /** What the AI gives the tool. Its words are for the voice, so they stay short. */
-const Fill = z.object({ control: z.string().trim().min(1), value: z.union([z.string(), z.number(), z.boolean()]) });
-const Step = z.object({ fill: z.array(Fill).default([]), press: z.string().trim().default("") });
-const Answer = z.object({ steps: z.array(Step).default([]), change: z.array(z.string()).default([]), say: z.string().trim().max(600).default("") });
+const Answer = Doing.extend({ say: z.string().trim().max(600).default("") });
 
 class TooLate extends Error {}
 class NotAllowed extends Error {}
@@ -193,9 +191,9 @@ export class Partner {
   }
 
   /** Gives what was wrong, for the AI, or nothing when it counts. */
-  private async carryOut(id: string, live: Live, isTurn: boolean, { steps, change, say }: z.infer<typeof Answer>, signal: AbortSignal): Promise<string | undefined> {
-    const inOrder = steps.flatMap(({ fill, press }) => [...fill, ...(press ? [{ control: press }] : [])]);
-    const acts: Act[] = [...(inOrder.length > 0 ? [{ steps: inOrder }] : []), ...(change.length > 0 ? [{ action: change.join("\n") }] : [])];
+  private async carryOut(id: string, live: Live, isTurn: boolean, answer: z.infer<typeof Answer>, signal: AbortSignal): Promise<string | undefined> {
+    const acts = actsOf(answer);
+    const { say } = answer;
     if (acts.length === 0) {
       if (isTurn) return "It is your turn, so the widget waits until you press something.";
       if (!say) return "You did nothing.";

@@ -34,6 +34,8 @@ items = Stack(@Each($items, "t", Text(t.text)))
 field = Stack([Input("draft", "Add", $draft), Button("Add", $draft == "" ? Action([]) : Action([@Set($items, @Concat($items, {text: $draft})), @Reset($draft)]))], "row")
 adds = Check("Add puts it on the list", {draft: "Milk"}, ["Add"], $items[0].text == "Milk")`;
 const block = (text: string, name = "Shopping list", verb = "widget") => `\`\`\`${verb} ${name}\n${text}\n\`\`\`\n`;
+/** The AI changes values in a widget with its tool. */
+const change = (action: string, widget = "Shopping list") => ({ calls: [{ id: "u", name: "use_widget", input: { widget, change: [action] } }], replay: "kept" });
 /** The AI opens the guide. */
 const GUIDE = { calls: [{ id: "c", name: OPEN_TOOLS, input: { groups: ["make_widget"] } }], replay: "kept" };
 const MADE = `Your list is ready.\n${block(LIST)}`;
@@ -214,12 +216,12 @@ describe("using one", () => {
   it("lets the user say it instead, and sends only what changed", async () => {
     const t = await made();
     t.keeper.changed(t.id, JSON.stringify({ $items: items("Milk"), $draft: "Br" }));
-    const { user } = await t.say("Add eggs", `Eggs are on it.\n${block('@Set($items, @Concat($items, {text: "Eggs"}))', "Shopping list", "do")}`);
+    const { user } = await t.say("Add eggs", [change('@Set($items, @Concat($items, {text: "Eggs"}))')], "Eggs are on it.");
     expect(user).toContain('$items, a list, each with its place:\n  0: {"text":"Milk"}'); // it is on the screen, so the AI sees what is in it
     expect(user).not.toContain(WRITE_GUIDE);
     expect(JSON.parse(last(t.sent).state!)).toEqual({ $items: items("Milk", "Eggs") }); // what is being typed is left alone
     expect(store().list()[0]!.state.$draft).toBe("Br");
-    expect(t.calls).toHaveLength(2);
+    expect(t.calls).toHaveLength(3);
   });
 
   it("puts it away and brings it back with the same things in it, also after a restart", async () => {
@@ -237,7 +239,7 @@ describe("using one", () => {
   it("acts in one that is put away, without opening it", async () => {
     const t = await made();
     t.keeper.closed(`kept:${t.id}`);
-    await t.say("Put eggs on my shopping list", `Done.\n${block('@Set($items, @Concat($items, {text: "Eggs"}))', "shopping list", "do")}`);
+    await t.say("Put eggs on my shopping list", [change('@Set($items, @Concat($items, {text: "Eggs"}))', "shopping list")], "Done.");
     expect(shows(t.sent)).toEqual([]);
     expect(store().list()[0]!.state).toMatchObject({ $items: items("Eggs") });
   });
@@ -264,8 +266,9 @@ describe("using one", () => {
 
   it("tells the AI when it got a name or an action wrong", async () => {
     const t = await made();
-    const { messages } = await t.say("Tick off milk", `Ticked.\n${block("@Set($items, nope)", "Shopping list", "do")}`, "Hm.");
-    expect((messages.at(-1) as { content: string }).content).toContain("nope");
+    const { messages } = await t.say("Tick off milk", ["Ticked.", change("@Set($items, nope)")], "Hm.");
+    expect((messages.at(-1) as { results: { text: string }[] }).results[0]!.text).toContain("nope");
+    expect(t.spoken()).not.toContain("Ticked.");
     const other = await t.say("Show my recipes", "Here.\n```show Recipes\n");
     expect((other.messages.at(-1) as { content: string }).content).toContain('There is no widget called "Recipes". There is "Shopping list".');
   });

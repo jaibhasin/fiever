@@ -1,7 +1,7 @@
 /**
  * Makes sure that Fiever never loses or doubles anything in a list when it changes a widget's values.
  *
- * Where it fits: keeper.ts asks it after every `do` block, before anything is saved. An AI that writes a long list
+ * Where it fits: keeper.ts asks it whenever the AI changes values, before anything is saved. An AI that writes a long list
  * again in a better order easily forgets an item or writes one twice, and nobody would notice until it is needed.
  *
  *   before  [milk, eggs, tea]

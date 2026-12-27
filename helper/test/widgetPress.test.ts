@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { ControlStep } from "../vendor/widget-language.mjs";
 import { Live } from "../src/widgets/program.ts";
 import type { State } from "../src/widgets/program.ts";
-import { listed, readSteps } from "../src/widgets/words.ts";
+import { listed } from "../src/widgets/words.ts";
 
 /** A row of places that two sides take in turns. Every free one is called the same, as the AI often writes it. */
 const PLACES = `root = Card("Places", [row, wait])
@@ -70,19 +70,6 @@ describe("what the AI is shown", () => {
   });
 });
 
-describe("the lines of a press block", () => {
-  it.each<[string, ControlStep]>([
-    ["Add", { control: "Add" }],
-    ['"Add"', { control: "Add" }],
-    ["#rows.2:1", { control: "#rows.2:1" }],
-    ["=", { control: "=" }],
-    ['Add a task = "Buy = milk"', { control: "Add a task", value: "Buy = milk" }],
-    ['"Next line" = It rained.', { control: "Next line", value: "It rained." }],
-    ["Length = 7", { control: "Length", value: 7 }],
-    ["Finished = true", { control: "Finished", value: true }],
-  ])("%s", (line, step) => expect(readSteps(`\n${line}\n`)).toEqual([step]));
-});
-
 describe("using it", () => {
   const now = { $taken: ["me", "", ""], $turn: "fiever" };
 
@@ -139,7 +126,7 @@ b = Box([1, 1, 1], [2, 0, 0], "steel", {name: "right"}, @Set($n, 2))`;
   });
 
   it("wants something to do", async () => {
-    await expect(use(PLACES, now)).rejects.toThrow(/nothing in the block/);
+    await expect(use(PLACES, now)).rejects.toThrow(/nothing to do/);
   });
 
   it("refuses a press that the widget's own rule ignores", async () => {
