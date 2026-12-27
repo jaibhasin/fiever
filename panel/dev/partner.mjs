@@ -80,12 +80,12 @@ async function open(name, program, state = {}) {
       input instanceof Error ? reject(input) : resolve(input);
     },
     isFree: () => until("the widget to be the user's again", async () => !keeper.partner.isThinking(id) && !(await inside.evaluate(() => document.body.classList.contains("locked")))),
-    /** The user says something, and the AI answers with a press block. `lines` gets what the AI was told. */
-    async says(words, lines) {
+    /** The user says something, and the AI uses its tool. `steps` gets what the AI was told. */
+    async says(words, steps) {
       const { text, told } = await keeper.note(words);
       const reply = keeper.answer(told);
-      reply.take({ verb: "press", name, text: lines(text), done: true });
-      assert.deepEqual(await reply.settle(true), []);
+      const { ok, text: heard } = await reply.use({ widget: name, steps: steps(text) });
+      assert.ok(ok, heard);
       await toPage;
     },
     async shot(file) {
@@ -168,7 +168,7 @@ const tests = {
     await list.says("Delete the second milk.", (told) => {
       const crosses = [...told.matchAll(/"✕" \(button\) next to "(\w[^"]*)": (#\S+)/g)];
       assert.deepEqual(crosses.map(([, words]) => words), ["Milk", "Call Mom", "Milk", "Eggs"]);
-      return crosses[2][2];
+      return [{ press: crosses[2][2] }];
     });
     assert.deepEqual(list.state().$todos.map(({ id }) => id), [1, 2, 4]);
     await list.until("the page to show it", async () => (await list.text()).includes("3 left"));
@@ -177,7 +177,9 @@ const tests = {
   },
   async "a form"() {
     const form = await open("Book a table", FORM);
-    await form.says("Book a table for five on Saturday. I'm Asha, asha@example.com.", () => 'Name = "Asha"\nEmail = "asha@example.com"\nday = "Saturday"\nPeople = 5\nBook');
+    await form.says("Book a table for five on Saturday. I'm Asha, asha@example.com.", () => [
+      { fill: [{ control: "Name", value: "Asha" }, { control: "Email", value: "asha@example.com" }, { control: "day", value: "Saturday" }, { control: "People", value: 5 }], press: "Book" },
+    ]);
     await form.until("the page to show it", async () => (await form.text()).includes("Booked: Saturday for 5"));
     await form.shot("form");
     await form.end();
