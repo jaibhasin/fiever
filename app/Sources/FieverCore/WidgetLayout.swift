@@ -281,6 +281,11 @@ public struct WidgetSplitter: Sendable {
     return collapseToSingle(including: nil)
   }
 
+  /// Called when the user closes a slot window, so a later fallback replays into it instead of reusing it.
+  public mutating func slotClosed(_ slot: Int) {
+    openSlots.remove(slot)
+  }
+
   // MARK: - Private helpers
 
   private mutating func handleRoot(_ trimmed: String) -> [WidgetUpdate] {

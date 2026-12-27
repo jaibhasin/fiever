@@ -112,6 +112,18 @@ import Testing
   #expect(splitter.activeSlotCount == 1)
 }
 
+@Test func fallbackReplaysIntoSlotZeroWhenUserClosedIt() {
+  var splitter = WidgetSplitter()
+  _ = splitter.ingest("root = Stack([a, b])")
+  _ = splitter.ingest(#"a = Card("Top", [])"#)
+  splitter.slotClosed(0)
+  let updates = splitter.ingest(#"b = Fact("Score", "98", "pts")"#)
+  #expect(updates == [
+    .openSlot(0, root: "root = Stack([a, b])", replay: [#"a = Card("Top", [])"#]),
+    .draw(slot: 0, code: #"b = Fact("Score", "98", "pts")"#),
+  ])
+}
+
 @Test func newSingleRootClosesPreviousExtraSlots() {
   var splitter = WidgetSplitter()
   _ = splitter.ingest("root = Stack([a, b])")

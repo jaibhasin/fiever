@@ -305,6 +305,7 @@ final class DrawingPanel {
 
   private func slotClosed(_ slot: Int) {
     activeSlots.remove(slot)
+    splitter.slotClosed(slot)
     if !windows.contains(where: \.isVisible) {
       onClosed()
     }
