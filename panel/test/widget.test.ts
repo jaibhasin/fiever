@@ -80,6 +80,22 @@ describe("the page of a widget", () => {
     expect(lit).toEqual(["Oats"]);
   });
 
+  it("lights up what is new when Fiever wrote the widget anew", async () => {
+    const lit: string[] = [];
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const two = 'root = Card("Trip", [a, b])\na = Text("Tent")\nb = Text("Rope")';
+    const three = `${two.replace("[a, b]", "[a, b, c]")}\nc = Text("Lamp")`;
+    api.show(two, null, false);
+    await drawn();
+    Element.prototype.animate = function (this: Element) { lit.push(this.textContent!); return {} as Animation; } as typeof Element.prototype.animate;
+    api.show(three.slice(0, -3), "{}", true); // still arriving
+    api.show(three, "{}", true);
+    expect(lit).toEqual([]);
+    api.show(three, null, false);
+    await drawn();
+    expect(lit).toEqual(["Lamp"]);
+  });
+
   it("never tells the app what the app has just told it, so opening a widget can't empty it", async () => {
     api.show(LIST, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
     vi.advanceTimersByTime(1000);
