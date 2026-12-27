@@ -52,6 +52,7 @@ import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
 import { walkthroughAbilities } from "./abilities/walkthrough.ts";
 import { createOpenMeteo } from "./weather/openMeteo.ts";
+import { writeAnnouncement } from "./widgets/announce.ts";
 import { WidgetKeeper } from "./widgets/keeper.ts";
 import { WidgetStore } from "./widgets/store.ts";
 
@@ -278,6 +279,12 @@ const runner = new TurnRunner({
   // The same model as the answer, so it needs no other key.
   opening: (ask, signal) =>
     writeOpening(
+      createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
+      ask,
+      signal,
+    ),
+  announce: (ask, signal) =>
+    writeAnnouncement(
       createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
       ask,
       signal,

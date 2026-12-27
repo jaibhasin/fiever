@@ -100,9 +100,9 @@ export class WidgetKeeper {
 
   /**
    * What the AI should know, for one question. Only the `told` ones can it change, because it can't change lines that
-   * it doesn't know.
+   * it doesn't know. `now` is only what is in those, without their programs.
    */
-  async note(question: string): Promise<{ text: string; told: Told }> {
+  async note(question: string): Promise<{ text: string; told: Told; now?: string }> {
     const all = this.store.list();
     if (all.length === 0) return { text: "", told: new Map() };
     const open = all.filter(({ id }) => this.open.has(id));
@@ -116,7 +116,8 @@ export class WidgetKeeper {
       ...inFull.map((widget) => describe(widget, told.get(widget.id)!.look())),
       ACT_GUIDE,
     ];
-    return { text: `[${parts.join("\n")}]\n\n`, told };
+    const now = inFull.map(({ id, name }) => `"${name}". ${inIt(told.get(id)!.look())}`).join("\n");
+    return { text: `[${parts.join("\n")}]\n\n`, told, now };
   }
 
   /** One answer of the AI, which may hold blocks for widgets. */
@@ -291,21 +292,22 @@ export class WidgetAnswer {
 
   /**
    * The AI calls the tool use_widget. It waits for what was written before, and is all or nothing. `text` is what the AI
-   * hears: what is in the widget then, or why nothing has changed.
+   * hears: what is in the widget then, or why nothing has changed. `seen`: the user has it on the screen.
    */
-  use(input: unknown): Promise<{ ok: boolean; text: string }> {
+  use(input: unknown): Promise<{ ok: boolean; text: string; seen: boolean }> {
     const result = this.work.then(async () => {
       try {
-        return { ok: true, text: `Done. ${await this.act(input)}` };
+        const { id, text } = await this.act(input);
+        return { ok: true, text: `Done. ${text}`, seen: this.keeper.isOpen(id) };
       } catch (error) {
-        return { ok: false, text: `Not done, and nothing has changed: ${error instanceof Error ? error.message : String(error)}` };
+        return { ok: false, seen: false, text: `Not done, and nothing has changed: ${error instanceof Error ? error.message : String(error)}` };
       }
     });
     this.work = result.then(() => {});
     return result;
   }
 
-  private async act(input: unknown): Promise<string> {
+  private async act(input: unknown): Promise<{ id: string; text: string }> {
     const { data } = UseInput.safeParse(input);
     if (!data) throw new Error("Wrong input. Give the name of the widget, and steps or change.");
     const widget = this.store.find(data.widget) ?? this.keeper.onlyOpen;
@@ -327,7 +329,7 @@ export class WidgetAnswer {
     }
     // Not waited for: the answer goes on while Fiever thinks about the widget.
     void (asked ? partner?.asked(widget.id, asked) : partner?.check(widget.id));
-    return inIt(live.look());
+    return { id: widget.id, text: inIt(live.look()) };
   }
 
   private unknown(name: string): void {
