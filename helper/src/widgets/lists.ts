@@ -30,8 +30,8 @@ interface Difference {
 export function listProblems(before: State, after: State, action: string): string[] {
   const found: Difference = { lost: [], added: [] };
   const steps = stepsOf(action);
-  const means = (name: string, word: RegExp) => word.test(steps.get(name.split(".")[0]!) ?? "");
-  for (const [name, value] of Object.entries(before)) compare(name, value, after[name], found, means(name, EDITS));
+  const means = (name: string, word: RegExp) => word.test((steps.get(name.split(".")[0]!) ?? []).join("\n"));
+  for (const [name, value] of Object.entries(before)) compare(name, value, after[name], found, changeIn(name, value, after[name], steps.get(name) ?? []));
   return [
     ...notMoved(found).filter(({ name }) => !means(name, TAKES_OUT)).map(({ name, item }) => `${name} would lose ${short(item)}.`),
     // The same number twice in a list of results is fine when it was added on purpose. The same id never is.
@@ -57,7 +57,7 @@ export function goneAfter(before: State, after: State, saved: State): { name: st
   const found: Difference = { lost: [], added: [] };
   for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
     const [had, has] = [before, after].map((start) => (name in start && name in saved ? saved[name] : start[name]));
-    compare(name, had ?? [], has, found, false);
+    compare(name, had ?? [], has, found, "others");
   }
   const lost = notMoved(found).filter(({ item }) => !isBlank(item));
   return [...new Set(lost.map(({ name }) => name))].map((name) => ({ name, items: shortList(lost.filter((one) => one.name === name).map(({ item }) => item)) }));
@@ -83,8 +83,31 @@ export function neverShown(before: State, after: State, saved: State): { name: s
 /** Written like this, the AI means to take something out: a filter, an empty list, back to the start. */
 const TAKES_OUT = /@Filter\(|@Reset\(|,\s*\[\s*\]\s*\)/;
 const ADDS = /@Concat\(/;
-/** This one takes an item that is there and changes it. */
-const EDITS = /@(?:Each|Merge|Replace)\(/;
+
+/** What the steps for a list do to the things in it: change just some, do the same to all, or put others there. */
+type Change = "some" | "all" | "others";
+
+function changeIn(name: string, before: Json, after: Json, steps: string[]): Change {
+  const isIn = (code: string) => code.split(name).slice(1).some((rest) => !/^\w/.test(rest));
+  if (steps.length === 0 || !steps.every((step) => isIn(step.replace(name, "")))) return "others"; // the first is the one it sets
+  if (steps.some((step) => /@Replace\(\s*(?:\$|@Replace\()/.test(step))) return "some";
+  if (!steps.some((step) => leavesSome(step, isIn))) return steps.every((step) => step.includes("@Each(")) ? "all" : "others";
+  // It could have left some as they were, and didn't.
+  const found: Difference = { lost: [], added: [] };
+  compare(name, before, after, found, "all");
+  const isAll = Array.isArray(before) && before.length > 1 && found.lost.filter((one) => one.name === name).length === before.length;
+  return isAll ? "all" : "some";
+}
+
+/** `@Each($list, "x", x.id == 1 ? @Merge(x, {...}) : x)`: one side of a condition is the thing as it is, or `$list[i]`. */
+function leavesSome(step: string, isIn: (code: string) => boolean): boolean {
+  return [...step.matchAll(/,\s*"(\w+)"\s*,/g)].some(({ index, 1: letter }) => {
+    const [source, rest] = [step.slice(step.lastIndexOf("@Each(", index), index), step.slice(index)];
+    const asItIs = `(?:${letter}|\\$[\\w.]+\\[${letter}\\])\\s*`;
+    const side = new RegExp(`\\?\\s*${asItIs}:|:\\s*${asItIs}\\)`).exec(rest)?.[0];
+    return side !== undefined && isIn(source + side);
+  });
+}
 
 /** The words of a thing, by name. A plain text is its own only word. */
 const wordsOf = (item: Json) => (isObject(item) ? Object.entries(item) : [["", item] as const]).filter(([key, value]) => key !== "id" && typeof value === "string" && value !== "");
@@ -102,9 +125,9 @@ function isStill(before: Json, after: Json, list: Json[] = [before]): boolean {
   return (own.length > 0 ? own : had).every(([key, value]) => has.get(key) === value);
 }
 
-function compare(name: string, before: Json, after: Json, found: Difference, isEdit: boolean): void {
+function compare(name: string, before: Json, after: Json, found: Difference, change: Change): void {
   if (isObject(before) && isObject(after)) {
-    for (const [key, value] of Object.entries(before)) compare(`${name}.${key}`, value, after[key], found, isEdit);
+    for (const [key, value] of Object.entries(before)) compare(`${name}.${key}`, value, after[key], found, change);
     return;
   }
   if (!Array.isArray(before)) return;
@@ -124,26 +147,26 @@ function compare(name: string, before: Json, after: Json, found: Difference, isE
   // be that thing still, unless the AI changed just that one.
   for (const [i, item] of gone) {
     const id = idOf(item);
-    const canBe = (other: Json) => isEdit || isStill(item, other, before);
+    const canBe = (other: Json) => change === "some" || (change === "all" && wordsOf(item).length === 0) || isStill(item, other, before);
     const changed = id !== undefined ? takeOne((other) => idOf(other) === id && canBe(other)) : now.length === before.length && left.has(i) && canBe(left.get(i)) ? { item: left.get(i) } : undefined;
     if (!changed) {
       found.lost.push({ name, item });
       continue;
     }
     if (id === undefined) left.delete(i);
-    compare(name, item, changed.item, found, isEdit); // a thing can have a list of its own
+    compare(name, item, changed.item, found, change); // a thing can have a list of its own
   }
   const had = new Set(before.map((item) => idOf(item) ?? text(item)));
   for (const item of left.values()) found.added.push({ name, item, isDouble: had.has(idOf(item) ?? text(item)) });
 }
 
 /** For each `$name`, the steps of an action that set it. */
-function stepsOf(action: string): Map<string, string> {
-  const steps = new Map<string, string>();
+function stepsOf(action: string): Map<string, string[]> {
+  const steps = new Map<string, string[]>();
   const starts = [...action.matchAll(/@(?:Set|Reset)\(\s*(\$\w+)/g)];
   starts.forEach((start, i) => {
     const name = start[1]!;
-    steps.set(name, `${steps.get(name) ?? ""}\n${action.slice(start.index, starts[i + 1]?.index)}`);
+    steps.set(name, [...(steps.get(name) ?? []), action.slice(start.index, starts[i + 1]?.index)]);
   });
   return steps;
 }

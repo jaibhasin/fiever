@@ -221,6 +221,16 @@ describe("a list that has things in it", () => {
     expect(t.items().map(({ text }) => text)).toEqual(["Shoes", "Sunglasses", "Milk", "Eggs"]);
   });
 
+  it.each([
+    ["renamed all at once", '@Set($items, @Each($items, "x", @Merge(x, {text: "Milk"})))'],
+    ["replaced by others that are made from a list", '@Set($items, @Each(["Milk", "Eggs"], "x", {id: 1, text: x, done: false}))'],
+  ])("isn't %s", async (_, action) => {
+    const t = setup();
+    await t.say("Make me a to-do list with milk and eggs", [use({ change: [action] })], "That didn't work.");
+    expect(t.heard()).toContain('$items would lose {"id":1,"text":"Shoes","done":true}.');
+    expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+  });
+
   it("still lets one be renamed, and all of them be ticked in a list that is written out", async () => {
     const t = setup();
     await t.say("Call the shoes boots", [use({ change: ['@Set($items, @Each($items, "x", x.id == 1 ? @Merge(x, {text: "Boots"}) : x))'] })], "Done.");

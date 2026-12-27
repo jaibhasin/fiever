@@ -54,3 +54,38 @@ it("looks at the steps of each list by themselves", () => {
   const action = '@Set($a, @Filter($a, "", "!=", "x"))\n@Set($b, ["q"])';
   expect(listProblems({ $a: ["x"], $b: ["p", "q"] }, { $a: [], $b: ["q"] }, action)).toEqual(['$b would lose "p".']);
 });
+
+const named = (...texts: string[]) => texts.map((text, i) => ({ id: i + 1, text }));
+const all = (text: string) => items.map((item) => ({ ...item, text }));
+const LOST = ["Milk", "Eggs", "Tea"].map((text, i) => `$l would lose {"id":${i + 1},"text":"${text}"}.`);
+
+it.each([
+  ["every item is renamed", all("Bread"), '@Set($l, @Each($l, "x", @Merge(x, {text: "Bread"})))'],
+  ["every item is renamed under a condition", all("Bread"), '@Set($l, @Each($l, "x", x.id > 0 ? @Merge(x, {text: "Bread"}) : x))'],
+  ["other items are made from a list", named("Bread", "Ham", "Jam"), '@Set($l, @Each(["Bread", "Ham", "Jam"], "x", {id: 1, text: x, done: false}))'],
+  ["other items are made by place", named("Bread", "Ham", "Jam"), '@Set($l, @Each(@Range(3), "i", {id: i + 1, text: i == 0 ? "Bread" : i == 1 ? "Ham" : "Jam"}))'],
+  ["other items are made from a list, under a condition", named("Bread", "Ham", "Jam"), '@Set($l, @Each(["Bread", "Ham", "Jam"], "x", x == "" ? {id: 0, text: "?"} : {id: 1, text: x}))'],
+  ["one is renamed first, and then others are put in", named("Bread", "Ham", "Jam"), '@Set($l, @Replace($l, 0, @Merge($l[0], {text: "Bread"})))\n@Set($l, [...])'],
+])("stops it when %s", (_, after, action) => {
+  expect(listProblems({ $l: items }, { $l: after }, action)).toEqual(expect.arrayContaining(LOST));
+});
+
+it("stops others that are put into a list of a group", () => {
+  expect(listProblems({ $g: { x: [1, 2] } }, { $g: { x: [5, 6] } }, "@Set($g, @Merge($g, {x: [5, 6]}))")).toEqual(["$g.x would lose 1.", "$g.x would lose 2."]);
+  expect(listProblems({ $g: { x: ["a", "b"] } }, { $g: { x: ["c", "d"] } }, '@Set($g, @Merge($g, {x: ["c", "d"]}))')).toEqual(['$g.x would lose "a".', '$g.x would lose "b".']);
+});
+
+it.each([
+  ["one renamed by its id", { $l: items }, { $l: [{ ...milk, text: "Oat milk" }, eggs, tea] }, '@Set($l, @Each($l, "x", x.id == 1 ? @Merge(x, {text: "Oat milk"}) : x))'],
+  ["one renamed, with the others first", { $l: items }, { $l: [{ ...milk, text: "Oat milk" }, eggs, tea] }, '@Set($l, @Each($l, "x", x.id != 1 ? x : @Merge(x, {text: "Oat milk"})))'],
+  ["one renamed by its place", { $l: items }, { $l: [milk, { ...eggs, text: "Six eggs" }, tea] }, '@Set($l, @Each(@Range(@Count($l)), "i", i == 1 ? @Merge($l[i], {text: "Six eggs"}) : $l[i]))'],
+  ["the only one renamed", { $l: [milk] }, { $l: [{ ...milk, text: "Oat milk" }] }, '@Set($l, @Each($l, "x", x.id == 1 ? @Merge(x, {text: "Oat milk"}) : x))'],
+  ["both renamed, each by its place", { $l: ["a", "b"] }, { $l: ["c", "d"] }, '@Set($l, @Replace(@Replace($l, 0, "c"), 1, "d"))'],
+  ["one renamed and one added", { $l: [milk, eggs] }, { $l: [{ ...milk, text: "Oat milk" }, eggs, tea] }, '@Set($l, @Concat(@Each($l, "x", x.id == 1 ? @Merge(x, {text: "Oat milk"}) : x), {id: 3, text: "Tea"}))'],
+  ["all ticked", { $l: items }, { $l: items.map((item) => ({ ...item, done: true })) }, '@Set($l, @Each($l, "x", @Merge(x, {done: true})))'],
+  ["all put in another category", { $l: sorted }, { $l: sorted.map((item) => ({ ...item, kind: "Shop" })) }, '@Set($l, @Each($l, "x", @Merge(x, {kind: "Shop"})))'],
+  ["all numbers one higher", { $l: [1, 5] }, { $l: [2, 6] }, '@Set($l, @Each($l, "x", x + 1))'],
+  ["all amounts set back", { $l: [{ amount: 5 }, { amount: 7 }] }, { $l: [{ amount: 0 }, { amount: 0 }] }, '@Set($l, @Each($l, "x", @Merge(x, {amount: 0})))'],
+])("lets through %s", (_, before, after, action) => {
+  expect(listProblems(before, after, action)).toEqual([]);
+});
