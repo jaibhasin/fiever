@@ -88,12 +88,14 @@ widget's window takes the keys when you click into a field, and only then. Escap
 gives them back. The app you were in stays the active one all the time.
 
 **Voice.** Hold the keys and say it. The AI uses the widget as you would, with the name of a button or a 3D part, or a
-value for a field:
+value for a field. It does that with a tool:
 
-    ```press To-do
-    Add a task = "Buy milk"
-    Add
-    ```
+    use_widget({ widget: "To-do", steps: [{ fill: [{ control: "Add a task", value: "Buy milk" }], press: "Add" }] })
+
+**First the change, then the words.** The tool answers with what is in the widget now, or why nothing has changed. While
+the AI can use it, everything it writes in one step waits until that step is over. If the change worked, you hear it. If
+it didn't, those words are dropped and the AI tells you so. The price is that the first word comes a little later while a
+widget is open.
 
 The renderer lists what can be used now, and the AI sees each one with the words next to it. When several have the
 same name, it gets an id for each, and picks by those words:
@@ -108,12 +110,10 @@ a running clock doesn't count as a change, but then the words on a control and n
 When nothing on the page can do it, such as another order, it changes the values with an action in the
 program's own words:
 
-    ```do To-do
-    @Set($todos, @Each([2, 0, 1], "i", $todos[i]))
-    ```
+    use_widget({ widget: "To-do", change: ['@Set($todos, @Each([2, 0, 1], "i", $todos[i]))'] })
 
-The helper runs both on what is saved, so they also work while the widget is hidden. A block counts as a whole
-or not at all: the lines of a `press` are one `use([...])` of the renderer, and when it refuses, the AI gets its words
+The helper runs both on what is saved, so they also work while the widget is hidden. A call counts as a whole
+or not at all: its steps are one `use([...])` of the renderer, and when it refuses, the AI gets its words
 as they are. When it is Fiever's turn, filling in a field and pressing belong in one go.
 
 **Hiding.** ✕ or "hide it" closes the window. The program and the state stay. "Show me my to-do list" opens it
@@ -135,14 +135,15 @@ The widget is the board and the referee, and Fiever uses it like you do.
  the AI gets this one program, its values, and what can be used now     low effort, no conversation
         │
         ▼
- press / do ──▶ the widget's own rules ──▶ allowed: the widget goes on, and it is yours again
+ steps / change ──▶ the widget's own rules ──▶ allowed: the widget goes on, and it is yours again
                         └── not allowed: nothing has changed, and the AI hears why (twice at most)
 ```
 
 - **Its turn and help are different.** In its turn Fiever can only press, so it can't get round the rules, and
   its presses stop counting when the turn is over. For help it may also change values, if no control can do it.
-- **Lists stay whole.** After a `do`, the helper compares every list with how it was. If something would be gone or
-  there twice, nothing is changed (`lists.ts`).
+- **Lists stay whole.** After a `change`, the helper compares every list with how it was. If something would be gone or
+  there twice, nothing is changed (`lists.ts`). And when the AI writes a widget again with new things in a list that has
+  saved ones, the old widget stays as it was: the AI hears it, and adds them or makes a separate widget.
 - **It is quiet.** This is no turn of the conversation, so it can't cut off Fiever's voice or your question. Words
   only come when they were asked for, and wait until nobody is talking.
 - **Nothing gets stuck.** Hide the widget and Fiever's move is in it when it comes back. After a restart, Fiever
@@ -170,7 +171,7 @@ with which the program asks.
 | `helper/src/widgets/keeper.ts` | puts it together for one answer: write, show, check, act |
 | `helper/src/widgets/partner.ts` | Fiever takes part: from the widget's question to a press |
 | `helper/src/widgets/lists.ts` | notices when a list would lose or double something |
-| `helper/src/widgets/words.ts` | how a widget is described to the AI, and what the lines of a `press` block mean |
+| `helper/src/widgets/words.ts` | how a widget is described to the AI, and what it does in one with a tool |
 | `helper/src/widgets/guide.ts` | what the AI is told |
 | `helper/dev/widgets/` | eight answers written by hand, to test with. The app never sees them |
 | `helper/vendor/widget-language.mjs` | the renderer's language without its drawing code |
