@@ -125,6 +125,8 @@ const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tel
  */
 const SAID_SO = "The user reads what an assistant said to them. Does it say that the assistant has changed something in a list or another widget of theirs, or is changing it right now? A question, an offer, advice, or how things stand is no change. Answer only YES or NO.";
 const DO_IT = `[You didn't call ${USE_TOOL.name}, so this answer has changed nothing in a widget. Compare what you said with what is in it now. If it is like that already, or you only said how things stand, answer only: OK. If you said that you changed something and it isn't so, do just that now with ${USE_TOOL.name}, and write nothing.]`;
+/** The answer to that when all is well. It is for us, and nobody hears it. */
+const ALL_IS_WELL = /^\W*ok(?:ay)?\W*$/i;
 const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
@@ -807,10 +809,10 @@ export class TurnRunner {
       return answer.trim().toUpperCase().startsWith("YES");
     };
     const uses = (asked: ToolCalls | undefined) => asked?.calls.some(({ name }) => name === USE_TOOL.name) === true;
-    /** False if something in a widget should have changed and didn't. `wrote`: the AI also wrote words, and they wait. */
-    const lookUp = async (asked: ToolCalls, wrote: boolean) => {
+    /** False if something in a widget should have changed and didn't. `wrote`: the AI also wrote words, and they wait. `onlyAdd`: it may take nothing back. */
+    const lookUp = async (asked: ToolCalls, wrote: boolean, onlyAdd: boolean) => {
       const opened: GroupName[] = [];
-      const results = await this.runCalls(turn, asked, opened);
+      const results = await this.runCalls(turn, asked, opened, onlyAdd);
       const ok = results.every(({ failed }) => !failed);
       const last = asked.calls.findLastIndex(({ name }) => name === USE_TOOL.name);
       messages.push({ role: "tools", asked, results: results.map(({ id, text }, i) => ({ id, text: i === last ? `${text}\n${AFTER_USE(ok, wrote)}` : text })) });
@@ -915,7 +917,7 @@ export class TurnRunner {
             turn.wroteBlock = true;
             if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
           } else if ("say" in part) {
-            if (silent || afterWidget) continue; // silent: it is only putting a widget right
+            if (silent || afterWidget || (checking && ALL_IS_WELL.test(part.say))) continue; // silent: it is only putting a widget right
             if (held) held.push(part.say);
             else yield* speak([part.say]);
           } else if (turn.used.has("make_widget")) splitter.lostCode = true; // the program, not a drawing: keep it off the panel
@@ -978,6 +980,7 @@ export class TurnRunner {
         if (!uses(asked)) yield* letGo();
         if (round === MAX_ROUNDS) return;
         if (!asked) {
+          if (checking && ALL_IS_WELL.test(wrote)) return;
           if (untold && saidNow === 0 && reminders++ === 0) {
             messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: TELL_IT });
             continue;
@@ -1000,7 +1003,7 @@ export class TurnRunner {
         silent = false;
         const words = held ?? [];
         held = undefined;
-        untold = !(await lookUp(asked, words.length > 0));
+        untold = !(await lookUp(asked, words.length > 0, checking));
         if (uses(asked)) acted = true;
         if (checking && !untold && uses(asked)) return; // now it is as it said
         if (!untold) yield* speak(words);
@@ -1024,13 +1027,13 @@ export class TurnRunner {
    * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
    * groups it wants open are added to `opened`.
    */
-  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string; failed?: boolean }[]> {
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[], onlyAdd: boolean): Promise<{ id: string; text: string; failed?: boolean }[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
         if (i >= MAX_CALLS) return { id, text: "Not done: too many at once.", failed: name === USE_TOOL.name };
         if (name === USE_TOOL.name && turn.widgets) {
-          const { ok, text } = await turn.widgets.use(input);
+          const { ok, text } = await turn.widgets.use(input, onlyAdd);
           this.deps.log(`widget use ${ok ? "worked" : "failed"}`, 0);
           return { id, text, failed: !ok };
         }

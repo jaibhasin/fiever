@@ -133,6 +133,42 @@ describe("Fiever acts first, then says it", () => {
     expect(t.items()).toEqual([SHOES, SUNGLASSES]);
   });
 
+  it.each([
+    ["untick what is ticked", press("Shoes")],
+    ["untick it by its value", { change: ['@Set($items, @Each($items, "x", x.id == 1 ? @Merge(x, {done: !x.done}) : x))'] }],
+    ["take something out", { change: ['@Set($items, @Filter($items, "id", "!=", 1))'] }],
+    ["rename something", { change: ['@Set($items, @Replace($items, 0, @Merge($items[0], {text: "Boots"})))'] }],
+    ["tick one and untick another", { steps: [{ press: "Sunglasses" }, { press: "Shoes" }] }],
+  ])("doesn't %s when it only makes true what it said", async (_, input) => {
+    const t = setup();
+    await t.say("I ordered shoes", "Ticked shoes off.", "YES", [use(input)], "OK");
+    expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+    expect(t.heard()).toMatch(/^Not done.*undo/);
+    expect(t.spoken()).toEqual(["Ticked shoes off."]); // that is true, so there is nothing to add
+    expect(t.calls).toHaveLength(4);
+  });
+
+  it("says so when it would have to undo something for that", async () => {
+    const t = setup();
+    await t.say("Untick the shoes", "Unticked them.", "YES", [use(press("Shoes"))], "Sorry, the shoes are still ticked.");
+    expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+    expect(t.spoken()).toEqual(["Unticked them.", "Sorry, the shoes are still ticked."]);
+  });
+
+  it("doesn't untick a switch that is no list either", async () => {
+    const program = 'root = Card("Today", [Toggle("ran", "Went running", $ran)])\n$ran = true';
+    const t = setup({ program, state: {} });
+    await t.say("I went running", "Ticked it off.", "YES", [use(press("Went running"))], "OK");
+    expect(t.store().get(t.id)!.state).toEqual({});
+    expect(t.heard()).toMatch(/^Not done.*undo/);
+  });
+
+  it("still unticks when it is asked and does it at once", async () => {
+    const t = setup();
+    await t.say("Untick the shoes", [use(press("Shoes"))], "They're open again.");
+    expect(t.items()[0]!.done).toBe(false);
+  });
+
   it("leaves a plain question alone", async () => {
     const t = setup();
     await t.say("What's left?", "Only the sunglasses.", "NO");

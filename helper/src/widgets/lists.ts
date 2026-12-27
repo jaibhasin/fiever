@@ -50,6 +50,24 @@ function notMoved({ lost, added }: Difference): Difference["lost"] {
 }
 
 /**
+ * Would this take back anything that is there: a tick, an item, or the words of one? New things and new ticks are fine.
+ * For when nobody sees what Fiever does, so it is stricter than listProblems().
+ */
+export function undoes(before: Json, after: Json, isInList = false): boolean {
+  if (before === true) return after !== true;
+  if (Array.isArray(before)) {
+    const left = Array.isArray(after) ? [...after] : [];
+    return before.some((item) => {
+      const still = left.findIndex((other) => !undoes(item, other, true));
+      if (still >= 0) left.splice(still, 1);
+      return still < 0;
+    });
+  }
+  if (isObject(before)) return !isObject(after) || Object.entries(before).some(([key, value]) => (key === "id" && isInList ? text(after.id) !== text(value) : undoes(value, after[key], isInList)));
+  return isInList && typeof before === "string" && before !== "" && after !== before;
+}
+
+/**
  * What the user has in lists and wouldn't see any more after the AI wrote the widget again. What a list starts with is
  * only in the program as long as nobody has touched it, so a new program can drop it. `before` and `after` are as below.
  */

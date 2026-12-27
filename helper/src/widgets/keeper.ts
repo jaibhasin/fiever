@@ -19,7 +19,7 @@ import { plain } from "../note.ts";
 import type { HelperMessage } from "../protocol.ts";
 import type { WidgetBlock } from "../reply.ts";
 import { ACT_GUIDE, SHOW_GUIDE } from "./guide.ts";
-import { goneAfter, listProblems, neverShown } from "./lists.ts";
+import { goneAfter, listProblems, neverShown, undoes } from "./lists.ts";
 import { Partner } from "./partner.ts";
 import type { PartnerOptions } from "./partner.ts";
 import { act, change, CHANGED, findProblems, Live, startOf, tidy } from "./program.ts";
@@ -177,14 +177,16 @@ export class WidgetKeeper {
   /**
    * Do these things in a widget, one after the other. It is all or nothing: if one isn't allowed, nothing has changed
    * and this throws, in words for the AI. `live` is the running copy that the AI looked at, so what it means is still
-   * the same thing. Gives what a pressed button asks Fiever, if one does.
+   * the same thing. With `onlyAdd`, what would take something back isn't allowed either. Gives what a pressed button asks
+   * Fiever, if one does.
    */
-  async use(id: string, live: Live, acts: Act[], isWanted = () => true): Promise<string | undefined> {
+  async use(id: string, live: Live, acts: Act[], isWanted = () => true, onlyAdd = false): Promise<string | undefined> {
     const widget = this.store.get(id);
     if (!widget) throw new Error("The widget is gone.");
     try {
       await live.follow(widget.program, widget.state);
       const isTurn = live.waits !== undefined;
+      const before = live.state;
       let asked: string | undefined;
       for (const act of acts) {
         if ("steps" in act) asked = (await live.use(act.steps)) ?? asked;
@@ -195,6 +197,7 @@ export class WidgetKeeper {
       if (isTurn && live.waits !== undefined && acts.length > 0 && acts.every((act) => "steps" in act && act.steps.every(({ value }) => value !== undefined))) {
         throw new Error("You only filled in a field, and it is still your turn. Send it again in one go: the same value, and right after it what to press.");
       }
+      if (onlyAdd && undoes(before, live.state)) throw new Error("That would undo or remove something, and it can't be done any more in this answer. If it was as you said already, answer only: OK.");
       if (!isWanted()) return undefined;
       const newest = this.store.get(id);
       if (!newest) throw new Error("The widget is gone.");
@@ -293,12 +296,12 @@ export class WidgetAnswer {
 
   /**
    * The AI calls the tool use_widget. It waits for what was written before, and is all or nothing. `text` is what the AI
-   * hears: what is in the widget then, or why nothing has changed.
+   * hears: what is in the widget then, or why nothing has changed. `onlyAdd`: it may not take anything back.
    */
-  use(input: unknown): Promise<{ ok: boolean; text: string }> {
+  use(input: unknown, onlyAdd = false): Promise<{ ok: boolean; text: string }> {
     const result = this.work.then(async () => {
       try {
-        return { ok: true, text: `Done. ${await this.act(input)}` };
+        return { ok: true, text: `Done. ${await this.act(input, onlyAdd)}` };
       } catch (error) {
         return { ok: false, text: `Not done, and nothing has changed: ${error instanceof Error ? error.message : String(error)}` };
       }
@@ -307,7 +310,7 @@ export class WidgetAnswer {
     return result;
   }
 
-  private async act(input: unknown): Promise<string> {
+  private async act(input: unknown, onlyAdd: boolean): Promise<string> {
     const { data } = UseInput.safeParse(input);
     if (!data) throw new Error("Wrong input. Give the name of the widget, and steps or change.");
     const widget = this.store.find(data.widget) ?? this.keeper.onlyOpen;
@@ -321,7 +324,7 @@ export class WidgetAnswer {
     let asked: string | undefined;
     const before = JSON.stringify(live.state);
     try {
-      asked = await this.keeper.use(widget.id, live, acts, () => !this.over);
+      asked = await this.keeper.use(widget.id, live, acts, () => !this.over, onlyAdd);
       // A press that does nothing is refused by the page. What is set to what it is already would pass for done.
       if (!asked && JSON.stringify(live.state) === before) throw new Error("That changes nothing, because it is like that already.");
     } catch (error) {
