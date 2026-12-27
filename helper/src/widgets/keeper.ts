@@ -317,8 +317,11 @@ export class WidgetAnswer {
     const live = this.told.get(widget.id) ?? this.met.get(widget.id) ?? (await Live.start(widget.program, widget.state));
     if (!this.told.has(widget.id)) this.met.set(widget.id, live);
     let asked: string | undefined;
+    const before = JSON.stringify(live.state);
     try {
       asked = await this.keeper.use(widget.id, live, acts, () => !this.over);
+      // A press that does nothing is refused by the page. Values that are set to what they are would pass for done.
+      if (data.steps.length === 0 && JSON.stringify(live.state) === before) throw new Error("That changes nothing, because it is like that already.");
     } catch (error) {
       throw new Error(`${error instanceof Error ? error.message : String(error)}\n${inIt(live.look())}`);
     }

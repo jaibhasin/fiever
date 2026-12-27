@@ -81,7 +81,8 @@ describe("writing a widget", () => {
     expect(t.calls).toHaveLength(MAX_REPAIRS + 2);
     expect(t.spoken()).toEqual(["Your list is ready.", "Adding things doesn't work yet."]);
     expect(store().list()[0]!.problems![0]).toContain("Check adds");
-    expect((await t.say("Fix my shopping list")).user).toContain("Still wrong with it: Check adds");
+    await t.say("Fix my shopping list");
+    expect(t.calls.at(-2)!.user).toContain("Still wrong with it: Check adds");
   });
 
   it("keeps one that the user closed while it was written, without opening it again", async () => {
@@ -291,7 +292,8 @@ describe("using one", () => {
     const t = await made();
     const again = setup();
     again.keeper.changed(t.id, JSON.stringify({ $items: items("Milk") }));
-    expect((await again.say("What's missing?")).user).toContain('On the screen: "Shopping list"');
+    await again.say("What's missing?");
+    expect(again.calls.at(-2)!.user).toContain('On the screen: "Shopping list"');
   });
 
   it("is a window the app closes by itself, too", async () => {

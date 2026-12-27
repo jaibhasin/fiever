@@ -98,10 +98,33 @@ describe("Fiever acts first, then says it", () => {
     expect(t.items()[1]!.done).toBe(true);
   });
 
+  it("does what it only said it did, without another word", async () => {
+    const t = setup();
+    await t.say("I just ordered sunglasses", "Ticked it off.", "YES", [use(press("Sunglasses"))]);
+    expect(t.items()[1]!.done).toBe(true);
+    expect(t.spoken()).toEqual(["Ticked it off."]);
+  });
+
+  it("says so when that can't be done after all", async () => {
+    const t = setup();
+    await t.say("I just ordered a hat", "Ticked it off.", "YES", [use(press("Hat"))], "Sorry, there is no hat on it.");
+    expect(t.spoken()).toEqual(["Ticked it off.", "Sorry, there is no hat on it."]);
+  });
+
+  it("doesn't take it for done when nothing is different", async () => {
+    const t = setup();
+    await t.say("I ordered shoes", ["Ticked it off.", use({ change: ["@Set($items, $items)"] })], "Shoes were ticked already.");
+    expect(t.heard()).toMatch(/^Not done.*changes nothing/);
+    expect(t.spoken()).toEqual(["Shoes were ticked already."]);
+  });
+
   it("leaves a plain question alone", async () => {
     const t = setup();
-    await t.say("What's left?", "Only the sunglasses.");
-    expect(t.calls).toHaveLength(1);
+    await t.say("What's left?", "Only the sunglasses.", "NO");
+    expect(t.calls).toHaveLength(2); // whether these words say that something was changed
+    expect(t.calls[1]!.effort).toBe("low");
+    expect(JSON.stringify(t.calls[1]!.messages)).toContain("Only the sunglasses.");
+    expect(JSON.stringify(t.calls[1]!.messages)).not.toContain("What's left?"); // or it would do what was asked
     expect(t.spoken()).toEqual(["Only the sunglasses."]);
     expect(t.items()).toEqual([SHOES, SUNGLASSES]);
   });
@@ -120,9 +143,10 @@ describe("Fiever acts first, then says it", () => {
 
   it("has the tool only when it knows what is in a widget", async () => {
     const t = setup();
-    const offers = () => JSON.stringify(t.calls.at(-1)!.messages).includes('"use_widget"');
+    const offers = () => JSON.stringify(t.calls[0]!.messages).includes('"use_widget"');
     await t.say("What's left?", "Sunglasses.");
     expect(offers()).toBe(true);
+    t.calls.length = 0;
     t.keeper.closed(`kept:${t.id}`);
     await t.say("Why is the sky blue?", "Because.");
     expect(offers()).toBe(false);

@@ -119,6 +119,12 @@ const AFTER_USE = (ok: boolean, wrote: boolean) =>
     ? wrote ? "The user hears what you wrote with this now, so don't say it again. Go on only if there is more to do or to say." : "Now tell the user in one short sentence."
     : `${wrote ? "The user hasn't heard what you wrote with this. " : ""}Put it right, and then don't mention that it failed at first. If you can't, tell the user in one short sentence what didn't work.`;
 const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tell them in one short sentence.]";
+/**
+ * A small model sometimes says that it did something in a widget, and does nothing. Whether it said so is asked apart from
+ * the conversation, about these words only: with the user's wish before it, it would do that instead of judging.
+ */
+const SAID_SO = "The user reads what an assistant said to them. Does it say that the assistant has changed something in a list or another widget of theirs, or is changing it right now? A question, an offer, advice, or how things stand is no change. Answer only YES or NO.";
+const DO_IT = `[You didn't call ${USE_TOOL.name}, so what you said isn't true: nothing in a widget has changed. Do what you said now with ${USE_TOOL.name}, and write nothing.]`;
 const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
@@ -783,6 +789,23 @@ export class TurnRunner {
         tooLate: new ServiceError(service, "unavailable"),
       });
     const finalAbility = (name: string) => abilities.some((ability) => ability.name === name && ability.final === true);
+    /** Do these words say that something in a widget was changed? The user has heard them, so an error here is no news. */
+    const saidSo = async (words: string): Promise<boolean> => {
+      let answer = "";
+      try {
+        const pieces = withTimeLimit({
+          open: (signal, alive) => model.stream({ system: SAID_SO, messages: [{ role: "user", content: words }], effort: "low", signal, onActivity: alive }),
+          signal: turn.stop.signal,
+          firstMs: FIRST_TEXT_MS,
+          gapMs: TEXT_GAP_MS,
+          tooLate: new ServiceError(service, "unavailable"),
+        });
+        for await (const piece of pieces) if (typeof piece === "string") answer += piece;
+      } catch {
+        turn.stop.signal.throwIfAborted();
+      }
+      return answer.trim().toUpperCase().startsWith("YES");
+    };
     const uses = (asked: ToolCalls | undefined) => asked?.calls.some(({ name }) => name === USE_TOOL.name) === true;
     /** False if something in a widget should have changed and didn't. `wrote`: the AI also wrote words, and they wait. */
     const lookUp = async (asked: ToolCalls, wrote: boolean) => {
@@ -861,6 +884,8 @@ export class TurnRunner {
       // The same while it can act in a widget. That it wants to is only known at the end of a step, and "Done" may
       // only be heard when it is. If it failed, the words are dropped.
       let waits = false;
+      let acted = false; // it used the tool or wrote a block, so its words can be true
+      let checking = false; // it only said so, and has to do it now
       let untold = false; // it failed, and the user doesn't know yet
       let afterWidget = false;
       const spoken = new Set<string>();
@@ -886,6 +911,7 @@ export class TurnRunner {
             widgets?.take(part.block);
             if (!part.block.done) continue;
             blocks++;
+            acted = true;
             turn.wroteBlock = true;
             if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
           } else if ("say" in part) {
@@ -960,6 +986,11 @@ export class TurnRunner {
             messages.push({ role: "assistant", content: wrote.trim() }, { role: "user", content: SAY_IT });
             continue;
           }
+          if (waits && !acted && said > 0 && round + 1 < MAX_ROUNDS && (await saidSo([...spoken].join(" ")))) {
+            acted = checking = silent = justUsed = true;
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: DO_IT });
+            continue;
+          }
           // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.
           if (reminded || !wrote.trim() || !owesStep()) return;
           reminded = true;
@@ -970,6 +1001,8 @@ export class TurnRunner {
         const words = held ?? [];
         held = undefined;
         untold = !(await lookUp(asked, words.length > 0));
+        if (uses(asked)) acted = true;
+        if (checking && !untold && uses(asked)) return; // now it is as it said
         if (!untold) yield* speak(words);
         // Nothing was looked up yet, so the model still has all its rounds.
         if (onlyOpens && openings++ < MAX_OPENINGS) round--;
