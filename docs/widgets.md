@@ -94,8 +94,12 @@ value for a field. It does that with a tool:
 
 **First the change, then the words.** The tool answers with what is in the widget now, or why nothing has changed. While
 the AI can use it, everything it writes in one step waits until that step is over. If the change worked, you hear it. If
-it didn't, those words are dropped and the AI tells you so. The price is that the first word comes a little later while a
-widget is open.
+it didn't, those words are dropped and the AI tells you so. The price is that the first word comes a little later when
+something is changed.
+
+A small model sometimes says "Added a hat" and doesn't use the tool at all. So when an answer changed nothing while the
+tool was there, a very short second request sees only Fiever's own words: do they say that something was changed? If so,
+the AI has to do it now, in silence, or say that it can't.
 
 The renderer lists what can be used now, and the AI sees each one with the words next to it. When several have the
 same name, it gets an id for each, and picks by those words:
