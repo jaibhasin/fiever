@@ -76,7 +76,7 @@ import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
 import { SentenceSplitter } from "./sentences.ts";
 import { USE_TOOL } from "./widgets/guide.ts";
-import type { WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
+import type { Told, WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
 const FIRST_TEXT_MS = 60_000;
@@ -729,7 +729,8 @@ export class TurnRunner {
     const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
     const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question);
     turn.stop.signal.throwIfAborted();
-    const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Map()));
+    const told: Told = known?.told ?? new Map();
+    const widgets = (turn.widgets = this.deps.widgets?.answer(told));
     const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
     if (turn.walk) {
       messages.push({ role: "user", content: turn.question, images });
@@ -807,6 +808,13 @@ export class TurnRunner {
         turn.stop.signal.throwIfAborted();
       }
       return answer.trim().toUpperCase().startsWith("YES");
+    };
+    /** It brought up a widget that it knew only by name. Before it does something in it, it has to see what is in it. */
+    const meet = async (): Promise<string> => {
+      const now = await this.deps.widgets?.note(turn.question);
+      if (!now || [...now.told.keys()].every((id) => told.has(id))) return "";
+      now.told.forEach((live, id) => told.set(id, live));
+      return now.text;
     };
     const uses = (asked: ToolCalls | undefined) => asked?.calls.some(({ name }) => name === USE_TOOL.name) === true;
     /** False if something in a widget should have changed and didn't. `wrote`: the AI also wrote words, and they wait. `onlyAdd`: it may take nothing back. */
@@ -886,7 +894,8 @@ export class TurnRunner {
       // The same while it can act in a widget. That it wants to is only known at the end of a step, and "Done" may
       // only be heard when it is. If it failed, the words are dropped.
       let waits = false;
-      let acted = false; // it used the tool or wrote a block, so its words can be true
+      let acted = false; // it used the tool, or wrote or deleted a widget, so its words can be true
+      let showed = false; // it brought one up, which changes nothing in it
       let checking = false; // it only said so, and has to do it now
       let untold = false; // it failed, and the user doesn't know yet
       let afterWidget = false;
@@ -913,7 +922,8 @@ export class TurnRunner {
             widgets?.take(part.block);
             if (!part.block.done) continue;
             blocks++;
-            acted = true;
+            if (part.block.verb === "widget" || part.block.verb === "delete") acted = true;
+            if (part.block.verb === "show") showed = true;
             turn.wroteBlock = true;
             if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
           } else if ("say" in part) {
@@ -989,9 +999,10 @@ export class TurnRunner {
             messages.push({ role: "assistant", content: wrote.trim() }, { role: "user", content: SAY_IT });
             continue;
           }
-          if (waits && !acted && said > 0 && round + 1 < MAX_ROUNDS && (await saidSo([...spoken].join(" ")))) {
+          if ((waits || (showed && !areOff(round))) && !acted && said > 0 && round + 1 < MAX_ROUNDS && (await saidSo([...spoken].join(" ")))) {
             acted = checking = silent = justUsed = true;
-            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: DO_IT });
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: `${showed ? await meet() : ""}${DO_IT}` });
+            if (!canUse) open([], [USE_TOOL]);
             continue;
           }
           // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.

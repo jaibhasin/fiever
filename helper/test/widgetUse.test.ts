@@ -169,6 +169,48 @@ describe("Fiever acts first, then says it", () => {
     expect(t.items()[0]!.done).toBe(false);
   });
 
+  describe("when it only brought the widget up and said that it changed it", () => {
+    const MILK = use({ steps: [{ fill: [{ control: "New task", value: "Milk" }], press: "Add" }] });
+    const texts = (t: ReturnType<typeof setup>) => t.items().map(({ text }) => text);
+
+    it.each([
+      ["a show block", block("show", "")],
+      ["a show block with the new list in it", block("show", LIST.replace("}]\n", '}, {id: 3, text: "Milk", done: false}]\n'))],
+      ["a hide block", block("hide", "")],
+    ])("does it after %s", async (_, written) => {
+      const t = setup();
+      await t.say("Add milk", `Added milk.\n${written}`, "YES", [MILK]);
+      expect(texts(t)).toEqual(["Shoes", "Sunglasses", "Milk"]);
+      expect(t.spoken()).toEqual(["Added milk."]);
+    });
+
+    it("does it also in one that was put away, and that it knew only by name", async () => {
+      const t = setup();
+      t.keeper.closed(`kept:${t.id}`);
+      const { messages } = await t.say("Put milk on my list and show it", `Added milk.\n${block("show", "")}`, "YES", [MILK]);
+      expect(JSON.stringify(messages)).toContain("Sunglasses"); // now it has seen what is in it
+      expect(JSON.stringify(messages)).toContain('"use_widget"');
+      expect(texts(t)).toEqual(["Shoes", "Sunglasses", "Milk"]);
+      expect(t.spoken()).toEqual(["Added milk."]);
+    });
+
+    it("leaves it alone when it only said that here it is", async () => {
+      const t = setup();
+      t.keeper.closed(`kept:${t.id}`);
+      await t.say("Show me my list", `Here it is.\n${block("show", "")}`, "NO");
+      expect(t.calls).toHaveLength(2);
+      expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+    });
+
+    it("isn't asked about a widget that it really wrote or deleted", async () => {
+      for (const written of [block("widget", 'root = Card("Jobs", [rows, form])'), block("delete", "")]) {
+        const t = setup();
+        await t.say("Do it", `Done with that.\n${written}`);
+        expect(t.calls).toHaveLength(1);
+      }
+    });
+  });
+
   it("leaves a plain question alone", async () => {
     const t = setup();
     await t.say("What's left?", "Only the sunglasses.", "NO");
