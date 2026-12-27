@@ -51,8 +51,10 @@ enum WidgetSample {
     try await wait("the keyboard to be given back") { !window.isKeyWindow }
     guard window.isVisible, NSApp.isActive == appBefore else { throw Problem(what: "the window or the app in front changed") }
 
-    // Put it away, and bring it back with everything in it.
+    // Put it away, and bring it back with everything in it. Fiever may finish in that very moment: what the helper
+    // sends then has only what is new, so a window opened with it would be empty.
     desk.close("sample")
+    desk.show(widget(nil, false))
     try await wait("it to close") { closed }
     guard desk.open.isEmpty, NSApp.windows.allSatisfy({ !($0 is KeptWindow) || !$0.isVisible }) else { throw Problem(what: "still open") }
     desk.show(widget(saved, false))

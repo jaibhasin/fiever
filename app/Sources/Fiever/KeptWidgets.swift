@@ -26,11 +26,16 @@ final class KeptWidgets {
 
   /// In the order they were opened.
   private var windows: [KeptWindow] = []
+  /// Put away, but the helper hasn't heard of it yet: the page is still handing over what is in it.
+  private var closing: Set<String> = []
   private let places = WidgetPlaces()
 
   // ---- what the helper asks for ----
 
   func show(_ widget: KeptWidget) {
+    // The helper still thinks this one is open, so it sends only what is new in it. A new window would start with
+    // nothing but that, and its next tap would save it over all the rest. It is saved, and is there next time.
+    if closing.contains(widget.id) { return }
     if let open = window(widget.id) { return open.show(widget) }
     let new = KeptWindow(widget)
     new.onChanged = { [weak self] in self?.onChanged(widget.id, $0) }
@@ -46,7 +51,11 @@ final class KeptWidgets {
   func close(_ id: String) {
     guard let window = window(id) else { return }
     windows.removeAll { $0 === window }
-    window.putAway { [weak self] in self?.onClosed(id) }
+    closing.insert(id)
+    window.putAway { [weak self] in
+      self?.closing.remove(id)
+      self?.onClosed(id)
+    }
   }
 
   /// These are all that exist now, so places of deleted ones can go.
