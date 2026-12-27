@@ -62,6 +62,7 @@ export class WidgetKeeper {
     const now: unknown = JSON.parse(state);
     if (!widget || typeof now !== "object" || now === null || Array.isArray(now)) return;
     this.open.add(id); // after a restart, this is how we hear what is on the screen
+    if (Object.keys(now).length === 0) return; // and that is all it says: nobody has changed anything in it
     this.store.save({ ...widget, state: now as State });
   }
 

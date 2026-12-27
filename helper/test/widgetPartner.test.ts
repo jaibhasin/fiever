@@ -259,6 +259,13 @@ describe("while Fiever thinks", () => {
     expect(t.shown().at(-1)!.waiting).toBeUndefined();
   });
 
+  it("nothing in a widget is lost when the app only says that it is on the screen", () => {
+    const t = setup(PLACES, HIS_TURN);
+    t.keeper.changed(t.id, "{}");
+    expect(t.saved().state).toEqual(HIS_TURN);
+    expect(t.keeper.isOpen(t.id)).toBe(true);
+  });
+
   it("deleting it ends it", async () => {
     const { answer, give } = later();
     const t = setup(PLACES, HIS_TURN, answer);
