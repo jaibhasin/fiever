@@ -114,10 +114,12 @@ function compare(name: string, before: Json, after: Json, found: Difference, isE
   movedOrGone.forEach(([i, item]) => {
     if (!takeOne((other) => text(other) === text(item))) gone.set(i, item);
   });
-  // 2. The same thing, changed: the same id, or the same place in a list that is as long as before.
+  // 2. The same thing, changed: the same id, or the same place in a list that is as long as before. But a plain text or
+  // number is only what it says, so another one in its place is another thing, unless the AI changed just that one.
+  const isOnlyItself = (item: Json) => (typeof item === "string" || typeof item === "number") && !isBlank(item);
   for (const [i, item] of gone) {
     const id = idOf(item);
-    const changed = id !== undefined ? takeOne((other) => idOf(other) === id && (isEdit || hasSameWords(item, other))) : now.length === before.length && left.has(i) ? { item: left.get(i) } : undefined;
+    const changed = id !== undefined ? takeOne((other) => idOf(other) === id && (isEdit || hasSameWords(item, other))) : now.length === before.length && left.has(i) && (isEdit || !isOnlyItself(item)) ? { item: left.get(i) } : undefined;
     if (!changed) {
       found.lost.push({ name, item });
       continue;

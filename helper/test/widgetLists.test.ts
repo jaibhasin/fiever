@@ -16,6 +16,9 @@ it.each([
   ["emptied on purpose", { $l: ["a"] }, { $l: [] }, "@Set($l, [])"],
   ["moved to another list", { $a: ["x", "y"], $b: ["z"] }, { $a: ["y"], $b: ["z", "x"] }, '@Set($a, ["y"])\n@Set($b, ["z", "x"])'],
   ["things that were double before", { $l: ["a", "a", "b"] }, { $l: ["b", "a", "a"] }, "@Set($l, [...])"],
+  ["free squares of a board that is written out", { $l: ["", "X", ""] }, { $l: ["O", "X", ""] }, '@Set($l, ["O", "X", ""])'],
+  ["switches that are written out", { $l: [true, false] }, { $l: [false, true] }, "@Set($l, [false, true])"],
+  ["rows of a board that are written out", { $l: [["", "X"], ["", ""]] }, { $l: [["", "X"], ["O", ""]] }, '@Set($l, [["", "X"], ["O", ""]])'],
   ["values that are no list", { $n: 1, $s: "x" }, { $n: 2, $s: "y" }, "@Set($n, 2)"],
 ])("lets through %s", (_, before, after, action) => {
   expect(listProblems(before, after, action)).toEqual([]);
@@ -27,6 +30,9 @@ it.each([
   ["one twice in place of another", { $l: items }, { $l: [tea, tea, milk] }, ['$l would lose {"id":2,"text":"Eggs"}.', '$l would have {"id":3,"text":"Tea"} twice.']],
   ["the same id with other words", { $l: items }, { $l: [...items, { id: 1, text: "Oat milk" }] }, ['$l would have {"id":1,"text":"Oat milk"} twice.']],
   ["one written wrongly in another order", { $l: ["Milk", "Eggs", "Tea"] }, { $l: ["Tea", "Mlik", "Eggs"] }, ['$l would lose "Milk".']],
+  ["plain texts with others in their places", { $l: ["Milk", "Eggs"] }, { $l: ["Bread", "Tea"] }, ['$l would lose "Milk".', '$l would lose "Eggs".']],
+  ["one plain text with another in its place", { $l: ["Milk", "Eggs"] }, { $l: ["Milk", "Tea"] }, ['$l would lose "Eggs".']],
+  ["plain numbers with others in their places", { $l: [12, 30] }, { $l: [5, 6] }, ["$l would lose 12.", "$l would lose 30."]],
   ["a list inside a thing", { $l: [{ id: 1, sub: ["a", "b"] }] }, { $l: [{ id: 1, sub: ["b"] }] }, ['$l.sub would lose "a".']],
   ["a list inside a group", { $g: { x: ["a", "b"] } }, { $g: { x: ["a"] } }, ['$g.x would lose "b".']],
   ["a list that became something else", { $l: ["a"] }, { $l: null }, ['$l would lose "a".']],

@@ -204,6 +204,16 @@ describe("a list that has things in it", () => {
     expect(t.heard()).toContain('$items would lose {"id":1,"text":"Shoes","done":true}.');
   });
 
+  it("isn't written over with other plain texts", async () => {
+    const program = `root = Card("To-do", [rows])\n$items = []\nrows = Stack(@Each($items, "t", Text(t)))`;
+    const t = setup({ program, state: { $items: ["Shoes", "Sunglasses"] } });
+    const add = use({ change: ['@Set($items, @Concat($items, ["Milk", "Eggs"]))'] });
+    await t.say("Make me a to-do list with milk and eggs", [use({ change: ['@Set($items, ["Milk", "Eggs"])'] })], [add], "They're on it.");
+    expect(t.items()).toEqual(["Shoes", "Sunglasses", "Milk", "Eggs"]);
+    await t.say("Call the shoes boots", [use({ change: ['@Set($items, @Replace($items, 0, "Boots"))'] })], "Done.");
+    expect(t.items()).toEqual(["Boots", "Sunglasses", "Milk", "Eggs"]);
+  });
+
   it("still lets one be renamed, and all of them be ticked in a list that is written out", async () => {
     const t = setup();
     await t.say("Call the shoes boots", [use({ change: ['@Set($items, @Each($items, "x", x.id == 1 ? @Merge(x, {text: "Boots"}) : x))'] })], "Done.");
