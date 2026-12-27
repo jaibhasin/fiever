@@ -4,6 +4,9 @@ import { listProblems } from "../src/widgets/lists.ts";
 
 const items = [{ id: 1, text: "Milk" }, { id: 2, text: "Eggs" }, { id: 3, text: "Tea" }];
 const [milk, eggs, tea] = items;
+const noIds = [{ text: "Milk", done: false }, { text: "Eggs", done: false }];
+const sorted = [{ text: "Milk", kind: "Food" }, { text: "Eggs", kind: "Food" }];
+const withIds = (list: object[]) => list.map((item, i) => ({ id: i + 1, ...item }));
 
 it.each([
   ["another order", { $l: ["a", "b", "c"] }, { $l: ["c", "a", "b"] }, "@Set($l, @Each([2, 0, 1], \"i\", $l[i]))"],
@@ -19,6 +22,9 @@ it.each([
   ["free squares of a board that is written out", { $l: ["", "X", ""] }, { $l: ["O", "X", ""] }, '@Set($l, ["O", "X", ""])'],
   ["switches that are written out", { $l: [true, false] }, { $l: [false, true] }, "@Set($l, [false, true])"],
   ["rows of a board that are written out", { $l: [["", "X"], ["", ""]] }, { $l: [["", "X"], ["O", ""]] }, '@Set($l, [["", "X"], ["O", ""]])'],
+  ["things without ids that are ticked", { $l: noIds }, { $l: noIds.map((item) => ({ ...item, done: true })) }, "@Set($l, [...])"],
+  ["one thing without an id renamed", { $l: noIds }, { $l: [{ text: "Oat milk", done: false }, noIds[1]] }, '@Set($l, @Replace($l, 0, @Merge($l[0], {text: "Oat milk"})))'],
+  ["another category for all, written out", { $l: sorted }, { $l: sorted.map((item) => ({ ...item, kind: "Shop" })) }, "@Set($l, [...])"],
   ["values that are no list", { $n: 1, $s: "x" }, { $n: 2, $s: "y" }, "@Set($n, 2)"],
 ])("lets through %s", (_, before, after, action) => {
   expect(listProblems(before, after, action)).toEqual([]);
@@ -33,6 +39,10 @@ it.each([
   ["plain texts with others in their places", { $l: ["Milk", "Eggs"] }, { $l: ["Bread", "Tea"] }, ['$l would lose "Milk".', '$l would lose "Eggs".']],
   ["one plain text with another in its place", { $l: ["Milk", "Eggs"] }, { $l: ["Milk", "Tea"] }, ['$l would lose "Eggs".']],
   ["plain numbers with others in their places", { $l: [12, 30] }, { $l: [5, 6] }, ["$l would lose 12.", "$l would lose 30."]],
+  ["things without ids with others in their places", { $l: noIds }, { $l: [{ text: "Bread", done: false }, { text: "Tea", done: false }] }, ['$l would lose {"text":"Milk","done":false}.', '$l would lose {"text":"Eggs","done":false}.']],
+  ["things without ids and without words", { $l: [{ amount: 12 }] }, { $l: [{ amount: 5 }] }, ['$l would lose {"amount":12}.']],
+  ["others that only have the category in common", { $l: sorted }, { $l: [{ text: "Bread", kind: "Food" }, { text: "Tea", kind: "Food" }] }, ['$l would lose {"text":"Milk","kind":"Food"}.', '$l would lose {"text":"Eggs","kind":"Food"}.']],
+  ["others with the same ids and the category in common", { $l: withIds(sorted) }, { $l: withIds([{ text: "Milk", kind: "Food" }, { text: "Tea", kind: "Food" }]) }, ['$l would lose {"id":2,"text":"Eggs","kind":"Food"}.', '$l would have {"id":2,"text":"Tea","kind":"Food"} twice.']],
   ["a list inside a thing", { $l: [{ id: 1, sub: ["a", "b"] }] }, { $l: [{ id: 1, sub: ["b"] }] }, ['$l.sub would lose "a".']],
   ["a list inside a group", { $g: { x: ["a", "b"] } }, { $g: { x: ["a"] } }, ['$g.x would lose "b".']],
   ["a list that became something else", { $l: ["a"] }, { $l: null }, ['$l would lose "a".']],

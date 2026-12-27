@@ -214,6 +214,13 @@ describe("a list that has things in it", () => {
     expect(t.items()).toEqual(["Boots", "Sunglasses", "Milk", "Eggs"]);
   });
 
+  it("isn't written over with other things when they have no ids", async () => {
+    const t = setup({ state: { $items: [{ text: "Shoes", done: false }, { text: "Sunglasses", done: false }] } });
+    const add = use({ change: ['@Set($items, @Concat($items, [{text: "Milk", done: false}, {text: "Eggs", done: false}]))'] });
+    await t.say("Make me a to-do list with milk and eggs", [use({ change: ['@Set($items, [{text: "Milk", done: false}, {text: "Eggs", done: false}])'] })], [add], "They're on it.");
+    expect(t.items().map(({ text }) => text)).toEqual(["Shoes", "Sunglasses", "Milk", "Eggs"]);
+  });
+
   it("still lets one be renamed, and all of them be ticked in a list that is written out", async () => {
     const t = setup();
     await t.say("Call the shoes boots", [use({ change: ['@Set($items, @Each($items, "x", x.id == 1 ? @Merge(x, {text: "Boots"}) : x))'] })], "Done.");

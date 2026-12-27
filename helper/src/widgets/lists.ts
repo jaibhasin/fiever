@@ -42,7 +42,7 @@ export function listProblems(before: State, after: State, action: string): strin
 /** What is lost for good. Gone from one list and new in another, it only moved, and then it isn't `added` any more. */
 function notMoved({ lost, added }: Difference): Difference["lost"] {
   return lost.filter(({ item }) => {
-    const moved = added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item) && hasSameWords(item, other.item)));
+    const moved = added.findIndex((other) => text(other.item) === text(item) || (idOf(item) !== undefined && idOf(other.item) === idOf(item) && isStill(item, other.item)));
     if (moved < 0) return true;
     added.splice(moved, 1);
     return false;
@@ -86,14 +86,20 @@ const ADDS = /@Concat\(/;
 /** This one takes an item that is there and changes it. */
 const EDITS = /@(?:Each|Merge|Replace)\(/;
 
+/** The words of a thing, by name. A plain text is its own only word. */
+const wordsOf = (item: Json) => (isObject(item) ? Object.entries(item) : [["", item] as const]).filter(([key, value]) => key !== "id" && typeof value === "string" && value !== "");
+
 /**
- * A list that is written out again counts its ids from 1 again, also when other things are in it. So there, the same id
- * is only the same thing when some of its words are still the same.
+ * Is this still the same thing, only changed? A list that is written out again counts its ids from 1 again, also when
+ * other things are in it, and others can stand in the same places. So what makes a thing in `list` different from the
+ * rest has to be there still: its name, and not a category that others have too.
  */
-function hasSameWords(before: Json, after: Json): boolean {
-  const words = (item: Json) => (isObject(item) ? Object.entries(item).filter(([key, value]) => key !== "id" && typeof value === "string" && value !== "") : []);
-  const [had, has] = [words(before), new Map(words(after))];
-  return had.length === 0 || had.some(([key, value]) => has.get(key) === value);
+function isStill(before: Json, after: Json, list: Json[] = [before]): boolean {
+  if (isBlank(before) || Array.isArray(before) || before === true) return true;
+  const [had, has] = [wordsOf(before), new Map(wordsOf(after))];
+  if (had.length === 0) return idOf(before) !== undefined;
+  const own = had.filter(([key, value]) => list.filter((item) => new Map(wordsOf(item)).get(key) === value).length === 1);
+  return (own.length > 0 ? own : had).every(([key, value]) => has.get(key) === value);
 }
 
 function compare(name: string, before: Json, after: Json, found: Difference, isEdit: boolean): void {
@@ -114,12 +120,12 @@ function compare(name: string, before: Json, after: Json, found: Difference, isE
   movedOrGone.forEach(([i, item]) => {
     if (!takeOne((other) => text(other) === text(item))) gone.set(i, item);
   });
-  // 2. The same thing, changed: the same id, or the same place in a list that is as long as before. But a plain text or
-  // number is only what it says, so another one in its place is another thing, unless the AI changed just that one.
-  const isOnlyItself = (item: Json) => (typeof item === "string" || typeof item === "number") && !isBlank(item);
+  // 2. The same thing, changed: the same id, or the same place in a list that is as long as before. And it has to
+  // be that thing still, unless the AI changed just that one.
   for (const [i, item] of gone) {
     const id = idOf(item);
-    const changed = id !== undefined ? takeOne((other) => idOf(other) === id && (isEdit || hasSameWords(item, other))) : now.length === before.length && left.has(i) && (isEdit || !isOnlyItself(item)) ? { item: left.get(i) } : undefined;
+    const canBe = (other: Json) => isEdit || isStill(item, other, before);
+    const changed = id !== undefined ? takeOne((other) => idOf(other) === id && canBe(other)) : now.length === before.length && left.has(i) && canBe(left.get(i)) ? { item: left.get(i) } : undefined;
     if (!changed) {
       found.lost.push({ name, item });
       continue;
