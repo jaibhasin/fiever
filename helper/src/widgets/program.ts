@@ -76,11 +76,13 @@ async function start(code: string, state: State = {}): Promise<Program> {
   return program;
 }
 
-/** What a program holds before anybody has used it. */
+/** What a program starts with, for each `$name` that something in it uses. What it only sets up by itself isn't in it yet. */
 export async function startOf(code: string): Promise<State> {
-  const running = await start(code);
+  const { createProgram, library } = await load();
+  const running = createProgram({ library, program: code });
   running.dispose();
-  return running.state;
+  const uses = (name: string) => code.split(name).slice(1).filter((rest) => !/^\w/.test(rest)).length > 1; // its own line, and one more
+  return Object.fromEntries(Object.entries(running.state).filter(([name]) => uses(name)));
 }
 
 /** Setting one thing up can be what another one waits for. A few rounds are always enough. */

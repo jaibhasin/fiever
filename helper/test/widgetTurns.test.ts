@@ -232,8 +232,8 @@ describe("using one", () => {
     expect(t.sent.some((m) => m.type === "widget.hide" && m.id === t.id)).toBe(true);
 
     const later = setup(); // Fiever was quit in between
-    const { user } = await later.say("Can you show me my shopping list?", "Here it is.\n```show Shopping list\n```\n");
-    expect(user).toContain('put away: "Shopping list"'.replace("put", "Put"));
+    await later.say("Can you show me my shopping list?", "Here it is.\n```show Shopping list\n```\n");
+    expect(later.calls.at(-2)!.user).toContain('put away: "Shopping list"'.replace("put", "Put"));
     expect(last(later.sent)).toMatchObject({ id: t.id, writing: false, state: JSON.stringify({ $items: items("Milk") }) });
   });
 
@@ -270,8 +270,8 @@ describe("using one", () => {
     const { messages } = await t.say("Tick off milk", ["Ticked.", change("@Set($items, nope)")], "Hm.");
     expect((messages.at(-1) as { results: { text: string }[] }).results[0]!.text).toContain("nope");
     expect(t.spoken()).not.toContain("Ticked.");
-    const other = await t.say("Show my recipes", "Here.\n```show Recipes\n");
-    expect((other.messages.at(-1) as { content: string }).content).toContain('There is no widget called "Recipes". There is "Shopping list".');
+    await t.say("Show my recipes", "Here.\n```show Recipes\n");
+    expect((t.calls.at(-2)!.messages.at(-1) as { content: string }).content).toContain('There is no widget called "Recipes". There is "Shopping list".');
   });
 
   it("deletes one, and can still bring it back for a week", async () => {

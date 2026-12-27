@@ -77,7 +77,7 @@ import type { WalkGuide, WalkReport } from "./walk/guide.ts";
 import { SentenceSplitter } from "./sentences.ts";
 import type { AnnounceAsk } from "./widgets/announce.ts";
 import { USE_TOOL } from "./widgets/guide.ts";
-import type { WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
+import type { Told, WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
 /** High-reasoning models think silently before they write, so the first wait is longer. */
 const FIRST_TEXT_MS = 60_000;
@@ -122,7 +122,7 @@ const AFTER_USE = (ok: boolean, wrote: boolean) =>
 /** The same after an announcement, when the widget is on the screen: the user has seen it happen. */
 const AFTER_SEEN = (announced: string) =>
   `The user has heard "${announced}" and now sees the change happen, but has not heard anything you wrote with this. So don't tell them that it is done. If they also asked for something else, or need to know something that can't be seen in the widget, say only that. If there is nothing like that, answer only: OK`;
-const NOTHING_TO_SAY = /^\W*ok\W*$/i;
+const NOTHING_TO_SAY = /^\W*ok(?:ay)?\W*$/i;
 const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tell them in one short sentence.]";
 /**
  * A small model sometimes says that it did something in a widget, and does nothing. Whether it said so is asked apart from
@@ -741,7 +741,8 @@ export class TurnRunner {
     const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
     const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question);
     turn.stop.signal.throwIfAborted();
-    const widgets = (turn.widgets = this.deps.widgets?.answer(known?.told ?? new Map()));
+    const told: Told = known?.told ?? new Map();
+    const widgets = (turn.widgets = this.deps.widgets?.answer(told));
     const announce = this.deps.announce;
     if (announce && known?.now && !turn.opening && turn.play === undefined) {
       turn.announces = true;
@@ -826,14 +827,21 @@ export class TurnRunner {
       }
       return answer.trim().toUpperCase().startsWith("YES");
     };
+    /** It brought up a widget that it knew only by name. Before it does something in it, it has to see what is in it. */
+    const meet = async (): Promise<string> => {
+      const now = await this.deps.widgets?.note(turn.question);
+      if (!now || [...now.told.keys()].every((id) => told.has(id))) return "";
+      now.told.forEach((live, id) => told.set(id, live));
+      return now.text;
+    };
     const uses = (asked: ToolCalls | undefined) => asked?.calls.some(({ name }) => name === USE_TOOL.name) === true;
     /**
      * `ok` is false if something in a widget should have changed and didn't. `seen`: the user heard what it does, and saw
-     * it happen. `wrote`: the AI also wrote words, and they wait.
+     * it happen. `wrote`: the AI also wrote words, and they wait. `onlyAdd`: it may take nothing back.
      */
-    const lookUp = async (asked: ToolCalls, wrote: boolean) => {
+    const lookUp = async (asked: ToolCalls, wrote: boolean, onlyAdd: boolean) => {
       const opened: GroupName[] = [];
-      const results = await this.runCalls(turn, asked, opened);
+      const results = await this.runCalls(turn, asked, opened, onlyAdd);
       const ok = results.every(({ failed }) => !failed);
       if (uses(asked)) begin(); // an announcement that isn't ready by now comes too late
       const announced = announcement();
@@ -914,7 +922,8 @@ export class TurnRunner {
       // The same while it can act in a widget. That it wants to is only known at the end of a step, and "Done" may
       // only be heard when it is. If it failed, the words are dropped.
       let waits = false;
-      let acted = false; // it used the tool or wrote a block, so its words can be true
+      let acted = false; // it used the tool, or wrote or deleted a widget, so its words can be true
+      let showed = false; // it brought one up, which changes nothing in it
       let checking = false; // it only said so, and has to do it now
       let untold = false; // it failed, and the user doesn't know yet
       let quiet = false; // the user saw the change, so it may have nothing to say
@@ -945,11 +954,12 @@ export class TurnRunner {
             widgets?.take(part.block);
             if (!part.block.done) continue;
             blocks++;
-            acted = true;
+            if (part.block.verb === "widget" || part.block.verb === "delete") acted = true;
+            if (part.block.verb === "show") showed = true;
             turn.wroteBlock = true;
             if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
           } else if ("say" in part) {
-            if (silent || afterWidget) continue; // silent: it is only putting a widget right
+            if (silent || afterWidget || (checking && NOTHING_TO_SAY.test(part.say))) continue; // silent: it is only putting a widget right
             if (held) held.push(part.say);
             else yield* speak([part.say]);
           } else if (turn.used.has("make_widget")) splitter.lostCode = true; // the program, not a drawing: keep it off the panel
@@ -1012,6 +1022,7 @@ export class TurnRunner {
         if (!uses(asked)) yield* letGo();
         if (round === MAX_ROUNDS) return;
         if (!asked) {
+          if (checking && NOTHING_TO_SAY.test(wrote)) return;
           if (untold && saidNow === 0 && reminders++ === 0) {
             messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: TELL_IT });
             continue;
@@ -1023,9 +1034,10 @@ export class TurnRunner {
           // When it asks the user something back, their answer comes first, whatever was announced.
           const own = [...spoken];
           const claims = closingQuestion(own) ? own : [announcement() ?? [], own].flat();
-          if (waits && !acted && claims.length > 0 && round + 1 < MAX_ROUNDS && (await saidSo(claims.join(" ")))) {
+          if ((waits || (showed && !areOff(round))) && !acted && claims.length > 0 && round + 1 < MAX_ROUNDS && (await saidSo(claims.join(" ")))) {
             acted = checking = silent = justUsed = true;
-            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: DO_IT(announcement()) });
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: `${showed ? await meet() : ""}${DO_IT(announcement())}` });
+            if (!canUse) open([], [USE_TOOL]);
             continue;
           }
           // It only spoke ("Now click Merge.") and forgot the circle: remind it, once.
@@ -1037,7 +1049,7 @@ export class TurnRunner {
         silent = false;
         const words = held ?? [];
         held = undefined;
-        const { ok, seen } = await lookUp(asked, words.length > 0);
+        const { ok, seen } = await lookUp(asked, words.length > 0, checking);
         untold = !ok;
         if (seen) quiet = true;
         if (uses(asked)) acted = true;
@@ -1063,13 +1075,13 @@ export class TurnRunner {
    * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
    * groups it wants open are added to `opened`.
    */
-  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[]): Promise<{ id: string; text: string; failed?: boolean; seen?: boolean }[]> {
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[], onlyAdd: boolean): Promise<{ id: string; text: string; failed?: boolean; seen?: boolean }[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
         if (i >= MAX_CALLS) return { id, text: "Not done: too many at once.", failed: name === USE_TOOL.name };
         if (name === USE_TOOL.name && turn.widgets) {
-          const { ok, text, seen } = await turn.widgets.use(input);
+          const { ok, text, seen } = await turn.widgets.use(input, onlyAdd);
           this.deps.log(`widget use ${ok ? "worked" : "failed"}`, 0);
           return { id, text, failed: !ok, seen };
         }
