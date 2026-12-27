@@ -124,7 +124,7 @@ const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tel
  * the conversation, about these words only: with the user's wish before it, it would do that instead of judging.
  */
 const SAID_SO = "The user reads what an assistant said to them. Does it say that the assistant has changed something in a list or another widget of theirs, or is changing it right now? A question, an offer, advice, or how things stand is no change. Answer only YES or NO.";
-const DO_IT = `[You didn't call ${USE_TOOL.name}, so what you said isn't true: nothing in a widget has changed. Do what you said now with ${USE_TOOL.name}, and write nothing.]`;
+const DO_IT = `[You didn't call ${USE_TOOL.name}, so this answer has changed nothing in a widget. Compare what you said with what is in it now. If it is like that already, or you only said how things stand, answer only: OK. If you said that you changed something and it isn't so, do just that now with ${USE_TOOL.name}, and write nothing.]`;
 const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */

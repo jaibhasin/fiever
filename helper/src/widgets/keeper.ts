@@ -320,8 +320,8 @@ export class WidgetAnswer {
     const before = JSON.stringify(live.state);
     try {
       asked = await this.keeper.use(widget.id, live, acts, () => !this.over);
-      // A press that does nothing is refused by the page. Values that are set to what they are would pass for done.
-      if (data.steps.length === 0 && JSON.stringify(live.state) === before) throw new Error("That changes nothing, because it is like that already.");
+      // A press that does nothing is refused by the page. What is set to what it is already would pass for done.
+      if (!asked && JSON.stringify(live.state) === before) throw new Error("That changes nothing, because it is like that already.");
     } catch (error) {
       throw new Error(`${error instanceof Error ? error.message : String(error)}\n${inIt(live.look())}`);
     }

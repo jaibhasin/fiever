@@ -118,6 +118,20 @@ describe("Fiever acts first, then says it", () => {
     expect(t.spoken()).toEqual(["Shoes were ticked already."]);
   });
 
+  it("doesn't take a switch for used that is set to what it is", async () => {
+    const t = setup();
+    await t.say("Shoes are off the list", [use({ steps: [{ fill: [{ control: "Shoes", value: true }] }] })], "Shoes were ticked already.");
+    expect(t.heard()).toMatch(/^Not done.*changes nothing/);
+  });
+
+  it("may answer that all is as it said", async () => {
+    const t = setup();
+    await t.say("What's left?", "Shoes are ticked, sunglasses are left.", "YES", "OK");
+    expect(JSON.stringify(t.calls[2]!.messages.at(-1))).toContain("already");
+    expect(t.spoken()).toEqual(["Shoes are ticked, sunglasses are left."]);
+    expect(t.items()).toEqual([SHOES, SUNGLASSES]);
+  });
+
   it("leaves a plain question alone", async () => {
     const t = setup();
     await t.say("What's left?", "Only the sunglasses.", "NO");
