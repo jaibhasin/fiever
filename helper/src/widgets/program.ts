@@ -207,10 +207,14 @@ export class Live {
       if (i > 0 && (this.waits !== undefined) !== isTurn) {
         throw new Error(`After "${steps[i - 1]!.control}" ${isTurn ? "your turn is over" : "it is your turn, and you are asked for that by itself"}. Leave out "${steps[i]!.control}".`);
       }
-      const off = this.buttons.without;
+      const before = this.buttons;
       const { changed, actions } = await this.program.use(call);
       const questions = actions.filter(({ type }) => type === "continue_conversation").map((action) => action.humanFriendlyMessage?.trim()).filter(Boolean);
-      const idle = questions.find((words) => off.has(words!) || this.buttons.without.has(words!));
+      // A button that is turned off sends its own words. But one that works can ask with its own words too, and be turned
+      // off by that very press. So words that some button really asks with, before or after, are no sign of it.
+      const after = this.buttons;
+      const isOff = (words: string) => (before.without.has(words) || after.without.has(words)) && !before.asked.has(words) && !after.asked.has(words);
+      const idle = questions.find((words) => isOff(words!));
       if (idle) throw new Error(`"${idle}" can't be used now: it has nothing to do.`);
       const question = questions.at(-1);
       if (!changed && call.at(-1)!.value === undefined) {
@@ -263,12 +267,14 @@ export class Live {
 
   /**
    * The words on the Buttons, by whether they have an action. In a chat, one without sends its words to the AI. In a
-   * widget it is turned off, and panel/src/controls.ts does the same on the page.
+   * widget it is turned off, and panel/src/controls.ts does the same on the page. `asked`: what those with an action
+   * ask Fiever, in the words of @ToAssistant("...").
    */
-  private get buttons(): { without: Set<string>; withOne: Set<string> } {
-    const words = (has: boolean) =>
-      new Set(this.program.elements.filter(({ typeName, props }) => typeName === "Button" && (props.action != null) === has).map(({ props }) => String(props.label ?? "").trim()));
-    return { without: words(false), withOne: words(true) };
+  private get buttons(): { without: Set<string>; withOne: Set<string>; asked: Set<string> } {
+    const all = this.program.elements.filter(({ typeName }) => typeName === "Button");
+    const words = (has: boolean) => new Set(all.filter(({ props }) => (props.action != null) === has).map(({ props }) => String(props.label ?? "").trim()));
+    const steps = all.flatMap(({ props }) => (props.action as { steps?: { message?: unknown }[] } | null)?.steps ?? []);
+    return { without: words(false), withOne: words(true), asked: new Set(steps.map(({ message }) => String(message ?? "").trim())) };
   }
 
   /** What stands on a control and next to it. A clock counts, so while one runs, other numbers are no other words. */

@@ -156,6 +156,14 @@ b = Box([1, 1, 1], [2, 0, 0], "steel", {name: "right"}, @Set($n, 2))`;
     expect((await use(two, { $n: 6 }, press("Reset"))).state.$n).toBe(0);
   });
 
+  it("can press a button that works only once, also when it asks with its own words", async () => {
+    // After the press it has no action any more, just like one that never had one.
+    const once = 'root = Card("x", [hint, more])\n$used = false\n$n = 0\nhint = Button("Give me a hint", $used ? null : Action([@Set($used, true), @ToAssistant("Give me a hint")]))\nmore = Button("More", @Set($n, $n + 1))';
+    expect(await use(once, {}, press("Give me a hint"))).toMatchObject({ asked: "Give me a hint", state: { $used: true } });
+    expect(await use(once, {}, press("More"), press("Give me a hint"))).toMatchObject({ asked: "Give me a hint", state: { $n: 1 } });
+    await expect(use(once, { $used: true }, press("Give me a hint"))).rejects.toThrow("can't be used now");
+  });
+
   it("goes on in a widget that was saved with a $name nothing sets", async () => {
     const old = 'root = Card("x", [Text($over ? "over" : "on"), one])\n$n = 0\none = Button("One", @Set($n, $n + 1))';
     for (const state of [{}, { $n: 0, $over: null }]) expect((await use(old, state, press("One"))).state.$n).toBe(1);
