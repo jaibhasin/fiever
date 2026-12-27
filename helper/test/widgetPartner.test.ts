@@ -372,10 +372,17 @@ describe("help from a button in the widget", () => {
   });
 
   it("never has code read aloud", async () => {
-    const t = setup(TASKS, {}, { say: 'Do the shortest one first. @Set($tasks, [{id: 1, text: "Call"}])' }, { say: "$tasks = []" });
-    await t.partner.asked(t.id, "Give a tip in words.");
+    const t = setup(TASKS, {}, { say: 'Do the shortest one first. @Set($tasks, [{id: 1, text: "Call"}])' });
     await t.partner.asked(t.id, "Give a tip in words.");
     expect(t.said).toEqual(["W|Give a tip in words.|Do the shortest one first."]);
+  });
+
+  // Some plain words look like code too, and are left out: then the user would press the button and hear nothing.
+  it.each(["$tasks = []", "x = 5.", "do the shortest one first"])("asks for other words when nothing of them can be said: %s", async (say) => {
+    const t = setup(TASKS, {}, { say }, { say: "Start with the shortest one." });
+    await t.partner.asked(t.id, "Give a tip in words.");
+    expect(asks(t.calls[1]!)).toContain("looks like code");
+    expect(t.said).toEqual(["W|Give a tip in words.|Start with the shortest one."]);
   });
 
   it("doesn't invent names", async () => {

@@ -198,7 +198,9 @@ export class Partner {
     const acts: Act[] = [...(inOrder.length > 0 ? [{ steps: inOrder }] : []), ...(change.length > 0 ? [{ action: change.join("\n") }] : [])];
     if (acts.length === 0) {
       if (isTurn) return "It is your turn, so the widget waits until you press something.";
-      return say ? undefined : "You did nothing.";
+      if (!say) return "You did nothing.";
+      // Code is never read aloud, and some plain words look like it. Then the user would hear nothing at all.
+      return spokenWords(say) ? undefined : "Nobody can hear that, because it looks like code. Say it as a whole sentence, in other words.";
     }
     try {
       await this.keeper.use(id, live, acts, () => !signal.aborted);
