@@ -89,6 +89,19 @@ describe("the page's API", () => {
     expect(card!.classList.contains("has-photo")).toBe(false);
   });
 
+  it("keeps a place for a card still to come, and gives it up when the answer ends without it", () => {
+    const api = window.fiever!;
+    api.finish();
+    api.start();
+    api.draw(0, 'root = Stack([a, b], "row")');
+    api.draw(0, 'a = Metric("Sales", 1)');
+    api.lineStarted(0, 0);
+    expect(document.querySelectorAll(".fv-soon").length).toBe(1);
+    api.finish();
+    expect(document.querySelectorAll(".fv-soon").length).toBe(0);
+    expect(document.querySelectorAll(".oui3-metric").length).toBe(1);
+  });
+
   it("renders Paper sketches and Tabs cleanly", () => {
     const api = window.fiever!;
     api.finish();

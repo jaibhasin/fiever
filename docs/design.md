@@ -218,7 +218,8 @@ A widget comes in part by part, and nothing people are looking at may jump, get 
 2. **A new part fades in and rises a little. What it pushes away slides along.** Nothing waits for a movement: a part
    is on the page the moment its sentence starts.
 3. **Every card has its final width from the start.** The places of cards still to come are kept free
-   (`panel/src/soon.ts`), and a window knows how many others will share the screen before it opens.
+   (`panel/src/soon.ts`), and a window knows how many others will share the screen before it opens. A place whose card never
+   came is given up when the answer ends.
 4. **The old answer stays until the new one has something to show.** Then it fades out where it stood, as a picture
    (`OldDrawing.swift`), and the new one comes in where it belongs. It never travels across the screen.
    When the old answer had several widgets, the others fade away as soon as a new drawing is on its way.

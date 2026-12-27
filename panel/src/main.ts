@@ -115,7 +115,9 @@ function show(program: string, isStreaming: boolean): void {
       },
     });
     const drawing = renderer;
-    motion.change(() => drawing.update(withPlaces(program, pacer.waiting), isStreaming));
+    // Places are kept for cards still to come. Once the answer is over none will come: the rest takes the room.
+    const places = isStreaming ? withPlaces(program, pacer.waiting) : program;
+    motion.change(() => drawing.update(places, isStreaming));
   } catch {
     console.error("[fiever] could not draw the scene");
   }
