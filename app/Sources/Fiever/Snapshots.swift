@@ -50,15 +50,39 @@ enum Snapshots {
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-walk-pill", in: folder)
-    // Watching along: "Watching & listening · Stop" for as long as Fiever looks at the screen.
+    // Watching along: the logo's eyes, the bars, and "Watching & listening · Stop" under them.
+    let now = Date.timeIntervalSinceReferenceDate
+    var open = EyesMotion(began: now - 60, seed: 7)
+    open.isStill = true
+    var closed = open
+    closed.open(false, at: now - 30)
+    controller.watchSound.heard(0.75)
+    let faces: [(String, String, WatchFace, EyesMotion, Bool)] = [
+      ("notch-watching", "Watching & listening", .pick(looks: true, hears: true), open, true),
+      ("notch-watching-only", "Watching", .pick(looks: true, hears: false), open, true),
+      ("notch-watching-paused", "Watching & listening", .pick(looks: false, hears: true), closed, true),
+      ("notch-watching-no-notch", "Watching & listening", .pick(looks: true, hears: true), open, false),
+    ]
+    for (name, label, face, eyes, hasNotch) in faces {
+      controller.showForSnapshot(state: .idle, watching: face, eyes: eyes)
+      layout.hasNotch = hasNotch
+      save(
+        Desktop {
+          ZStack(alignment: .top) {
+            GlowView(controller: controller, layout: layout)
+            StopPillView(label: label, stop: {}).padding(.top, layout.size.height + 12)
+          }
+        }.frame(width: notchSize.width, height: notchSize.height), name, in: folder)
+    }
+    layout.hasNotch = true
+    controller.watchSound.stop()
+    controller.showForSnapshot(state: .idle)
+    // The eyes on their own, big: looking around, a blink, and the loop as it draws itself.
+    let moments = [0.15, 0.3, 0.5, 0.62, 1, 4, 9, 14, 20]
     save(
-      Desktop {
-        ZStack(alignment: .top) {
-          GlowView(controller: controller, layout: layout)
-          StopPillView(label: "Watching & listening", stop: {})
-            .padding(.top, layout.size.height + 16)
-        }
-      }.frame(width: notchSize.width, height: notchSize.height), "notch-watching-pill", in: folder)
+      HStack(spacing: 22) {
+        ForEach(moments, id: \.self) { EyesMark(face: EyesMotion(began: 0, seed: 7).face(at: $0), size: 84) }
+      }.padding(28).background(.black), "watching-eyes", in: folder)
     save(penMarks, "pen-marks", in: folder)
     save(tripLayout, "trip-layout", in: folder)
     renderCanvas(to: folder)
