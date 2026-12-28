@@ -67,8 +67,6 @@ final class WatchTogether {
   /// The stretches whose text hasn't come back yet.
   private var unheard: [String: WatchTime] = [:]
   private var pieces = 0
-  private var earWorks = true
-  private var textWorks = true
   private var failures = 0
   /// Since when most of the screen has been pure black.
   private var blackSince: Double?
@@ -120,8 +118,6 @@ final class WatchTogether {
     ear.stop()
     words = WatchWords()
     unheard = [:]
-    earWorks = true
-    textWorks = true
     failures = 0
     blackSince = nil
     pinning = nil
@@ -143,7 +139,7 @@ final class WatchTogether {
     if settings.hearsWatching {
       let works = await ear.listen(on: display, hiding: settings.blockedIDs, since: began)
       guard session == mine else { return }
-      earWorks = works
+      if !works { words.miss(WatchTime(from: now, to: now)) }
     } else {
       ear.stop()
     }
@@ -189,23 +185,28 @@ final class WatchTogether {
     guard isOn, settings.sharesScreen, settings.hearsWatching, ear.leavesOutAll(settings.blockedIDs) else { return }
     pieces += 1
     let id = "s\(pieces)"
-    if onSound(id, piece.samples.withUnsafeBytes { Data($0) }) { unheard[id] = piece.time } else { textWorks = false }
+    if onSound(id, piece.samples.withUnsafeBytes { Data($0) }) { unheard[id] = piece.time } else { words.miss(piece.time) }
   }
 
   /// The text of a stretch of sound, "" when it held no words, nil when that failed. One from before a stop
   /// is ignored: its id is forgotten.
   func heard(_ id: String, _ text: String?) {
     guard let time = unheard.removeValue(forKey: id) else { return }
-    textWorks = text != nil
-    if let text, !text.isEmpty { words.add(text, at: time) }
+    guard let text else { return words.miss(time) }
+    if !text.isEmpty { words.add(text, at: time) }
   }
 
-  /// The last words may still be on their way. They were sent when the keys went down.
-  private func waitForWords() async {
-    unheard = unheard.filter { now - $0.value.to < Self.mostPatience }
+  /// The last words may still be on their way. They were sent when the keys went down. False: some of them
+  /// didn't come in time for this question.
+  private func waitForWords() async -> Bool {
+    for (id, time) in unheard where now - time.to >= Self.mostPatience {
+      unheard[id] = nil
+      words.miss(time)
+    }
     let waiting = Set(unheard.keys)
     let start = now
     while !waiting.isDisjoint(with: unheard.keys), now - start < Self.patience { try? await Task.sleep(for: .milliseconds(50)) }
+    return waiting.isDisjoint(with: unheard.keys)
   }
 
   /// Off the main thread, so a screenshot never makes the notch stutter.
@@ -252,10 +253,10 @@ final class WatchTogether {
     let mine = session
     await pinning?.value
     await handing?.value
-    await waitForWords()
+    let isComplete = await waitForWords()
     guard session == mine else { return nil }
     let isBlack = blackSince.map { now - $0 >= Self.blackAfter } ?? false
-    let hears = !settings.hearsWatching ? WatchHearing.off : earWorks && textWorks ? .on : .failed
+    let hears = !settings.hearsWatching ? WatchHearing.off : isComplete && !words.areMissing(at: now) ? .on : .failed
     let news = WatchNews(
       seconds: now, kept: album.pictures.count, black: isBlack ? true : nil, hears: hears, said: words.latest(at: now))
     return await Self.with(album.latest(WatchNews.most), news)

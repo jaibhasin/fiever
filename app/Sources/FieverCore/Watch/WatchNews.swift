@@ -16,7 +16,8 @@ public struct WatchedPicture: Codable, Equatable, Sendable {
   }
 }
 
-/// Whether the words come with it: `off` is the user's choice in Settings, `failed` is everything else.
+/// Whether the words come with it: `off` is the user's choice in Settings. `failed`: some of the last two
+/// minutes couldn't be heard or turned into text, so words are missing.
 public enum WatchHearing: String, Codable, Sendable {
   case on, off, failed
 }

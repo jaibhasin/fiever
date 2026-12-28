@@ -219,7 +219,7 @@ export const AppMessage = z.discriminatedUnion("type", [
         seconds: z.number().nonnegative(),
         kept: z.number().int().nonnegative(),
         black: z.literal(true).optional(),
-        /** off: the user doesn't want it to. failed: the sound or its text can't be had right now. */
+        /** off: the user doesn't want it to. failed: words from the last two minutes are missing. */
         hears: z.enum(["on", "off", "failed"]),
         recent: z.array(watchedPicture).max(3),
         /** What was said in the last two minutes, oldest first. */

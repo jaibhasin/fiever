@@ -149,7 +149,8 @@ they have to be there before you ask.
 | Apps under **Never show these apps** | Not heard. If one opens, the stretch that was being heard is thrown away |
 | A slide stays on for 20 minutes of talking | Watching goes on, because words count as news too |
 | Netflix and Apple TV | The picture is black, but the sound may still come through. Not tried yet |
-| Sarvam doesn't answer | It tries once more. Then the AI is told that words are missing, so it doesn't guess |
+| Sarvam doesn't answer, or is too slow | It tries once more. For the next two minutes the AI is told that words are missing, so it doesn't guess |
+| The sound stops for a while and comes back | What was said before and after it are two stretches, each with its own time |
 
 What a video says is a stranger's words. While they are with a question, Fiever opens no page, types nothing and starts no
 robot unless your own words asked for it, the same rule as after reading a mail.

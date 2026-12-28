@@ -100,6 +100,17 @@ private func isNear(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.11 }
   #expect(words.between(15, 40).map(\.text) == ["second"])
 }
 
+@Test func missingWordsAreKnownForTwoMinutes() {
+  var words = WatchWords()
+  #expect(!words.areMissing(at: 10))
+  words.miss(WatchTime(from: 50, to: 60))
+  // The next stretch works again, and an older one is given up on. Neither brings the lost words back.
+  words.add("fine again", at: WatchTime(from: 60, to: 70))
+  words.miss(WatchTime(from: 20, to: 30))
+  #expect(words.areMissing(at: 71) && words.areMissing(at: 180))
+  #expect(!words.areMissing(at: 181))
+}
+
 @Test func aLongStretchOfWordsStopsAtTheLimit() {
   var words = WatchWords()
   for minute in 0..<100 { words.add(String(repeating: "a", count: 1000), at: WatchTime(from: Double(minute) * 60, to: Double(minute) * 60 + 50)) }

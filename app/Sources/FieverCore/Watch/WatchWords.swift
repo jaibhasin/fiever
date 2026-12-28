@@ -24,12 +24,21 @@ public struct WatchWords: Sendable {
   /// Oldest first, also when the text of a later stretch came back sooner.
   public private(set) var all: [WatchedWords] = []
 
+  /// When the last stretch ended that nobody could turn into text.
+  private var lastMissing: Double?
+
   public init() {}
 
   public mutating func add(_ text: String, at time: WatchTime) {
     let place = all.firstIndex { $0.from > time.from } ?? all.count
     all.insert(WatchedWords(from: time.from, to: time.to, text: text), at: place)
   }
+
+  /// The words of this stretch will never come: it couldn't be heard, or not be turned into text.
+  public mutating func miss(_ time: WatchTime) { lastMissing = max(lastMissing ?? 0, time.to) }
+
+  /// Whether words are missing among those that come with a question now.
+  public func areMissing(at now: Double) -> Bool { lastMissing.map { $0 >= now - Self.recent } ?? false }
 
   public func latest(at now: Double) -> [WatchedWords] { all.filter { $0.to >= now - Self.recent } }
 
