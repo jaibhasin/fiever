@@ -30,6 +30,13 @@ final class WatchTogether {
   /// The window of Fiever's own video, which is worth watching too. Its other windows are left out.
   var ownVideo: () -> CGWindowID? = { nil }
 
+  /// What it takes in right now, whenever that changes.
+  var onFace: (WatchFace) -> Void = { _ in }
+  /// How loud the Mac's sound is, 0 to 1.
+  var onLevel: (Double) -> Void = { _ in }
+  /// A picture was kept.
+  var onKept: () -> Void = {}
+
   /// Turn this sound into text. The answer comes to heard() with the same id. False: nobody is there to do it.
   var onSound: (String, Data) -> Bool = { _, _ in false }
 
@@ -68,6 +75,7 @@ final class WatchTogether {
   private var unheard: [String: WatchTime] = [:]
   private var pieces = 0
   private var failures = 0
+  private var face: WatchFace?
   /// Since when most of the screen has been pure black.
   private var blackSince: Double?
   /// The moment the keys went down, while its picture is being made.
@@ -79,6 +87,7 @@ final class WatchTogether {
   init(settings: SettingsStore) {
     self.settings = settings
     ear.onPiece = { [weak self] in self?.send($0) }
+    ear.onLevel = { [weak self] in self?.onLevel($0) }
   }
 
   private var now: Double { began.duration(to: .now) / .seconds(1) }
@@ -119,6 +128,7 @@ final class WatchTogether {
     words = WatchWords()
     unheard = [:]
     failures = 0
+    face = nil
     blackSince = nil
     pinning = nil
     handing = nil
@@ -132,13 +142,18 @@ final class WatchTogether {
     if now - lastNews > Self.stillnessLimit { return stop(.stillness) }
     if now > Self.longest { return stop(.longEnough) }
     // macOS says when a password field has the keyboard. Nothing is looked at or heard until that is over.
-    if IsSecureEventInputEnabled() || Self.screenIsLocked { return ear.stop() }
+    if IsSecureEventInputEnabled() || Self.screenIsLocked {
+      ear.stop()
+      return show(looks: false, hears: settings.hearsWatching)
+    }
     // An unplugged display: carry on with the main one.
     if let current = display, CGDisplayIsOnline(current) == 0 { display = CGMainDisplayID() }
     guard let display else { return }
+    var hears = false
     if settings.hearsWatching {
       let works = await ear.listen(on: display, hiding: settings.blockedIDs, since: began)
       guard session == mine else { return }
+      hears = works
       if !works { words.miss(WatchTime(from: now, to: now)) }
     } else {
       ear.stop()
@@ -151,9 +166,12 @@ final class WatchTogether {
     case .failure(.notAllowed): return stop(.notAllowed)
     case .failure(.failed):
       failures += 1
-      if failures >= Self.mostFailures { stop(.lostScreen) }
+      if failures >= Self.mostFailures { return stop(.lostScreen) }
+      // One that fails is soon followed by one that works.
+      if failures > 1 { show(looks: false, hears: hears) }
     case .success(let (image, look)):
       failures = 0
+      show(looks: true, hears: hears)
       blackSince = look.blackShare >= 0.5 ? blackSince ?? at : nil
       let before = newest?.at ?? at
       let verdict = judge.see(look, at: at)
@@ -165,6 +183,7 @@ final class WatchTogether {
         let jpeg = album.needsPicture(for: page) ? await Self.compress(gone) : nil
         guard session == mine else { return }
         album.add(page, until: before, jpeg: jpeg)
+        if jpeg != nil { onKept() }
       }
       if verdict.keepShot { await keepShot(image, at: at) }
     }
@@ -174,6 +193,14 @@ final class WatchTogether {
     let mine = session
     guard let jpeg = await Self.compress(image, longSide: Self.shotSide), session == mine else { return }
     album.addShot(jpeg, at: time)
+    onKept()
+  }
+
+  private func show(looks: Bool, hears: Bool) {
+    let new = WatchFace.pick(looks: looks, hears: hears)
+    guard new != face else { return }
+    face = new
+    onFace(new)
   }
 
   /// When something last moved or was said. A slide can stay on for a quarter of an hour of talking.

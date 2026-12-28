@@ -16,6 +16,9 @@ import SoundAnalysis
 @MainActor
 final class WatchEar {
   var onPiece: (WatchCutter.Piece) -> Void = { _ in }
+  /// How loud it is, 0 to 1, for the bars in the notch. Nothing else is known about the sound outside this file
+  /// until a stretch of it holds a voice.
+  var onLevel: (Double) -> Void = { _ in }
 
   private var stream: SCStream?
   private var listener: Listener?
@@ -33,10 +36,16 @@ final class WatchEar {
     stop()
     isOpening = true
     defer { isOpening = false }
-    let listener = Listener(since: began) { [weak self] piece, listener in
-      guard let self, self.listener === listener else { return }
-      self.onPiece(piece)
-    }
+    let listener = Listener(
+      since: began,
+      hand: { [weak self] piece, listener in
+        guard let self, self.listener === listener else { return }
+        self.onPiece(piece)
+      },
+      tellLevel: { [weak self] level, listener in
+        guard let self, self.listener === listener else { return }
+        self.onLevel(level)
+      })
     self.listener = listener
     guard let stream = try? await Self.open(display, hiding: blocked, to: listener) else {
       if self.listener === listener { self.listener = nil }
@@ -97,13 +106,19 @@ private final class Listener: NSObject, SCStreamOutput, SCStreamDelegate, @unche
   let queue = DispatchQueue(label: "app.fiever.watch.ear", qos: .utility)
   private let began: ContinuousClock.Instant
   private let hand: @MainActor (WatchCutter.Piece, Listener) -> Void
+  private let tellLevel: @MainActor (Double, Listener) -> Void
   private var cutter = WatchCutter()
+  private var level = WatchLevel()
   private let lock = NSLock()
   private var broke = false
 
-  init(since began: ContinuousClock.Instant, hand: @escaping @MainActor (WatchCutter.Piece, Listener) -> Void) {
+  init(
+    since began: ContinuousClock.Instant, hand: @escaping @MainActor (WatchCutter.Piece, Listener) -> Void,
+    tellLevel: @escaping @MainActor (Double, Listener) -> Void
+  ) {
     self.began = began
     self.hand = hand
+    self.tellLevel = tellLevel
   }
 
   var isBroken: Bool { lock.withLock { broke } }
@@ -118,6 +133,7 @@ private final class Listener: NSObject, SCStreamOutput, SCStreamDelegate, @unche
       samples = UnsafeBufferPointer<Float>(sound).map { Int16(max(-1, min(1, $0)) * 32_767) }
     }
     guard !samples.isEmpty else { return }
+    if let level = self.level.hear(samples) { Task { await tellLevel(level, self) } }
     let now = began.duration(to: .now) / .seconds(1)
     let pieces = cutter.hear(samples, at: now - Double(samples.count) / Double(WatchCutter.rate))
     for piece in pieces where hasVoice(piece.samples) { Task { await hand(piece, self) } }
