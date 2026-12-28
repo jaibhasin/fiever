@@ -171,8 +171,9 @@ final class DockPanel: NSPanel {
   }
 
   /// While the island or a card is open it shows the robots itself, so the faces beside the notch step aside.
-  func islandOpened(_ open: Bool) {
+  func islandOpened(_ open: Bool, eyesWidth: CGFloat?) {
     islandIsOpen = open
+    hotspot.eyes = eyesWidth.flatMap { width in display.map { ($0, width) } }
     hotspot.hideFaces(open || model.stage != .hidden)
   }
   private var islandIsOpen = false
@@ -320,6 +321,10 @@ private final class NotchHotspot: NSPanel {
   var onClick: () -> Void = {}
   /// The pointer rested on the notch for a moment.
   var onHover: () -> Void = {}
+  /// The island with Fiever's eyes: the display it is on, and its width. It takes clicks and the pointer too.
+  var eyes: (screen: NSScreen, width: CGFloat)? {
+    didSet { if eyes?.screen != oldValue?.screen || eyes?.width != oldValue?.width { place(heads: heads.jobs) } }
+  }
   private let heads = HeadsModel()
   /// Room on the left of the notch for up to three faces.
   private static let strip: CGFloat = 92
@@ -384,7 +389,11 @@ private final class NotchHotspot: NSPanel {
     // Without a real notch, that spot belongs to the menu bar: only its very top edge opens the home.
     if !notch.hasNotch, jobs.isEmpty { spot = CGRect(x: spot.minX, y: spot.maxY - 4, width: spot.width, height: 4) }
     let strip = jobs.isEmpty ? 0 : Self.strip
-    let spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip, height: spot.height)
+    var spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip, height: spot.height)
+    if let eyes, eyes.screen == screen {
+      let island = CGRect(x: notch.rect.midX - eyes.width / 2, y: notch.rect.minY, width: eyes.width, height: notch.rect.height)
+      spotFrame = spotFrame.union(island)
+    }
     if frame != spotFrame { setFrame(spotFrame, display: true) }
     contentView?.setAccessibilityLabel(jobs.isEmpty ? "Open Fiever" : "Open Fiever. Subagents: \(jobs.count)")
     orderFrontRegardless()

@@ -86,6 +86,7 @@ final class NotchPanel: NSPanel {
       _ = controller.stage
       _ = controller.walk
       _ = controller.watchLabel
+      _ = controller.showsEyes
     } onChange: { [weak self] in
       DispatchQueue.main.async { self?.watch() }
     }
@@ -95,8 +96,9 @@ final class NotchPanel: NSPanel {
   private func refresh() {
     hiding?.cancel()
     let quiet = controller.state == .idle && controller.message == nil && controller.waitingRobot == nil
-    let open = !quiet || !controller.busyRobots.isEmpty
-    controller.islandOpened(open)
+    let showsEyes = controller.showsEyes
+    let open = !quiet || !controller.busyRobots.isEmpty || showsEyes
+    controller.islandOpened(open, eyesWidth: showsEyes ? GlowView.eyesSize(layout).width : nil)
     // A walkthrough's pill stays the whole way, under the island when it is open, so the user always
     // sees the step and the Stop. Its Stop also clears the circles, so the Clear pill steps aside.
     // Only a card hanging from the notch covers that spot: then the pill waits, and Esc still stops.
@@ -108,7 +110,7 @@ final class NotchPanel: NSPanel {
     }
     // The pill sits under the island only while it has no text row, so the two never overlap.
     if controller.walk == nil && quiet && controller.canClear && controller.stage == .hidden {
-      clearPill.show(below: notchRect, gap: controller.busyRobots.isEmpty ? 8 : 12)
+      clearPill.show(below: notchRect, gap: gapUnderNotch(quiet))
     } else {
       clearPill.hide()
     }
@@ -127,9 +129,9 @@ final class NotchPanel: NSPanel {
     }
   }
 
-  /// Just under the quiet notch, or under the text row of the open island.
+  /// Just under the quiet notch, under the island with robots or the eyes, or under the text row of the open one.
   private func gapUnderNotch(_ quiet: Bool) -> CGFloat {
-    quiet ? (controller.busyRobots.isEmpty ? 8 : 12) : 40
+    quiet ? (controller.busyRobots.isEmpty && !controller.showsEyes ? 8 : 12) : 40
   }
 
   /// Fiever looks and listens all the time now, so this never hides while it does. Under the other

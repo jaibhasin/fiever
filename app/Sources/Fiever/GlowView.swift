@@ -12,6 +12,9 @@
 // word shimmers. Speaking is orange and the bars move like a voice. Lilac (a robot needs you), green
 // (done) and red (failed) belong to the robots, so Fiever's own states never use them. A message from the app (an error,
 // say) takes the text row. Everything grows and shrinks with springs, so a new state never jumps.
+//
+// While Fiever watches along and has nothing to say, its logo looks around on the left and four small bars follow the
+// Mac's sound on the right (Watch/WatchingEyes.swift). That may last for hours, so everything here stands still then.
 
 import FieverCore
 import SwiftUI
@@ -72,6 +75,8 @@ struct GlowView: View {
 
   /// Room beside the camera for the orb and the bars.
   private static let side: CGFloat = 78
+  /// The same for Fiever's eyes while it watches along. Less, because they stay for a whole film.
+  private static let eyesSide: CGFloat = 44
   /// The text row below the notch.
   private static let textRow: CGFloat = 28
 
@@ -81,7 +86,10 @@ struct GlowView: View {
   private var busy: [JobView] {
     controller.shownState == .idle && controller.waitingRobot == nil && controller.message == nil ? controller.busyRobots : []
   }
+  /// Fiever's eyes, while it watches along and nothing else needs the notch.
+  private var face: WatchFace? { controller.showsEyes ? controller.watchFace : nil }
   private var look: Look? {
+    if face != nil { return Look(colors: [watchBlue, rgb(0x8FC4EE), rgb(0xCFE9FC), rgb(0x8FC4EE)], turn: 60, word: nil, glow: 0.25) }
     if let first = busy.first {
       let palette = RobotPalette.of(first.color)
       return Look(colors: [palette.deep, palette.light, palette.deep, palette.light], turn: 8, word: nil, glow: 0.35)
@@ -99,12 +107,18 @@ struct GlowView: View {
 
   private var islandSize: CGSize {
     guard isOpen else { return layout.size }
+    if face != nil { return Self.eyesSize(layout) }
     let width = layout.size.width + Self.side * 2 + (controller.message != nil ? 60 : 0)
     return CGSize(width: width, height: layout.size.height + (text == nil ? 4 : Self.textRow))
   }
 
+  /// Beside a real notch on both sides. A screen without one needs no gap in the middle, so it is much smaller.
+  static func eyesSize(_ layout: NotchLayout) -> CGSize {
+    CGSize(width: layout.hasNotch ? layout.size.width + eyesSide * 2 : 112, height: layout.size.height + 4)
+  }
+
   var body: some View {
-    TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !layout.isShowing)) { timeline in
+    TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !layout.isShowing || face != nil)) { timeline in
       let _ = motion.move(
         to: timeline.date, turn: reduceMotion ? 60 : (look?.turn ?? 4),
         level: controller.shownState == .listening ? Double(controller.micLevel) : voiceLevel(timeline.date))
@@ -117,8 +131,9 @@ struct GlowView: View {
     .animation(.spring(response: 0.42, dampingFraction: 0.78), value: controller.shownState)
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.message)
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.waitingRobot)
+    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: face == nil)
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(text ?? (busy.isEmpty ? "Fiever" : "Subagents at work: \(busy.count)"))
+    .accessibilityLabel(face?.spoken ?? text ?? (busy.isEmpty ? "Fiever" : "Subagents at work: \(busy.count)"))
   }
 
   // ---- the halo ----
@@ -126,10 +141,12 @@ struct GlowView: View {
   private var halo: some View {
     let colors = look?.colors ?? [rgb(0xFF8A80), rgb(0xFFC99A)]
     let size = islandSize
-    let strength = look.map { (0.55 + 0.45 * motion.level) * $0.glow } ?? (controller.message != nil ? 0.5 : 0)
+    // Whatever was said last, the halo of the eyes doesn't move.
+    let level = face == nil ? motion.level : 0
+    let strength = look.map { (0.55 + 0.45 * level) * $0.glow } ?? (controller.message != nil ? 0.5 : 0)
     return Ellipse()
       .fill(AngularGradient(colors: colors + [colors[0]], center: .center, angle: .degrees(motion.angle)))
-      .frame(width: size.width + 70 + 50 * motion.level, height: size.height * 1.6 + 30 * motion.level)
+      .frame(width: size.width + 70 + 50 * level, height: size.height * 1.6 + 30 * level)
       .offset(y: size.height * 0.2)
       .blur(radius: 22)
       .opacity(strength)
@@ -150,7 +167,9 @@ struct GlowView: View {
         VStack(spacing: 0) {
           HStack {
             Group {
-              if let waiting {
+              if face != nil {
+                WatchingEyes(motion: controller.eyes)
+              } else if let waiting {
                 RobotFace(state: .question, color: waiting.color, size: 18)
               } else if !busy.isEmpty {
                 HStack(spacing: -5) {
@@ -162,10 +181,12 @@ struct GlowView: View {
                 orb
               }
             }
-            .padding(.leading, 18)
-            Spacer(minLength: layout.size.width)
+            .padding(.leading, face == nil ? 18 : 14)
+            Spacer(minLength: face == nil || layout.hasNotch ? layout.size.width : 0)
             Group {
-              if thinking {
+              if let face {
+                if let bars = face.bars { WatchBars(sound: controller.watchSound, bars: bars).transition(.opacity) }
+              } else if thinking {
                 ThinkingSpark(time: motion.seconds, colors: look?.colors ?? [.white], size: 10, phase: 1.4, still: reduceMotion)
               } else if !busy.isEmpty {
                 WorkingDots(time: motion.seconds, count: busy.count, still: reduceMotion)
@@ -173,7 +194,7 @@ struct GlowView: View {
                 bars
               }
             }
-            .padding(.trailing, 18)
+            .padding(.trailing, face == nil ? 18 : 15)
           }
           .frame(height: layout.size.height)
           if let text {
