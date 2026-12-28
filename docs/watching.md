@@ -103,8 +103,27 @@ Here is what that looks like. Green was kept, faded was thrown away:
 | Nothing moves for 10 minutes | Stops, and says so |
 | It runs for hours | Film moments that are close together are thinned out first. Slides stay longest |
 
-You can always see that it is on: a pill under the notch says **Watching & listening · Stop**. Click it, or say "stop
-watching". Every picture and every word is gone at that moment. They are never on your disk ([privacy.md](privacy.md)).
+## How you see that it is on
+
+Fiever's logo is in the notch the whole time, and what it shows is always true:
+
+![Fiever's eyes in the notch: watching and listening, watching only, and paused](images/watching/notch.png)
+
+| You see | It means |
+|---|---|
+| Open eyes that glance around and blink | It looks at the screen |
+| Four small bars | It hears the sound. They follow how loud your Mac really is, and rest as four dots when it is quiet |
+| No bars | It doesn't hear: that is off in Settings, or it isn't working |
+| Closed eyes | It has paused, because you type in a password field or the screen can't be seen |
+| The eyes grow a little for a moment | It just kept a picture. At most every 10 seconds, so it stays calm |
+
+When you hold the keys, or a subagent needs you, the notch shows that instead, and then the eyes come back. Point at the
+notch or the eyes to open the home as always. The pill under it says **Watching & listening · Stop**. Click it, or say
+"stop watching". Every picture and every word is gone at that moment. They are never on your disk
+([privacy.md](privacy.md)).
+
+It may be on for a whole film, so it draws only when an eye or a bar moves, at most 30 times a second. With Reduce Motion
+the eyes don't wander and the bars stay dots.
 
 ## What a question costs
 
@@ -192,5 +211,8 @@ what my Mac plays** in Settings > Screen. Watching stops by itself after 5 hours
 | `app/Sources/Fiever/Watch/QuietSpeakers.swift` | Silences the Mac while you talk, by the rules in `FieverCore/SpeakerQuiet.swift` |
 | `app/Sources/FieverCore/Watch/WatchCutter.swift` | Cuts the sound at its pauses |
 | `app/Sources/FieverCore/Watch/WatchWords.swift` | What was said, and when |
+| `app/Sources/FieverCore/Watch/WatchFace.swift` | What the notch shows: eyes open or closed, bars or none |
+| `app/Sources/FieverCore/Watch/EyesMotion.swift` | When the eyes glance, blink and open |
+| `app/Sources/Fiever/Watch/WatchingEyes.swift` | Draws the logo's eyes and the bars |
 | `helper/src/watch/appWatch.ts` | Turns the sound into text, and what the AI is told about it all |
 | `helper/src/abilities/watch.ts` | The two tools: `watch_along` and `look_back` |

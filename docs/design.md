@@ -89,6 +89,10 @@ The glow is a soft, silvery wind that circles the notch.
 - The main agent's state wins. Job pulses wait until it is idle.
 - The trackpad tap is only felt with a finger on the trackpad, so the glow must be enough on its own.
 - On a screen without a notch, a small black pill at the top centre plays the same role.
+- **While it watches along** (since 28 December 2026), Fiever's logo sits left of the camera with eyes that look around, and
+  four light blue bars on the right follow the Mac's sound. The island is narrower than while listening and its halo a
+  quarter as strong, because it may stay for a whole film. Everything else the notch has to say comes first. What each
+  part means: [watching.md](watching.md#how-you-see-that-it-is-on).
 
 ### Closed notch
 

@@ -43,6 +43,7 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - While you hold the keys to ask something, your Mac's sound is off, so your microphone hears you and not the video.
   Fiever writes down what the volume was before it changes it, so even a crash can't leave your Mac silent for longer than
   until Fiever starts again.
+- The bars in the notch follow how loud your Mac is. That is one number, used at once and never kept or sent.
 - To watch without sound, switch off **Also hear what my Mac plays** in Settings > Screen.
 - It doesn't look or listen while you type in a password field, or while your Mac is locked or asleep.
 - It stops when you click the pill or say so, when nothing has moved and nobody has talked for 10 minutes, after 5 hours, when you switch off **Let Fiever

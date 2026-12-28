@@ -51,8 +51,8 @@ hears the sound from then on.
 - "I went to get tea. What did I miss since 20:00?"
 - "Sum up what we've seen so far."
 
-A pill under the notch shows that it is watching. Click it, or say "Stop watching", and every picture and word is
-gone. Netflix and Apple TV hide their picture from every screenshot, so there it sees only black. To watch without sound, use
+Fiever's eyes look around in the notch while it watches, and the bars beside them follow the sound. Click **Stop** under
+them, or say "Stop watching", and every picture and word is gone. Netflix and Apple TV hide their picture from every screenshot, so there it sees only black. To watch without sound, use
 Settings > Screen.
 
 ## Move things around by voice
