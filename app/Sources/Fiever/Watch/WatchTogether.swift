@@ -44,8 +44,9 @@ final class WatchTogether {
   private static let stillnessLimit = 600.0
   /// Longer than any film. Text costs money by the minute, so it doesn't go on all night.
   private static let longest = 5.0 * 3600
-  /// How long a question waits for the text of the last words, and when text is given up on.
-  private static let patience = 2.0
+  /// How long a question waits for the text of the last words, and when text is given up on. The helper waits
+  /// 2 seconds for the screen (SCREEN_WAIT_MS), and that comes in the same message.
+  private static let patience = 1.0
   private static let mostPatience = 20.0
   private static let mostFailures = 10
   /// A black gap between two scenes is shorter than this.

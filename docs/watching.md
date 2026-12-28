@@ -144,7 +144,7 @@ they have to be there before you ask.
 |---|---|
 | Silence and music | Never sent. Songs with words are, so you can ask about a lyric |
 | Someone talks without a pause | Cut at the quietest moment of the last 5 seconds |
-| You ask right after a sentence | Pressing the keys sends what was heard until then, and the answer waits up to 2 seconds for its text |
+| You ask right after a sentence | Pressing the keys sends what was heard until then, and the answer waits up to a second for its text |
 | Fiever's own voice | Left out. Its own YouTube player is heard |
 | Apps under **Never show these apps** | Not heard. If one opens, the stretch that was being heard is thrown away |
 | A slide stays on for 20 minutes of talking | Watching goes on, because words count as news too |
