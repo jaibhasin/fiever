@@ -20,6 +20,8 @@ enum EyesSample {
       return true
     }
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    // With Reduce Motion there would be nothing to see or to measure. The workflow switches it off.
+    print("EYES-REDUCE-MOTION \(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)")
     let voice = await readVoice(in: folder)
     let controller = AppController(settings: SettingsStore())
     await measure(controller, voice)
@@ -190,7 +192,12 @@ enum EyesSample {
         Hills()
         ZStack(alignment: .top) {
           GlowView(controller: controller, layout: layout)
-          if let label = story.label { StopPillView(label: label, stop: {}).padding(.top, layout.size.height + 12).transition(.opacity) }
+          if let label = story.label {
+            // Where NotchPanel puts it.
+            StopPillView(label: label, stop: {})
+              .padding(.top, layout.size.height + (controller.state == .idle ? 12 : 40))
+              .transition(.opacity)
+          }
         }
         .animation(.easeOut(duration: 0.22), value: story.label)
         .frame(width: size.width / zoom, height: size.height / zoom, alignment: .top)

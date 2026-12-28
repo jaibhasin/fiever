@@ -45,11 +45,13 @@ struct EyesMark: View {
   var body: some View {
     ZStack {
       FieverLoop(drawn: face.loop).fill(.white)
-      eye(at: -78)
-      eye(at: 130)
+      Group {
+        eye(at: -78)
+        eye(at: 130)
+      }
+      .opacity(min(1, max(0, (face.loop - 0.85) / 0.15)))  // not before the loop around them is there
     }
     .frame(width: size, height: size)
-    .opacity(face.loop == 0 ? 0 : 1)
   }
 
   /// A closed eye is a short line, a little wider and lower than the open one.
