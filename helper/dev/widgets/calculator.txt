@@ -1,0 +1,17 @@
+Here's a calculator. It won't judge you for doing tips on it.
+```widget Calculator
+root = Card("Calculator", [Text($shown, "heading"), keys])
+$shown = "0"
+$first = 0
+$op = ""
+$fresh = true
+ops = ["+", "−", "×", "÷"]
+raw = $op == "+" ? @Sum([$first, $shown]) : $op == "−" ? $first - $shown : $op == "×" ? $first * $shown : $op == "÷" ? $first / $shown : $shown
+result = $op == "÷" && $shown == 0 ? "Can't divide by 0" : $op == "" ? $shown : "" + @Round(raw, 8)
+rows = [["7", "8", "9", "÷"], ["4", "5", "6", "×"], ["1", "2", "3", "−"], ["C", "0", ".", "+"]]
+keys = Stack([Stack(@Each(rows, "row", Stack(@Each(row, "k", Button(k, k == "C" ? @Reset($shown, $first, $op, $fresh) : @Includes(ops, k) ? Action([@Set($shown, $fresh ? $shown : result), @Set($first, $shown), @Set($op, k), @Set($fresh, true)]) : k == "." && @Includes($shown, ".") && !$fresh ? Action([]) : Action([@Set($shown, $fresh ? (k == "." ? "0." : k) : $shown == "0" && k != "." ? k : $shown + k), @Set($fresh, false)]), @Includes(ops, k) ? "primary" : "secondary")), "row"))), Button("=", Action([@Set($shown, result), @Set($op, ""), @Set($fresh, true)]))])
+adds = Check("7 + 5 is 12", {}, ["7", "+", "5", "="], $shown == "12")
+chains = Check("2 + 3 × 4 is 20 on a simple calculator", {}, ["2", "+", "3", "×", "4", "="], $shown == "20")
+decimals = Check("0.1 + 0.2 is 0.3", {}, [".", "1", "+", ".", "2", "="], $shown == "0.3")
+zero = Check("dividing by zero says so", {}, ["8", "÷", "0", "="], $shown == "Can't divide by 0")
+```

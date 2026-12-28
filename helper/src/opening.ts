@@ -92,14 +92,14 @@ export async function writeOpening(model: ChatModel, ask: OpeningAsk, signal: Ab
 }
 
 /** The sentence to say, or undefined if the model skipped or wrote something that isn't one. */
-export function cleanOpening(text: string): string | undefined {
+export function cleanOpening(text: string, minWords = 3): string | undefined {
   const line = text.trim().split("\n")[0]!.trim().replace(/^["“”']+|["“”']+$/g, "");
   if (/^\W*skip\b/i.test(line)) return undefined;
   // Code, markdown, or a question: a question here would sound as if the user had to answer.
   if (/[=()[\]{}*#`?]/.test(line)) return undefined;
   const sentence = /^.+?[.!](?=\s|$)/.exec(line)?.[0] ?? line;
   const words = sentence.split(/\s+/).length;
-  if (words < 3 || words > MAX_WORDS) return undefined;
+  if (words < minWords || words > MAX_WORDS) return undefined;
   return /[.!]$/.test(sentence) ? sentence : `${sentence}.`;
 }
 

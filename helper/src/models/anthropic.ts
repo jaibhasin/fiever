@@ -146,12 +146,16 @@ export function createAnthropicModel(
           { signal },
         );
         let askedForTools = false;
+        let wrote = false;
         for await (const event of stream) {
           onActivity?.();
           if (event.type === "content_block_start" && event.content_block.type === "tool_use") {
             askedForTools = true;
+          } else if (event.type === "content_block_start" && event.content_block.type === "thinking" && wrote) {
+            yield "\n"; // it thinks again, so what it writes next is a new piece and begins on its own line
           } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
             yield event.delta.text;
+            wrote = true;
           } else if (event.type === "message_delta" && event.delta.stop_reason === "refusal") {
             // Say something short instead of going silent.
             yield "I can't help with that one.";
