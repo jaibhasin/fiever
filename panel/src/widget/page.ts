@@ -38,7 +38,7 @@ export interface WidgetApi {
    * Draw this program. `state` is JSON: values to put in, or null to keep what is there. While the AI is still
    * `writing`, the program may be half finished, and nothing in it can be used yet. `waiting`: null when it isn't.
    */
-  show(program: string, state: string | null, writing: boolean, waiting?: Waiting | null): void;
+  show(program: string, state: string | null, writing: boolean, waiting?: Waiting | null, reset?: boolean): void;
   /** The window is closing: tell the last change now. */
   leave(): void;
   /** Where the pointer is on the page, or -1, -1 when it left. macOS tells only the app, not the page. */
@@ -220,9 +220,19 @@ function lightUp(): void {
 }
 
 const api: WidgetApi = {
-  show(program, values, writing, nowWaiting = null) {
-    if (shown?.writing === false) before = look(stage);
+  show(program, values, writing, nowWaiting = null, reset = false) {
+    if (reset) before = undefined;
+    else if (shown?.writing === false) before = look(stage);
     shown = { program: String(program), writing: writing === true };
+    if (reset) {
+      clearTimeout(timer);
+      timer = undefined;
+      reported = "{}";
+      reportedAt = -Infinity;
+      state = {};
+      renderer?.dispose();
+      renderer = null;
+    }
     wait(nowWaiting); // first, so a program that asks as soon as it is drawn doesn't ask twice
     if (values === null) {
       draw();

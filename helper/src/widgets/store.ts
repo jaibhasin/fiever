@@ -31,6 +31,7 @@ const Widget = z.object({
   problems: z.array(z.string()).optional(),
   /** When it was last made, changed or used, as an ISO date. */
   used: z.string(),
+  pinned: z.boolean().optional(),
   deleted: z.string().optional(),
 });
 export type Widget = z.infer<typeof Widget>;
@@ -56,9 +57,10 @@ export class WidgetStore {
     }
   }
 
-  /** The one used last comes first. */
+  /** Pinned widgets first, with the one used last first in each group. */
   list(): Widget[] {
-    return [...this.all.values()].filter(({ deleted }) => !deleted).sort((a, b) => b.used.localeCompare(a.used));
+    return [...this.all.values()].filter(({ deleted }) => !deleted)
+      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.used.localeCompare(a.used));
   }
 
   get(id: string): Widget | undefined {
@@ -77,11 +79,12 @@ export class WidgetStore {
   }
 
   /** A name that no other widget has: "Quiz", then "Quiz 2". */
-  freeName(name: string): string {
-    const wanted = name.trim().slice(0, 50) || "Widget";
-    const taken = new Set(this.list().map((widget) => plain(widget.name)));
+  freeName(name: string, except?: string): string {
+    const wanted = name.trim().slice(0, except === undefined ? 50 : 60) || "Widget";
+    const taken = new Set(this.list().filter(({ id }) => id !== except).map((widget) => plain(widget.name)));
     for (let n = 1; ; n++) {
-      const free = n === 1 ? wanted : `${wanted} ${n}`;
+      const suffix = n === 1 ? "" : ` ${n}`;
+      const free = wanted.slice(0, 60 - suffix.length).trimEnd() + suffix;
       if (!taken.has(plain(free))) return free;
     }
   }
@@ -91,13 +94,37 @@ export class WidgetStore {
   }
 
   save(widget: Omit<Widget, "used">): Widget {
-    const saved = { ...widget, used: this.now().toISOString() };
+    return this.write({ ...widget, used: this.now().toISOString() });
+  }
+
+  private write(saved: Widget): Widget {
     this.all.set(saved.id, saved);
     const file = join(this.folder, `${saved.id}.json`);
     // Written beside the file and then renamed, so a crash never leaves half a file.
     writeFileSync(`${file}.tmp`, JSON.stringify(saved), { mode: 0o600 });
     renameSync(`${file}.tmp`, file);
     return saved;
+  }
+
+  rename(id: string, name: string): Widget | undefined {
+    const widget = this.get(id);
+    const wanted = name.trim().slice(0, 60);
+    if (!widget || !plain(wanted)) return undefined;
+    return this.save({ ...widget, name: this.freeName(wanted, id) });
+  }
+
+  setPinned(id: string, pinned: boolean): Widget | undefined {
+    const widget = this.get(id);
+    if (!widget) return undefined;
+    const { pinned: _, ...rest } = widget;
+    return this.write(pinned ? { ...rest, pinned: true } : rest);
+  }
+
+  reset(id: string): Widget | undefined {
+    const widget = this.get(id);
+    if (!widget) return undefined;
+    const { waiting: _, ...rest } = widget;
+    return this.save({ ...rest, state: {} });
   }
 
   remove(id: string): void {
@@ -109,7 +136,7 @@ export class WidgetStore {
   restore(name: string): Widget | undefined {
     const gone = this.find(name, [...this.all.values()].filter(({ deleted }) => deleted));
     if (!gone) return undefined;
-    const { deleted: _, ...widget } = gone;
+    const { deleted: _, waiting: _waiting, ...widget } = gone;
     return this.save({ ...widget, name: this.freeName(widget.name) });
   }
 }

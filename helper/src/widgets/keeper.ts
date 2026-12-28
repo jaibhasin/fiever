@@ -77,6 +77,33 @@ export class WidgetKeeper {
     if (widget) this.show(widget);
   }
 
+  renameById(id: string, name: string): void {
+    const widget = this.store.rename(id, name);
+    if (!widget) return;
+    if (this.open.has(id)) this.show({ ...widget, state: {} });
+    else this.sendList();
+  }
+
+  pinById(id: string, pinned: boolean): void {
+    if (this.store.setPinned(id, pinned)) this.sendList();
+  }
+
+  resetById(id: string): void {
+    const widget = this.store.reset(id);
+    if (!widget) return;
+    this.partner?.drop(id);
+    if (this.open.has(id)) this.show(widget, false, true);
+    else this.sendList();
+  }
+
+  deleteById(id: string): void {
+    if (!this.store.get(id)) return;
+    this.store.remove(id);
+    this.partner?.drop(id);
+    this.hide(id);
+    this.sendList();
+  }
+
   /** Its window closed, whoever closed it. It comes after the last `changed`. True if it was one of ours. */
   closed(window: string): boolean {
     if (!window.startsWith(WINDOW)) return false;
@@ -86,7 +113,7 @@ export class WidgetKeeper {
 
   /** The names for the notch's home. The app starts without any, so an empty list is only news later on. */
   sendList({ evenIfEmpty = true } = {}): void {
-    const widgets = this.store.list().slice(0, 50).map(({ id, name }) => ({ id, name }));
+    const widgets = this.store.list().slice(0, 50).map(({ id, name, pinned }) => ({ id, name, ...(pinned ? { pinned } : {}) }));
     if (widgets.length > 0 || evenIfEmpty) this.send({ type: "widgets", widgets });
   }
 
@@ -132,14 +159,14 @@ export class WidgetKeeper {
 
   // ---- for WidgetAnswer ----
 
-  show(widget: Pick<Widget, "id" | "name" | "program" | "state" | "waiting">, writing = false): void {
+  show(widget: Pick<Widget, "id" | "name" | "program" | "state" | "waiting">, writing = false, reset = false): void {
     this.open.add(widget.id);
     const state = json(widget.state);
     if (widget.program.length > LONGEST_PROGRAM) return;
     const { failed } = widget.waiting ?? {};
     // Nothing can be pressed while Fiever thinks. When that failed, it is the user's again, with "Try again" beside it.
     const waiting = widget.waiting && !writing ? { waiting: { locked: failed === undefined, ...(failed === undefined ? {} : { failed }) } } : {};
-    this.send({ type: "widget.show", id: widget.id, name: widget.name, program: widget.program, ...(state ? { state } : {}), writing, ...waiting });
+    this.send({ type: "widget.show", id: widget.id, name: widget.name, program: widget.program, ...(state ? { state } : {}), writing, ...waiting, ...(reset ? { reset } : {}) });
     if (!writing) this.sendList();
   }
 
@@ -371,9 +398,10 @@ export class WidgetAnswer {
     if (this.over) return;
     if (done) Object.assign(draft, { code, starts, written: { name, text }, whole: true });
     // The page can draw half a program, but not one without its root.
-    if (!/^\s*root\s*=/m.test(code.program) || this.wasClosed(draft)) return;
+    const saved = this.store.get(draft.id);
+    if (!/^\s*root\s*=/m.test(code.program) || this.wasClosed(draft) || (draft.old && !saved)) return;
     draft.shown = true;
-    this.keeper.show({ ...draft, program: code.program, state: draft.old?.state ?? {} }, true);
+    this.keeper.show({ ...draft, name: saved?.name ?? draft.name, program: code.program, state: saved?.state ?? {} }, true);
   }
 
   /**
@@ -428,7 +456,8 @@ export class WidgetAnswer {
 
   /** As it was before this answer began to write it anew. */
   private putBack(old: Widget): void {
-    if (this.keeper.isOpen(old.id)) this.keeper.show(this.store.get(old.id) ?? old);
+    const saved = this.store.get(old.id);
+    if (saved && this.keeper.isOpen(old.id)) this.keeper.show(saved);
     void this.keeper.partner?.check(old.id);
   }
 
@@ -439,7 +468,8 @@ export class WidgetAnswer {
     for (const draft of this.drafts.values()) {
       if (draft.whole && !this.unseenIn(draft)) this.keep(draft, []);
       else if (draft.old) {
-        this.keeper.show(this.store.get(draft.id) ?? draft.old);
+        const saved = this.store.get(draft.id);
+        if (saved) this.keeper.show(saved);
         void this.keeper.partner?.check(draft.id);
       }
       else this.keeper.hide(draft.id);
@@ -452,12 +482,15 @@ export class WidgetAnswer {
   }
 
   private keep(draft: Draft, problems: string[]): void {
-    const { id, name, code } = draft;
+    const { id, code } = draft;
+    const current = this.store.get(id);
+    if (draft.old && !current) return;
     if (!code.program) return this.keeper.hide(id);
     // The state as it is now: the user may have used the old one while the new one was being written.
-    const state = this.store.get(id)?.state ?? {};
+    const state = current?.state ?? {};
+    const name = current?.name ?? draft.name;
     this.wrote.add(name);
-    const saved = this.store.save({ id, name, ...code, state, ...(problems.length > 0 ? { problems } : {}) });
+    const saved = this.store.save({ id, name, ...code, state, ...(current?.pinned ? { pinned: true } : {}), ...(problems.length > 0 ? { problems } : {}) });
     if (this.wasClosed(draft)) this.keeper.sendList();
     else this.keeper.show(saved);
     void this.keeper.partner?.check(id); // the new program may begin with Fiever's turn

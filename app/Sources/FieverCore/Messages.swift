@@ -145,7 +145,7 @@ private enum Field: String, CodingKey {
   case jobId, textBox, summary
   case options, entries
   case item, windows, widgets
-  case did, note, name, program, writing, waiting
+  case did, note, name, program, writing, waiting, pinned, reset
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
 }
@@ -175,6 +175,10 @@ public enum AppMessage: Equatable, Sendable {
   case widgetChanged(id: String, state: String)
   /// Show this kept widget again: the user picked it from the list in the notch.
   case widgetOpen(id: String)
+  case widgetRename(id: String, name: String)
+  case widgetPin(id: String, pinned: Bool)
+  case widgetReset(id: String)
+  case widgetDelete(id: String)
   /// The program of this kept widget asks Fiever something, in its own words. Fiever does its part in the widget.
   case widgetAsked(id: String, words: String)
   /// That failed, and the user pressed "Try again".
@@ -226,6 +230,10 @@ extension AppMessage: Codable {
     case playChanged = "play.changed"
     case widgetChanged = "widget.changed"
     case widgetOpen = "widget.open"
+    case widgetRename = "widget.rename"
+    case widgetPin = "widget.pin"
+    case widgetReset = "widget.reset"
+    case widgetDelete = "widget.delete"
     case widgetAsked = "widget.asked"
     case widgetRetry = "widget.retry"
     case turnSay = "turn.say"
@@ -312,6 +320,14 @@ extension AppMessage: Codable {
       self = .widgetChanged(id: try box.decode(String.self, forKey: .id), state: try box.decode(String.self, forKey: .state))
     case .widgetOpen:
       self = .widgetOpen(id: try box.decode(String.self, forKey: .id))
+    case .widgetRename:
+      self = .widgetRename(id: try box.decode(String.self, forKey: .id), name: try box.decode(String.self, forKey: .name))
+    case .widgetPin:
+      self = .widgetPin(id: try box.decode(String.self, forKey: .id), pinned: try box.decode(Bool.self, forKey: .pinned))
+    case .widgetReset:
+      self = .widgetReset(id: try box.decode(String.self, forKey: .id))
+    case .widgetDelete:
+      self = .widgetDelete(id: try box.decode(String.self, forKey: .id))
     case .widgetAsked:
       self = .widgetAsked(id: try box.decode(String.self, forKey: .id), words: try box.decode(String.self, forKey: .words))
     case .widgetRetry:
@@ -388,6 +404,20 @@ extension AppMessage: Codable {
       try box.encode(state, forKey: .state)
     case .widgetOpen(let id):
       try box.encode(Kind.widgetOpen, forKey: .type)
+      try box.encode(id, forKey: .id)
+    case .widgetRename(let id, let name):
+      try box.encode(Kind.widgetRename, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(name, forKey: .name)
+    case .widgetPin(let id, let pinned):
+      try box.encode(Kind.widgetPin, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(pinned, forKey: .pinned)
+    case .widgetReset(let id):
+      try box.encode(Kind.widgetReset, forKey: .type)
+      try box.encode(id, forKey: .id)
+    case .widgetDelete(let id):
+      try box.encode(Kind.widgetDelete, forKey: .type)
       try box.encode(id, forKey: .id)
     case .widgetAsked(let id, let words):
       try box.encode(Kind.widgetAsked, forKey: .type)
@@ -626,7 +656,8 @@ extension HelperMessage: Codable {
           id: try box.decode(String.self, forKey: .id), name: try box.decode(String.self, forKey: .name),
           program: try box.decode(String.self, forKey: .program), state: try box.decodeIfPresent(String.self, forKey: .state),
           writing: try box.decode(Bool.self, forKey: .writing),
-          waiting: try box.decodeIfPresent(KeptWidget.Waiting.self, forKey: .waiting)))
+          waiting: try box.decodeIfPresent(KeptWidget.Waiting.self, forKey: .waiting),
+          reset: try box.decodeIfPresent(Bool.self, forKey: .reset) ?? false))
       return
     case .widgetHide:
       self = .widgetHide(id: try box.decode(String.self, forKey: .id))
@@ -788,6 +819,7 @@ extension HelperMessage: Codable {
       try box.encodeIfPresent(widget.state, forKey: .state)
       try box.encode(widget.writing, forKey: .writing)
       try box.encodeIfPresent(widget.waiting, forKey: .waiting)
+      if widget.reset { try box.encode(true, forKey: .reset) }
     case .widgetHide(let id):
       try start(.widgetHide, nil)
       try box.encode(id, forKey: .id)

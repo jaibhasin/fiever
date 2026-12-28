@@ -114,6 +114,29 @@ describe("the page of a widget", () => {
     expect(states().at(-1)).toMatchObject({ $n: 20 });
   });
 
+  it("resets an open widget to program defaults and discards its pending report", async () => {
+    const list = LIST.replace("$items = []", '$items = [{text: "Apples"}]');
+    api.show(list, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
+    await drawn();
+    const field = document.querySelector("input")!;
+    field.value = "Eggs";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    const animate = vi.fn(() => ({} as Animation));
+    const originalAnimate = Element.prototype.animate;
+    Element.prototype.animate = animate;
+    try {
+      api.show(list, null, false, null, true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.animate = originalAnimate;
+    }
+    expect(text()).toContain("Apples");
+    expect(text()).not.toContain("Milk");
+    expect(document.querySelector("input")?.value).toBe("");
+    expect(JSON.stringify(states())).not.toMatch(/Milk|Eggs/);
+  });
+
   it("doesn't lose the last thing when the window closes right after it", async () => {
     api.show(LIST, '{"$items": [], "$draft": "Rice"}', false);
     await drawn();
