@@ -61,8 +61,9 @@ The renderer was made to draw a reply that is still arriving, so the widget buil
 starts to work when it is complete.
 
 A small model sometimes writes the block wrong. So `helper/src/reply.ts` finds it also in the middle of a line, without
-its ``` or without its end, and never lets code through to the voice. If a program still got lost, or the AI opened the
-guide and wrote no widget, it hears so and writes it again, without a word to you.
+its ``` or without its end, and never lets code through to the voice. "show To-do" without the ``` counts when there
+is a widget with that name. "delete To-do" doesn't: the AI has to write that line again. If a program still got lost,
+or the AI opened the guide and wrote no widget, it hears so and writes it again, without a word to you.
 
 ## How we know it works
 
