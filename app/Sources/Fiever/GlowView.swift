@@ -158,55 +158,64 @@ struct GlowView: View {
   private var island: some View {
     let size = islandSize
     let radius = min(22, size.height / 2)
+    let shape = UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
     return ZStack(alignment: .top) {
-      UnevenRoundedRectangle(bottomLeadingRadius: radius, bottomTrailingRadius: radius, style: .continuous)
+      shape
         .fill(.black)
         .opacity(isOpen || !layout.hasNotch ? 1 : 0)
         .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 10, y: 4)
-      if isOpen {
-        VStack(spacing: 0) {
-          HStack {
-            Group {
-              if face != nil {
-                WatchingEyes(motion: controller.eyes)
-              } else if let waiting {
-                RobotFace(state: .question, color: waiting.color, size: 18)
-              } else if !busy.isEmpty {
-                HStack(spacing: -5) {
-                  ForEach(busy.prefix(3)) { RobotFace(state: .running, color: $0.color, size: 18) }
-                }
-              } else if thinking {
-                ThinkingSpark(time: motion.seconds, colors: look?.colors ?? [.white], still: reduceMotion)
-              } else {
-                orb
-              }
-            }
-            .padding(.leading, face == nil ? 18 : 14)
-            Spacer(minLength: face == nil || layout.hasNotch ? layout.size.width : 0)
-            Group {
-              if let face {
-                if let bars = face.bars { WatchBars(sound: controller.watchSound, bars: bars).transition(.opacity) }
-              } else if thinking {
-                ThinkingSpark(time: motion.seconds, colors: look?.colors ?? [.white], size: 10, phase: 1.4, still: reduceMotion)
-              } else if !busy.isEmpty {
-                WorkingDots(time: motion.seconds, count: busy.count, still: reduceMotion)
-              } else {
-                bars
-              }
-            }
-            .padding(.trailing, face == nil ? 18 : 15)
-          }
-          .frame(height: layout.size.height)
-          if let text {
-            label(text)
-              .frame(height: Self.textRow - 6)
-              .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
-          }
-        }
-        .transition(.opacity)
-      }
+      ZStack(alignment: .top) { inside }
+      .frame(width: size.width, height: size.height, alignment: .top)
+      // What is inside goes with the island, and is never left behind in the open while it shrinks.
+      .clipShape(shape)
     }
     .frame(width: size.width, height: size.height)
+  }
+
+  /// The orb and the bars, or whatever stands in for them, and the word below.
+  @ViewBuilder private var inside: some View {
+    if isOpen {
+      VStack(spacing: 0) {
+        HStack {
+          Group {
+            if face != nil {
+              WatchingEyes(motion: controller.eyes)
+            } else if let waiting {
+              RobotFace(state: .question, color: waiting.color, size: 18)
+            } else if !busy.isEmpty {
+              HStack(spacing: -5) {
+                ForEach(busy.prefix(3)) { RobotFace(state: .running, color: $0.color, size: 18) }
+              }
+            } else if thinking {
+              ThinkingSpark(time: motion.seconds, colors: look?.colors ?? [.white], still: reduceMotion)
+            } else {
+              orb
+            }
+          }
+          .padding(.leading, face == nil ? 18 : 14)
+          Spacer(minLength: face == nil || layout.hasNotch ? layout.size.width : 0)
+          Group {
+            if let face {
+              if let bars = face.bars { WatchBars(sound: controller.watchSound, bars: bars).transition(.opacity) }
+            } else if thinking {
+              ThinkingSpark(time: motion.seconds, colors: look?.colors ?? [.white], size: 10, phase: 1.4, still: reduceMotion)
+            } else if !busy.isEmpty {
+              WorkingDots(time: motion.seconds, count: busy.count, still: reduceMotion)
+            } else {
+              bars
+            }
+          }
+          .padding(.trailing, face == nil ? 18 : 15)
+        }
+        .frame(height: layout.size.height)
+        if let text {
+          label(text)
+            .frame(height: Self.textRow - 6)
+            .transition(.opacity.combined(with: .scale(scale: 0.92, anchor: .top)))
+        }
+      }
+      .transition(.opacity)
+    }
   }
 
   /// A small glossy ball in the state's colour. While thinking, its colours turn.
