@@ -196,6 +196,9 @@ what my Mac plays** in Settings > Screen. Watching stops by itself after 5 hours
   It sent the two sentences and nothing else. Apple's dictation read both back without a mistake. All together took 5 to 6% of
   one processor core. Sentences under music and noise scored 0.34 or more as a voice, tunes and noise 0.04 or less, and the
   line is at 0.15.
+- **The eyes in the notch, on GitHub's Mac:** about 1% of one processor core while nobody talks, and about 6% while the bars
+  move, plus about as much again for macOS drawing them, in a build that isn't optimised.
+- **Silencing the Mac while the keys are held, on GitHub's Mac:** the sound was off within 8 ms, and came back as it was.
 - **Not measured:** Sarvam's text for a film or a lecture, real lectures and films over hours, battery on a MacBook, and answers from a real AI. The numbers
   above come from screens that were made for testing, so expect real videos to do somewhat worse.
 

@@ -164,10 +164,10 @@ struct GlowView: View {
         .fill(.black)
         .opacity(isOpen || !layout.hasNotch ? 1 : 0)
         .shadow(color: .black.opacity(isOpen ? 0.35 : 0), radius: 10, y: 4)
-      ZStack(alignment: .top) { inside }
-      .frame(width: size.width, height: size.height, alignment: .top)
       // What is inside goes with the island, and is never left behind in the open while it shrinks.
-      .clipShape(shape)
+      ZStack(alignment: .top) { inside }
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .clipShape(shape)
     }
     .frame(width: size.width, height: size.height)
   }
