@@ -1,0 +1,8 @@
+Here is what I found so far.
+root = Stack([ok1, bad1, ok2, missing])
+ok1 = News(1, "A story that is fine", "Example Times", "1 hour ago", "Nothing wrong here.")
+This one came out broken.
+bad1 = News("not a number")
+bad2 = Nonsense(1, 2)
+And this one is fine again.
+ok2 = News(2, "Another story that is fine", "Sample Post", "2 hours ago", null)

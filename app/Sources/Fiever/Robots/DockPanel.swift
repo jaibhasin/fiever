@@ -32,6 +32,8 @@ final class DockModel {
   var selected: String?
   /// True once the user closes the open row, so no row opens by itself until the home reopens.
   var allClosed = false
+  /// The user's own widgets, the last used first.
+  var widgets: [WidgetName] = []
   var entries: [ConversationEntry] = []
   /// The 3D answers among them, which can be saved as clips.
   var clips: ClipLibrary?
@@ -69,6 +71,15 @@ final class DockActions {
   var openSettings: () -> Void = {}
   var clearHistory: () -> Void = {}
   var newSession: () -> Void = {}
+  /// Show this one of the user's widgets again.
+  var openWidget: (String) -> Void = { _ in }
+  var renameWidget: (String, String) -> Void = { _, _ in }
+  var pinWidget: (String, Bool) -> Void = { _, _ in }
+  var resetWidget: (String) -> Void = { _ in }
+  var deleteWidget: (String) -> Void = { _ in }
+  var keepHomeOpen: () -> Void = {}
+  var focusHome: () -> Void = {}
+  var unfocusHome: () -> Void = {}
   /// Open the home, with this robot's row open.
   var open: (String?) -> Void = { _ in }
 }
@@ -108,6 +119,9 @@ final class DockPanel: NSPanel {
     animationBehavior = .none
     title = "Fiever"
     actions.open = { [weak self] id in self?.openHome(selecting: id) }
+    actions.keepHomeOpen = { [weak self] in self?.pin() }
+    actions.focusHome = { [weak self] in self?.makeKey() }
+    actions.unfocusHome = { [weak self] in self?.giveKeysBack() }
     contentView = FirstClickHostingView(rootView: StageView(model: model, actions: actions))
     hotspot.onClick = { [weak self] in self?.notchClicked() }
     hotspot.onHover = { [weak self] in
@@ -254,9 +268,15 @@ final class DockPanel: NSPanel {
 
   override func cancelOperation(_ sender: Any?) { closeHome() }
 
+  private func giveKeysBack() {
+    guard isKeyWindow else { return }
+    orderOut(nil)
+    if model.stage != .hidden { orderFrontRegardless() }
+  }
+
   /// A click inside a home that opened by pointing means the user is using it, so it stays.
   override func sendEvent(_ event: NSEvent) {
-    if event.type == .leftMouseDown, homeIsOpen, !pinned { pin() }
+    if homeIsOpen, !pinned, event.type == .leftMouseDown || event.type == .rightMouseDown { pin() }
     super.sendEvent(event)
   }
 

@@ -15,6 +15,8 @@ final class DrawingPanel {
   var onClosed: () -> Void = {}
   /// Called when the user clicks a card. Only its number comes from the page.
   var onOpen: (Int) -> Void = { _ in }
+  /// The user tapped a part of the drawing. note: which one. did: what Fiever should answer, once they ask.
+  var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
   /// A named part of a widget moved, appeared or went (the page said so, or a window moved).
   var onAnchorsChanged: () -> Void = {}
 
@@ -39,6 +41,7 @@ final class DrawingPanel {
       let window = WidgetWindow(corner: corner)
       window.onClosed = { [weak self] in self?.slotClosed(corner.rawValue) }
       window.onOpen = { [weak self] in self?.onOpen($0) }
+      window.onPlay = { [weak self] in self?.onPlay($0, $1) }
       window.onAnchorsChanged = { [weak self] in self?.onAnchorsChanged() }
       return window
     }
@@ -46,7 +49,7 @@ final class DrawingPanel {
       // Earlier slots of the same answer, the user's marks and highlights: never cover them.
       window.taken = { [weak self] in
         guard let self else { return [] }
-        let earlier = self.activeSlots.filter { $0 < slot }.sorted().map { self.windows[$0].frame }
+        let earlier = self.activeSlots.filter { $0 < slot }.sorted().map { self.windows[$0].home }
         return earlier + self.avoidanceRects + self.keepRects
       }
       window.kept = { [weak self] in self?.keepRects ?? [] }
@@ -180,8 +183,8 @@ final class DrawingPanel {
   func draw(line: Int, code: String) {
     lastLine = line
     let updates = splitter.ingest(code)
-    apply(updates, line: line)
     updateWidths()
+    apply(updates, line: line)
   }
 
   func revealLine(_ line: Int, seconds: Double) {
@@ -194,7 +197,6 @@ final class DrawingPanel {
   func finishDrawing() {
     let updates = splitter.finish()
     apply(updates, line: lastLine)
-    updateWidths()
     for slot in activeSlots {
       windows[slot].finishDrawing()
     }
@@ -232,11 +234,12 @@ final class DrawingPanel {
         activeSlots.insert(slot)
         placeSlot(window, slot: slot, corners: corners)
         window.setPlacement(anchor: anchor, size: size, replace: false)
-        window.prepareForNewRoot(on: targetScreen, compact: splitter.usesColumns || activeSlots.count > 1)
+        window.prepareForNewRoot(on: targetScreen, compact: isSplit)
         window.startDrawing()
-        window.draw(line: 0, code: root)
+        // These are only its frame and what the other windows show. Its own first part opens the window.
+        window.draw(line: 0, code: root, opens: false)
         for statement in replay {
-          window.draw(line: 0, code: statement)
+          window.draw(line: 0, code: statement, opens: false)
         }
         for photo in turnPhotos {
           window.showPhoto(number: photo.number, mime: photo.mime, data: photo.data)
@@ -252,7 +255,7 @@ final class DrawingPanel {
           activeSlots.insert(slot)
           placeSlot(window, slot: slot, corners: corners)
           window.setPlacement(anchor: anchor, size: size, replace: false)
-          window.prepareForNewRoot(on: targetScreen, compact: splitter.usesColumns || activeSlots.count > 1)
+          window.prepareForNewRoot(on: targetScreen, compact: isSplit)
           if turnStarted { window.startDrawing() }
         }
         window.draw(line: line, code: code)
@@ -274,10 +277,13 @@ final class DrawingPanel {
     }
   }
 
+  /// Several windows share the screen, so each is a little narrower. The root says how many there will be
+  /// before the first one opens, so none has to get narrower when the next one comes.
+  private var isSplit: Bool { splitter.slotCount > 1 }
+
   private func updateWidths() {
-    let compact = activeSlots.count > 1
     for slot in activeSlots {
-      windows[slot].setCompact(compact)
+      windows[slot].setCompact(isSplit)
     }
   }
 
@@ -302,6 +308,7 @@ final class DrawingPanel {
 
   private func slotClosed(_ slot: Int) {
     activeSlots.remove(slot)
+    splitter.slotClosed(slot)
     if !windows.contains(where: \.isVisible) {
       onClosed()
     }
@@ -318,6 +325,7 @@ final class DrawingPanel {
 private final class WidgetWindow: NSPanel {
   var onClosed: () -> Void = {}
   var onOpen: (Int) -> Void = { _ in }
+  var onPlay: (_ note: String, _ did: String?) -> Void = { _, _ in }
 
   /// Frames this window must not cover, given by DrawingPanel.
   var taken: () -> [CGRect] = { [] }
@@ -353,10 +361,25 @@ private final class WidgetWindow: NSPanel {
   private var lastMeasuredHeight: CGFloat = initialCardHeight
   private var preferredScreen: NSScreen?
   private var anchor: CGRect?
+  /// On its way to where it belongs. See WindowGlide.
+  private var glide: WindowGlide?
+  private var ticker: CADisplayLink?
+  /// The last answer's drawing is still up while the next one is being written. Until the new one takes
+  /// over, the window stays exactly as it is.
+  private var holdsOldDrawing = false
+  /// Its place or size was changed meanwhile, for the new drawing.
+  private var placeIsNew = false
+  private let oldDrawing = OldDrawing()
   private(set) var widgetSize: WidgetSize = .medium
   /// Where the page says its named parts are, in its own points from its top left.
   private var pageAnchors: [String: CGRect] = [:]
   private var moveWatch: [NSObjectProtocol] = []
+  /// On the screen, but with nothing in it to look at yet.
+  private var isUnseen = false
+  /// Shows the window after three seconds, also when its page never says anything.
+  private var showFallback: Task<Void, Never>?
+  /// Tells the page where the pointer is, so 3D parts can light up under it.
+  private var pointer: PointerWatcher?
 
   private struct Call {
     let script: String
@@ -410,6 +433,11 @@ private final class WidgetWindow: NSPanel {
   override var canBecomeKey: Bool { false }
   override var canBecomeMain: Bool { false }
 
+  /// macOS pushes windows back onto the screen. One that glides in over the screen's edge has to stay free.
+  override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+    glide == nil ? super.constrainFrameRect(frameRect, to: screen) : frameRect
+  }
+
   func hasRevealed(line: Int) -> Bool {
     line <= spokenLine
   }
@@ -437,21 +465,22 @@ private final class WidgetWindow: NSPanel {
     self.anchor = anchor
     widgetSize = size
     guard replace, changed, !movedByUser else { return }
-    if lastLoneFigure { resizeTo(height: lastMeasuredHeight, loneFigure: true) } else { placeInitial() }
+    placeIsNew = true
+    if !holdsOldDrawing { settle() }
   }
 
   /// A new size, asked for by voice. Cards get a new width, and the page then says how tall that makes
   /// them. A lone 3D figure has no height of its own, so it gets both here.
   func resize(to size: WidgetSize) {
     widgetSize = size
-    resizeTo(height: lastMeasuredHeight, loneFigure: lastLoneFigure)
+    settle()
   }
 
   /// Find its place beside the anchor again, keeping its size, because a widget above it grew.
   func restack() {
-    guard anchor != nil, !movedByUser, let screen = activeScreen(), let beside = besideAnchor(frame.size, on: screen)
+    guard anchor != nil, !movedByUser, let screen = activeScreen(), let beside = besideAnchor(home.size, on: screen)
     else { return }
-    if beside != frame { setFrame(beside, display: true) }
+    if beside != home { move(to: beside, smoothly: true) }
   }
 
   private func cardWidth(on screen: NSScreen) -> CGFloat {
@@ -468,16 +497,19 @@ private final class WidgetWindow: NSPanel {
     self.preferredScreen = screen
     self.compact = compact
     self.crashed = false
+    self.placeIsNew = true
+    guard !isVisible else { return }  // it moves when the new drawing takes over from the old one
     self.lastLoneFigure = false
     self.lastMeasuredHeight = Self.initialCardHeight
     if !movedByUser { placeInitial() }
   }
 
+  /// Once something can be seen in it, a window keeps its width until the next answer.
   func setCompact(_ compact: Bool) {
-    guard self.compact != compact else { return }
+    guard self.compact != compact, !opened else { return }
     self.compact = compact
-    guard opened, !lastLoneFigure else { return }
-    resizeTo(height: lastMeasuredHeight, loneFigure: false)
+    placeIsNew = true
+    if !isVisible { placeInitial() }
   }
 
   func startDrawing() {
@@ -488,12 +520,19 @@ private final class WidgetWindow: NSPanel {
     firstLine = nil
     spokenLine = -1
     opened = false
+    holdsOldDrawing = isVisible
     call("window.fiever.start()")
   }
 
-  func draw(line: Int, code: String) {
-    if code.hasPrefix("root") { crashed = false }
-    firstLine = min(firstLine ?? line, line)
+  /// `opens`: the window opens for this part, as soon as its sentence is spoken.
+  func draw(line: Int, code: String, opens: Bool = true) {
+    if code.hasPrefix("root") {
+      crashed = false
+      if holdsOldDrawing, !opened { oldDrawing.remember(web, size: home.size) }
+      // Closed since: what the page still holds must not flash up when the window opens again.
+      if !isVisible { call("window.fiever.forget()") }
+    }
+    if opens { firstLine = min(firstLine ?? line, line) }
     openIfNeeded()
     call("window.fiever.draw(line, code)", ["line": line, "code": code])
   }
@@ -506,6 +545,10 @@ private final class WidgetWindow: NSPanel {
 
   func finishDrawing() {
     call("window.fiever.finish()")
+    oldDrawing.fadeOut()
+    guard opened else { return }  // nothing came of it: the old drawing stays where it is
+    holdsOldDrawing = false
+    if placeIsNew { settle() }
   }
 
   func showPhoto(number: Int, mime: String, data: Data) {
@@ -519,7 +562,19 @@ private final class WidgetWindow: NSPanel {
   private func openIfNeeded() {
     guard !opened, !crashed, let firstLine, firstLine <= spokenLine else { return }
     opened = true
-    if !isVisible { placeInitial() }
+    if isVisible {
+      oldDrawing.stand(at: home, behind: windowNumber)
+    } else {
+      placeInitial()
+      // It opens unseen, and shows itself once its page has something to show: see resizeTo.
+      hide()
+      animationBehavior = .none
+      showFallback = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(3))
+        guard !Task.isCancelled else { return }
+        self?.showOnceDrawn()  // also when the page never says anything
+      }
+    }
     orderFrontRegardless()
   }
 
@@ -545,13 +600,20 @@ private final class WidgetWindow: NSPanel {
     content.layer?.backgroundColor = NSColor.clear.cgColor
 
     web.frame = content.bounds
-    web.autoresizingMask = [.width, .height]
+    web.autoresizingMask = [.width, .minYMargin]  // its height is up to fitPage()
     web.underPageBackgroundColor = .clear
     web.setValue(false, forKey: "drawsBackground")
+
+    pointer = PointerWatcher(over: web) { [weak self] point in
+      // Only a 3D figure has anything that lights up.
+      guard let self, self.lastLoneFigure, self.pageIsReady, !self.crashed else { return }
+      self.run(Call(script: "window.fiever.hover(x, y)", values: ["x": Double(point?.x ?? -1), "y": Double(point?.y ?? -1)]))
+    }
 
     let bar = DragBar(
       frame: CGRect(x: 0, y: content.bounds.maxY - Self.barHeight, width: content.bounds.width, height: Self.barHeight))
     bar.autoresizingMask = [.width, .minYMargin]
+    bar.onGrabbed = { [weak self] in self?.stopGliding() }
     bar.onMoved = { [weak self] in
       self?.movedByUser = true
       self?.movedByVoice = false
@@ -570,33 +632,53 @@ private final class WidgetWindow: NSPanel {
     return preferredScreen ?? NSScreen.main
   }
 
+  // ---- where it stands, and how it gets there ----
+
+  /// Where the window belongs. While it glides, its frame is still on the way there.
+  var home: CGRect { glide?.target ?? frame }
+
+  /// The place for a window of this size. `anew` looks for one from scratch. Otherwise it grows or shrinks
+  /// from where it is.
+  private func place(for size: CGSize, anew: Bool, on screen: NSScreen) -> CGRect {
+    let room = screen.visibleFrame
+    if !movedByUser {
+      if let beside = besideAnchor(size, on: screen) { return beside }
+      if let column {
+        return keptColumnFrame(column: column, size: size, in: room, avoiding: kept(), margin: Self.margin)
+      }
+      if anew { return widgetFrame(corner: corner, size: size, in: room, margin: Self.margin) }
+    }
+    return resizedWidgetFrame(
+      current: home, newSize: size, corner: corner, in: room, margin: Self.margin, movedByUser: movedByUser)
+  }
+
+  /// A window nobody has seen anything in yet goes straight to its place, at a size to start with.
   private func placeInitial() {
     if movedByUser, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame.insetBy(dx: 40, dy: 40)) }) {
       return
     }
     movedByUser = false
     guard let screen = activeScreen() else { return }
-    let start = CGSize(width: cardWidth(on: screen), height: Self.initialCardHeight)
-    let target =
-      besideAnchor(start, on: screen)
-      ?? column.map { keptColumnFrame(column: $0, size: start, in: screen.visibleFrame, avoiding: kept(), margin: Self.margin) }
-      ?? widgetFrame(corner: corner, size: start, in: screen.visibleFrame, margin: Self.margin)
-    setFrame(target, display: true)
+    let size = CGSize(width: cardWidth(on: screen), height: Self.initialCardHeight)
+    move(to: place(for: size, anew: true, on: screen), smoothly: false)
   }
 
   /// Find its place again at its present size: something it must keep clear of has changed.
   func reposition() {
     guard !movedByUser, isVisible, let screen = activeScreen() else { return }
-    let size = frame.size
-    let target =
-      besideAnchor(size, on: screen)
-      ?? column.map { keptColumnFrame(column: $0, size: size, in: screen.visibleFrame, avoiding: kept(), margin: Self.margin) }
-      ?? widgetFrame(corner: corner, size: size, in: screen.visibleFrame, margin: Self.margin)
-    if target != frame { setFrame(target, display: true, animate: true) }
+    let target = place(for: home.size, anew: true, on: screen)
+    if target != home { move(to: target, smoothly: true) }
   }
 
-  private func resizeTo(height: CGFloat, loneFigure: Bool) {
+  private func settle() {
+    resizeTo(height: lastMeasuredHeight, loneFigure: lastLoneFigure)
+  }
+
+  /// The page says how tall it wants to be. `fresh`: a new drawing has just replaced the old one, so this is
+  /// the moment to go to the new one's place.
+  private func resizeTo(height: CGFloat, loneFigure: Bool, fresh: Bool = false) {
     guard let screen = activeScreen() else { return }
+    if fresh { holdsOldDrawing = false }
     lastLoneFigure = loneFigure
     let room = screen.visibleFrame.insetBy(dx: Self.margin, dy: Self.margin)
     let newSize: CGSize
@@ -605,28 +687,76 @@ private final class WidgetWindow: NSPanel {
       newSize = CGSize(width: min(figure.width, room.width), height: min(figure.height, room.height))
     } else {
       lastMeasuredHeight = height
-      let width = min(cardWidth(on: screen), room.width)
-      let clampedHeight = min(max(ceil(height), Self.minCardHeight), room.height)
-      newSize = CGSize(width: width, height: clampedHeight)
+      let width = holdsOldDrawing ? home.width : min(cardWidth(on: screen), room.width)
+      newSize = CGSize(width: width, height: min(max(ceil(height), Self.minCardHeight), room.height))
     }
-    if abs(frame.width - newSize.width) < 1 && abs(frame.height - newSize.height) < 1 { return }
-    // Next to its anchor, it grows downwards from the anchor's top, unless the user moved it.
-    if !movedByUser, let beside = besideAnchor(newSize, on: screen) {
-      setFrame(beside, display: true)
+    let anew = placeIsNew && !holdsOldDrawing
+    if anew { placeIsNew = false }
+    let target = place(for: newSize, anew: anew, on: screen)
+    if !target.isClose(to: home) {
+      // A new drawing somewhere else starts there. It doesn't travel across the screen.
+      if fresh, !target.sharesSide(with: home) { hide() }
+      move(to: target, smoothly: !isUnseen)
       onResized()
-      return
     }
-    let target: CGRect
-    if let column, !movedByUser {
-      // A column keeps its top under the menu bar and grows downwards.
-      target = keptColumnFrame(column: column, size: newSize, in: screen.visibleFrame, avoiding: kept(), margin: Self.margin)
-    } else {
-      target = resizedWidgetFrame(
-        current: frame, newSize: newSize, corner: corner,
-        in: screen.visibleFrame, margin: Self.margin, movedByUser: movedByUser)
+    if fresh { oldDrawing.fadeOut() }
+    showOnceDrawn()
+  }
+
+  /// The page needs a moment to draw itself for a new size or place. Until then its window would show what was
+  /// there before. A page in a window that is quite invisible isn't drawn at all, so this one only nearly is.
+  private func hide() {
+    isUnseen = true
+    ignoresMouseEvents = true
+    alphaValue = 0.01
+  }
+
+  private func showOnceDrawn() {
+    guard isUnseen else { return }
+    let drawn = "await Promise.race([new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))), new Promise((done) => setTimeout(done, 250))])"
+    web.callAsyncJavaScript(drawn, arguments: [:], in: nil, in: .page) { [weak self] _ in
+      guard let self, self.isUnseen else { return }
+      self.isUnseen = false
+      self.ignoresMouseEvents = false
+      NSAnimationContext.runAnimationGroup { context in
+        context.duration = 0.15
+        self.animator().alphaValue = 1
+      }
     }
-    setFrame(target, display: true)
-    onResized()
+  }
+
+  private func move(to target: CGRect, smoothly: Bool) {
+    ticker?.invalidate()
+    let glides = smoothly && isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let start = glides ? frameWithRoom(for: target, from: frame) : target
+    glide = WindowGlide(from: start, to: target, at: CACurrentMediaTime())
+    setFrame(start, display: true)
+    fitPage()
+    guard glide != nil else { return }
+    ticker = contentView?.displayLink(target: self, selector: #selector(glideOn))
+    ticker?.add(to: .main, forMode: .common)
+  }
+
+  @objc private func glideOn(_ link: CADisplayLink) {
+    guard let glide else { return stopGliding() }
+    setFrameOrigin(glide.origin(at: link.targetTimestamp))
+    if glide.isOver(at: link.targetTimestamp) { stopGliding() }
+  }
+
+  /// It stays where it is now.
+  private func stopGliding() {
+    ticker?.invalidate()
+    ticker = nil
+    glide = nil
+  }
+
+  /// The page is always as tall as the screen allows, and the window shows the top part of it. So a window
+  /// that gets taller only uncovers what the page has already drawn, instead of making it draw again. A lone
+  /// 3D figure fills its page, so there the page is as big as the window.
+  private func fitPage() {
+    guard let content = contentView?.bounds, let screen = activeScreen() else { return }
+    let height = lastLoneFigure ? content.height : max(content.height, screen.visibleFrame.height - Self.margin * 2)
+    web.frame = CGRect(x: 0, y: content.maxY - height, width: content.width, height: height)
   }
 
   @objc private func closePressed() {
@@ -635,6 +765,14 @@ private final class WidgetWindow: NSPanel {
   }
 
   override func orderOut(_ sender: Any?) {
+    if let glide { setFrameOrigin(glide.target.origin) }
+    stopGliding()
+    oldDrawing.forget()
+    showFallback?.cancel()  // or it would show the next drawing in this window too early
+    animationBehavior = isUnseen ? .none : .utilityWindow  // what can be seen fades away
+    alphaValue = 1
+    ignoresMouseEvents = false
+    (isUnseen, holdsOldDrawing, placeIsNew) = (false, false, false)
     super.orderOut(sender)
     if movedByVoice { (movedByUser, movedByVoice) = (false, false) }
     if !pageAnchors.isEmpty {
@@ -649,7 +787,7 @@ extension WidgetWindow: VoiceMovable {
   func moveByVoice(to frame: CGRect, on screen: NSScreen) {
     (movedByUser, movedByVoice) = (true, true)
     preferredScreen = screen
-    setFrame(frame, display: true, animate: true)
+    move(to: frame, smoothly: true)
   }
 }
 
@@ -660,6 +798,12 @@ extension WidgetWindow: WKScriptMessageHandler {
         onOpen(number)
         return
       }
+      if let play = note["play"] as? [String: Any], let now = play["note"] as? String {
+        let did = (play["did"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        // A last word of a drawing the user has just closed: nobody can see it any more.
+        if isVisible { onPlay(now, did) }
+        return
+      }
       if let parts = note["anchors"] as? [String: Any] {
         anchorsArrived(parts)
         return
@@ -668,7 +812,7 @@ extension WidgetWindow: WKScriptMessageHandler {
         let rawHeight = resize["height"] as? NSNumber
       {
         let loneFigure = (resize["loneFigure"] as? Bool) ?? false
-        resizeTo(height: CGFloat(rawHeight.doubleValue), loneFigure: loneFigure)
+        resizeTo(height: CGFloat(rawHeight.doubleValue), loneFigure: loneFigure, fresh: (resize["fresh"] as? Bool) ?? false)
         return
       }
     }
@@ -711,5 +855,17 @@ extension WidgetWindow: WKNavigationDelegate {
     // Counts as closed, so the app stops sending changes to a drawing that is no longer there and
     // the next answer opens a fresh widget.
     if wasShowing { onClosed() }
+  }
+}
+
+extension CGRect {
+  /// The same place and size, give or take what nobody can see.
+  fileprivate func isClose(to other: CGRect) -> Bool {
+    abs(minX - other.minX) < 1 && abs(maxY - other.maxY) < 1 && abs(width - other.width) < 1 && abs(height - other.height) < 1
+  }
+
+  /// As wide and in the same column, hanging from the same top or standing on the same bottom.
+  fileprivate func sharesSide(with other: CGRect) -> Bool {
+    abs(minX - other.minX) < 1 && abs(width - other.width) < 1 && (abs(maxY - other.maxY) < 1 || abs(minY - other.minY) < 1)
   }
 }

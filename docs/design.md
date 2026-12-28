@@ -210,15 +210,45 @@ Say("The hot gas squeezes through the throat")
 
 Sync is per sentence, so lines should be short: about 10 to 15 words, or 4 to 5 seconds.
 
+### How a widget builds up (added 25 December 2026)
+
+A widget comes in part by part, and nothing people are looking at may jump, get cut off or change shape by itself.
+
+1. **Room first, then motion.** A widget's window is see-through, so its size can't be seen. It takes a new size at
+   once, with its top left corner in place. Only then do things move, on the page (`panel/src/motion.ts`).
+2. **A new part fades in and rises a little. What it pushes away slides along.** Nothing waits for a movement: a part
+   is on the page the moment its sentence starts.
+3. **Every card has its final width from the start.** The places of cards still to come are kept free
+   (`panel/src/soon.ts`), and a window knows how many others will share the screen before it opens. A place whose card never
+   came is given up when the answer ends.
+4. **The old answer stays until the new one has something to show.** Then it fades out where it stood, as a picture
+   (`OldDrawing.swift`), and the new one comes in where it belongs. It never travels across the screen.
+   When the old answer had several widgets, the others fade away as soon as a new drawing is on its way.
+5. **A window opens unseen** and shows itself once its page has drawn something, so there is never an empty one.
+6. With Reduce Motion on, parts only fade.
+
+To check it: `node dev/serve.mjs` in `panel`, then `node dev/buildup.mjs`. It plays saved answers on a pretend Mac
+screen, looks at every part in every frame, and lists whatever jumped, popped up or was cut off.
+
 ### The renderer
 
-It uses `@openuidev/threejs-lang` from the `openui-threejs` repo. It already accepts partly written scenes
-and fills in missing parts as they arrive. What has to be added:
+It is the npm package `openui-threejs`, at the exact version in `panel/package.json`.
+`scripts/update-renderer.sh` builds Fiever's copies from it: one for the panel, one without drawing code for the
+helper, and the two lists of parts for the AI. To update it, change the version, run `npm install` in `panel`,
+and run the script. It already accepts partly written scenes and fills in missing parts as they arrive. What has
+to be added:
 
 - a `Say` statement
 - the pacer, which decides how much of the scene the renderer has been given so far
 - the position on screen of each part, so the cursor can point at it
 - a **new prompt** for this project (the existing one was written for a demo and is not a guide here)
+
+### Asking about a part, and widgets to use (added 26 December 2026)
+
+A tap on a part of a 3D answer lights it up and offers **Ask about the turbine**.
+
+Things to use, such as a to-do list, a game or a calculator, are widgets of their own. The AI writes each one when it
+is asked for, and Fiever keeps it with what is in it. How that works, and its limits, are in [widgets](widgets.md).
 
 ### What it shows, and when
 
@@ -377,7 +407,7 @@ With every question it sees the tools that are used most:
 | Subagents: `start_job`, `check_jobs`, `stop_job`, `answer_subagent` | Start, check, stop and answer background subagents |
 | `open_tools` | Opens the groups below |
 
-`open_tools` lists eight **groups** with one line each, and the agent opens the ones a request needs, with their tools
+`open_tools` lists nine **groups** with one line each, and the agent opens the ones a request needs, with their tools
 and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 
 | Group | What is in it |
@@ -390,6 +420,7 @@ and rules (`helper/src/abilities/groups.ts`, since 23 December 2026):
 | `widgets` | Close, move and resize Fiever's own drawings, video and build cards, and pause the video |
 | `memory` | Remember something when you ask |
 | `watch` | Watch the screen along with you, and look back at what was on ([watching.md](watching.md)) |
+| `make_widget` | How to write a widget that can be used and kept. A guide, with no tools |
 
 ```
 "did Priya reply?" ──▶ open_tools(["mail"]) ──▶ search_mail("from:priya") ──▶ the answer

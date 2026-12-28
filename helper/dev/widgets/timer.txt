@@ -1,0 +1,14 @@
+Twenty five minutes on the clock. Go get it.
+```widget Focus timer
+root = Card("Focus", [clock, note, bar, tick])
+$minutes = 25
+$until = 0
+$rest = 1500
+running = $until > 0
+clock = Text(@Floor($rest / 60) + ":" + ($rest % 60 < 10 ? "0" : "") + $rest % 60, "heading")
+note = $rest == 0 ? Text("Time's up. Stretch a little.") : Slider("minutes", 5, 60, 5, $minutes, "Length (min)")
+tick = Timer(0.5, @Set($rest, @Max([0, @Ceil($until - @Now().seconds)])), running && $rest > 0)
+bar = Stack([running && $rest > 0 ? Button("Pause", @Set($until, 0), "secondary") : Button("Start", Action([@Set($rest, $rest == 0 || $rest == 1500 ? $minutes * 60 : $rest), @Set($until, @Now().seconds + $rest)])), Button("Reset", Action([@Set($until, 0), @Set($rest, $minutes * 60)]), "secondary")], "row")
+starts = Check("Start sets the clock going for the chosen time", {minutes: 10}, ["Start"], $rest == 600 && running)
+ends = Check("it stops at zero, also after a pause", {until: 5, rest: 3}, [1], $rest == 0)
+```

@@ -6,6 +6,8 @@
 //   │ ┌ Fiever asks ───────────────────────────┐   │   only while a question is open
 //   │ Subagents                                     │
 //   │ (o o) Mochi  Toothbrush page   Desktop › … ⌄ │   a click opens its card (JobViews.swift)
+//   │ Your widgets                                  │   only when there are any: what the AI wrote and Fiever kept
+//   │ (Shopping list) (Noughts and crosses)         │   a click shows it again (KeptWidgets.swift)
 //   │ RECENT                                  Clear │
 //   │ 14:05  Make a landing page on my desktop      │   what the user said,
 //   │        Mochi is building it on your desktop.  │   and the words Fiever really spoke
@@ -38,6 +40,7 @@ struct HomeView: View {
         hello
         if let question = model.question { ask(question) }
         robots
+        if !model.widgets.isEmpty { widgets }
         conversation
       }
       .padding(.horizontal, 20)
@@ -197,6 +200,21 @@ struct HomeView: View {
     .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 
+  // ---- the user's own widgets ----
+
+  private var widgets: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      SectionTitle("Your widgets")
+      ScrollView(.horizontal) { widgetChips }.scrollIndicators(.never)
+    }
+  }
+
+  private var widgetChips: some View {
+    HStack(spacing: 6) {
+      ForEach(model.widgets) { widget in WidgetChip(widget: widget, actions: actions) }
+    }
+  }
+
   // ---- what was said ----
 
   /// Fewer while a robot's card or a question needs the room.
@@ -318,6 +336,99 @@ private struct EntryRow: View {
     if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
     if Calendar.current.isDateInYesterday(date) { return "Yesterday" }
     return date.formatted(.dateTime.day().month(.abbreviated))
+  }
+}
+
+private struct WidgetChip: View {
+  let widget: WidgetName
+  let actions: DockActions
+  @State private var hovering = false
+  @State private var menuOpen = false
+  @State private var editing = false
+  @State private var draft = ""
+  @FocusState private var nameFocused: Bool
+
+  var body: some View {
+    if editing {
+      pill {
+        TextField("Widget name", text: $draft)
+          .textFieldStyle(.plain)
+          .frame(width: 150)
+          .focused($nameFocused)
+          .onAppear {
+            actions.focusHome()
+            nameFocused = true
+          }
+          .onSubmit { finishRename() }
+          .onExitCommand { editing = false }
+          .onDisappear { actions.unfocusHome() }
+      }
+    } else {
+      pill {
+        HStack(spacing: 5) {
+          if widget.pinned {
+            Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
+          }
+          Text(widget.name).lineLimit(1).frame(maxWidth: 200).fixedSize()
+        }
+      }
+      .onHover { hovering = $0 }
+      .gesture(
+        TapGesture(count: 2).exclusively(before: TapGesture(count: 1))
+          .onEnded { tap in
+            switch tap {
+            case .first:
+              actions.keepHomeOpen()
+              menuOpen = true
+            case .second: actions.openWidget(widget.id)
+            }
+          }
+      )
+      .contextMenu { menuActions }
+      .popover(isPresented: $menuOpen, arrowEdge: .top) {
+        VStack(alignment: .leading, spacing: 7) { menuActions }
+          .padding(10)
+      }
+      .accessibilityLabel("Show \(widget.name)")
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { actions.openWidget(widget.id) }
+    }
+  }
+
+  private func pill<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    content()
+      .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.88))
+      .padding(.horizontal, 12).padding(.vertical, 7)
+      .background(.white.opacity(hovering || editing ? 0.14 : 0.075), in: Capsule())
+      .contentShape(Capsule())
+  }
+
+  @ViewBuilder private var menuActions: some View {
+    Button("Rename") {
+      menuOpen = false
+      draft = widget.name
+      editing = true
+    }
+    Button(widget.pinned ? "Unpin" : "Pin to front") {
+      menuOpen = false
+      actions.pinWidget(widget.id, !widget.pinned)
+    }
+    Button("Reset") {
+      menuOpen = false
+      actions.resetWidget(widget.id)
+    }
+    Divider()
+    Button("Delete", role: .destructive) {
+      menuOpen = false
+      actions.deleteWidget(widget.id)
+    }
+  }
+
+  private func finishRename() {
+    var name = draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)
+    while name.utf16.count > 60 { name.removeLast() }
+    if !name.isEmpty { actions.renameWidget(widget.id, String(name)) }
+    editing = false
   }
 }
 

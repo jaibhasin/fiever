@@ -1,0 +1,9 @@
+Four numbers sum the year up nicely.
+root = Stack([f1, f2, f3, f4])
+f1 = Fact("Revenue", "$4.2M", "up 18% on last year")
+The second one is the number of people using it every week.
+f2 = Fact("Weekly users", "128,400", "a record")
+Third comes the time it takes to answer.
+f3 = Fact("Answer time", "0.8 s", "half of last year")
+And the last one is how happy people are.
+f4 = Fact("Happy", "94%", "of 2,310 replies")

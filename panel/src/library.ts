@@ -6,9 +6,10 @@
 import { threeLibrary, type Library } from "../vendor/threejs-lang.mjs";
 import { cardComponents } from "./cards.ts";
 import { showcaseComponents } from "./showcase.ts";
+import { Soon } from "./soon.ts";
 
 export const library: Library = threeLibrary.extend({
   components: {
-    add: [...cardComponents, ...showcaseComponents].map((component) => ({ component, slots: ["Stack.children", "Card.children"] })),
+    add: [...cardComponents, ...showcaseComponents, Soon].map((component) => ({ component, slots: ["Stack.children", "Card.children"] })),
   },
 });
