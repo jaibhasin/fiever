@@ -48,7 +48,7 @@ import { createMacVoice } from "./speech/macVoice.ts";
 import { createVoice } from "./speech/voices.ts";
 import { writeOpening } from "./opening.ts";
 import { mergeKeys, TurnRunner } from "./turn.ts";
-import { AppWatch } from "./watch/appWatch.ts";
+import { AppWatch, turnIntoText } from "./watch/appWatch.ts";
 import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
 import { walkthroughAbilities } from "./abilities/walkthrough.ts";
@@ -90,7 +90,7 @@ const send = (message: HelperMessage) => void process.stdout.write(encode(messag
 /** Places come from the app, because only the app may know where the user is. */
 const places = new AppPlaces(send);
 
-/** Watching along: the app watches and keeps the pictures, the helper only asks for them. */
+/** Watching along: the app watches and keeps the pictures and the words, the helper only asks for them. */
 const watched = new AppWatch(send);
 
 /** Typing and controlling apps: the app decides what may run, the helper only asks. */
@@ -485,6 +485,10 @@ function handle(message: AppMessage): void {
       break;
     case "watch.looked":
       watched.answer(message);
+      break;
+    case "watch.sound":
+      // Not awaited, like turn.end. It never rejects.
+      void turnIntoText(createSarvam({ key: keys.sarvam }), { id: message.id, pcm: Buffer.from(message.pcm, "base64") }, send);
       break;
     case "app.outcome":
       actions.outcome(message);

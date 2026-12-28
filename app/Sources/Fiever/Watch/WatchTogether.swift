@@ -6,8 +6,11 @@
 //                                                                     │
 //   a question ──▶ shown(): the last three things that were on        ▼
 //   "what was on earlier?" ──▶ lookBack(from:to:) ◀──────────── WatchAlbum, in memory
+//                                      ▲
+//   the Mac's sound ──▶ WatchEar ──▶ onSound ──▶ text comes back in heard() ──▶ WatchWords, in memory
 //
-// Nothing is sent anywhere until the user asks. Nothing is written to disk or logged. stop() forgets it all.
+// No picture is sent anywhere until the user asks. Sound with a voice in it is, to become text. Nothing is
+// written to disk or logged. stop() forgets it all.
 //
 // It takes single screenshots, not a video stream, because each one asks macOS again which apps are open:
 // an app under "Never show these apps" that was opened a second ago is already left out.
@@ -19,13 +22,16 @@ import FieverCore
 @MainActor
 final class WatchTogether {
   enum StopReason: Equatable {
-    case asked, stillness, notAllowed, lostScreen, switchedOff, quitting
+    case asked, stillness, longEnough, notAllowed, lostScreen, switchedOff, quitting
   }
 
   /// Watching began or ended. AppController shows it under the notch.
   var onChanged: (StopReason?) -> Void = { _ in }
   /// The window of Fiever's own video, which is worth watching too. Its other windows are left out.
   var ownVideo: () -> CGWindowID? = { nil }
+
+  /// Turn this sound into text. The answer comes to heard() with the same id. False: nobody is there to do it.
+  var onSound: (String, Data) -> Bool = { _, _ in false }
 
   private(set) var display: CGDirectDisplayID?
   var isOn: Bool { loop != nil }
@@ -36,6 +42,11 @@ final class WatchTogether {
   private static let restingAfter = 30.0
   /// Nothing has moved for this long: the user has gone, so stop.
   private static let stillnessLimit = 600.0
+  /// Longer than any film. Text costs money by the minute, so it doesn't go on all night.
+  private static let longest = 5.0 * 3600
+  /// How long a question waits for the text of the last words, and when text is given up on.
+  private static let patience = 2.0
+  private static let mostPatience = 20.0
   private static let mostFailures = 10
   /// A black gap between two scenes is shorter than this.
   private static let blackAfter = 8.0
@@ -50,16 +61,25 @@ final class WatchTogether {
   /// The newest screenshot, and the one of the page that is on hold. Not compressed yet, so keeping them costs nothing.
   private var newest: (image: CGImage, at: Double)?
   private var held: CGImage?
+  private let ear = WatchEar()
+  private var words = WatchWords()
+  /// The stretches whose text hasn't come back yet.
+  private var unheard: [String: WatchTime] = [:]
+  private var pieces = 0
+  private var earWorks = true
+  private var textWorks = true
   private var failures = 0
   /// Since when most of the screen has been pure black.
   private var blackSince: Double?
   /// The moment the keys went down, while its picture is being made.
   private var pinning: Task<Void, Never>?
+  private var handing: Task<Void, Never>?
   /// Every start has its own number, so a screenshot that comes late can't land in the next session.
   private var session = 0
 
   init(settings: SettingsStore) {
     self.settings = settings
+    ear.onPiece = { [weak self] in self?.send($0) }
   }
 
   private var now: Double { began.duration(to: .now) / .seconds(1) }
@@ -76,7 +96,7 @@ final class WatchTogether {
       while !Task.isCancelled {
         guard let self, self.session == mine else { return }
         await self.look(mine)
-        try? await Task.sleep(for: self.now - self.judge.lastChange > Self.restingAfter ? Self.restingPace : Self.pace)
+        try? await Task.sleep(for: self.now - self.lastNews > Self.restingAfter ? Self.restingPace : Self.pace)
       }
     }
     onChanged(nil)
@@ -96,9 +116,15 @@ final class WatchTogether {
     album = WatchAlbum()
     newest = nil
     held = nil
+    ear.stop()
+    words = WatchWords()
+    unheard = [:]
+    earWorks = true
+    textWorks = true
     failures = 0
     blackSince = nil
     pinning = nil
+    handing = nil
     display = nil
   }
 
@@ -106,12 +132,20 @@ final class WatchTogether {
 
   private func look(_ mine: Int) async {
     guard settings.sharesScreen else { return stop(.switchedOff) }
-    if now - judge.lastChange > Self.stillnessLimit { return stop(.stillness) }
-    // macOS says when a password field has the keyboard. Nothing is looked at until that is over.
-    if IsSecureEventInputEnabled() || Self.screenIsLocked { return }
+    if now - lastNews > Self.stillnessLimit { return stop(.stillness) }
+    if now > Self.longest { return stop(.longEnough) }
+    // macOS says when a password field has the keyboard. Nothing is looked at or heard until that is over.
+    if IsSecureEventInputEnabled() || Self.screenIsLocked { return ear.stop() }
     // An unplugged display: carry on with the main one.
     if let current = display, CGDisplayIsOnline(current) == 0 { display = CGMainDisplayID() }
     guard let display else { return }
+    if settings.hearsWatching {
+      let works = await ear.listen(on: display, hiding: settings.blockedIDs, since: began)
+      guard session == mine else { return }
+      earWorks = works
+    } else {
+      ear.stop()
+    }
 
     let at = now
     let shot = await Self.take(display, hiding: settings.blockedIDs, showing: Set([ownVideo()].compactMap { $0 }))
@@ -145,6 +179,34 @@ final class WatchTogether {
     album.addShot(jpeg, at: time)
   }
 
+  /// When something last moved or was said. A slide can stay on for a quarter of an hour of talking.
+  private var lastNews: Double { max(judge.lastChange, words.all.last?.to ?? 0) }
+
+  // ---- the sound ----
+
+  private func send(_ piece: WatchCutter.Piece) {
+    guard isOn, settings.hearsWatching else { return }
+    pieces += 1
+    let id = "s\(pieces)"
+    if onSound(id, piece.samples.withUnsafeBytes { Data($0) }) { unheard[id] = piece.time } else { textWorks = false }
+  }
+
+  /// The text of a stretch of sound, "" when it held no words, nil when that failed. One from before a stop
+  /// is ignored: its id is forgotten.
+  func heard(_ id: String, _ text: String?) {
+    guard let time = unheard.removeValue(forKey: id) else { return }
+    textWorks = text != nil
+    if let text, !text.isEmpty { words.add(text, at: time) }
+  }
+
+  /// The last words may still be on their way. They were sent when the keys went down.
+  private func waitForWords() async {
+    unheard = unheard.filter { now - $0.value.to < Self.mostPatience }
+    let waiting = Set(unheard.keys)
+    let start = now
+    while !waiting.isDisjoint(with: unheard.keys), now - start < Self.patience { try? await Task.sleep(for: .milliseconds(50)) }
+  }
+
   /// Off the main thread, so a screenshot never makes the notch stutter.
   @concurrent
   private nonisolated static func take(
@@ -171,20 +233,30 @@ final class WatchTogether {
 
   // ---- what the AI gets ----
 
-  /// The keys went down. By the time the user has asked, a film is somewhere else, so keep this moment.
+  /// The keys went down. By the time the user has asked, a film is somewhere else, so keep this moment and
+  /// have the last words turned into text.
   func questionBegins() {
-    guard isOn, judge.isFilm, let newest else { return }
+    guard isOn else { return }
+    handing = Task { await ear.handOver() }
+    guard judge.isFilm, let newest else { return }
     judge.keptLast(at: newest.at)
     pinning = Task { await keepShot(newest.image, at: newest.at) }
   }
 
-  /// What goes with a question: how long it has been watching, and the last few things that were on.
+  /// What goes with a question: how long it has been watching, the last few things that were on, and what was
+  /// said just now.
   /// The screen as it is now comes separately, as with every question.
   func shown() async -> WatchNews? {
     guard isOn else { return nil }
+    let mine = session
     await pinning?.value
+    await handing?.value
+    await waitForWords()
+    guard session == mine else { return nil }
     let isBlack = blackSince.map { now - $0 >= Self.blackAfter } ?? false
-    let news = WatchNews(seconds: now, kept: album.pictures.count, black: isBlack ? true : nil)
+    let hears = !settings.hearsWatching ? WatchHearing.off : earWorks && textWorks ? .on : .failed
+    let news = WatchNews(
+      seconds: now, kept: album.pictures.count, black: isBlack ? true : nil, hears: hears, said: words.latest(at: now))
     return await Self.with(album.latest(WatchNews.most), news)
   }
 
@@ -197,10 +269,11 @@ final class WatchTogether {
     return news
   }
 
-  /// What was on between these times: one picture in full size, or up to twelve on one sheet.
-  func lookBack(from: Double, to: Double) async -> WatchedPicture? {
-    let pictures = watchSheetPick(album.between(min(from, to), max(from, to)))
-    return await Self.sheet(pictures, until: max(from, to))
+  /// What was on between these times, one picture in full size or up to twelve on one sheet, and what was said.
+  func lookBack(from: Double, to: Double) async -> (WatchedPicture?, [WatchedWords]) {
+    let (from, to) = (min(from, to), max(from, to))
+    let said = words.between(from, to)
+    return (await Self.sheet(watchSheetPick(album.between(from, to)), until: to), said)
   }
 
   @concurrent

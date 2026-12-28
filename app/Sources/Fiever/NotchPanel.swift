@@ -27,7 +27,7 @@ final class NotchPanel: NSPanel {
   private let clearPill: ClearPill
   /// "Step 2 · Stop" under the notch while a walkthrough is on.
   private let walkPill: StopPill
-  /// "Watching · Stop" the whole time that Fiever watches along.
+  /// "Watching & listening · Stop" the whole time that Fiever watches along.
   private let watchPill: StopPill
   /// The notch of the display in use, in screen coordinates.
   private var notchRect: CGRect = .zero
@@ -85,7 +85,7 @@ final class NotchPanel: NSPanel {
       _ = controller.canClear
       _ = controller.stage
       _ = controller.walk
-      _ = controller.isWatching
+      _ = controller.watchLabel
     } onChange: { [weak self] in
       DispatchQueue.main.async { self?.watch() }
     }
@@ -132,13 +132,13 @@ final class NotchPanel: NSPanel {
     quiet ? (controller.busyRobots.isEmpty ? 8 : 12) : 40
   }
 
-  /// Fiever looks at the screen all the time now, so this never hides while it does. Under the other
+  /// Fiever looks and listens all the time now, so this never hides while it does. Under the other
   /// pill if there is one, and beside the notch while a card hangs from it.
   private func showWatching(quiet: Bool) {
-    guard controller.isWatching else { return watchPill.hide() }
-    guard controller.stage == .hidden else { return watchPill.show("Watching", beside: notchRect) }
+    guard let label = controller.watchLabel else { return watchPill.hide() }
+    guard controller.stage == .hidden else { return watchPill.show(label, beside: notchRect) }
     let hasPillAbove = controller.walk != nil || (quiet && controller.canClear)
-    watchPill.show("Watching", below: notchRect, gap: gapUnderNotch(quiet) + (hasPillAbove ? StopPill.height + 6 : 0))
+    watchPill.show(label, below: notchRect, gap: gapUnderNotch(quiet) + (hasPillAbove ? StopPill.height + 6 : 0))
   }
 }
 

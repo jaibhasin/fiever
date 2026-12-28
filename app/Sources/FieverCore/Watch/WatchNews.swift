@@ -16,6 +16,11 @@ public struct WatchedPicture: Codable, Equatable, Sendable {
   }
 }
 
+/// Whether the words come with it: `off` is the user's choice in Settings, `failed` is everything else.
+public enum WatchHearing: String, Codable, Sendable {
+  case on, off, failed
+}
+
 public struct WatchNews: Codable, Equatable, Sendable {
   /// How many pictures go with a question, besides the screen as it is now.
   public static let most = 3
@@ -27,13 +32,18 @@ public struct WatchNews: Codable, Equatable, Sendable {
   /// Most of the screen has been pure black for a while: a player that hides its picture from
   /// screenshots, such as Netflix. Nil when it isn't.
   public var black: Bool?
+  public var hears: WatchHearing
   /// Oldest first.
   public var recent: [WatchedPicture]
+  /// What was said in the last two minutes, oldest first.
+  public var said: [WatchedWords]
 
-  public init(seconds: Double, kept: Int, black: Bool? = nil, recent: [WatchedPicture] = []) {
+  public init(seconds: Double, kept: Int, black: Bool? = nil, hears: WatchHearing, recent: [WatchedPicture] = [], said: [WatchedWords] = []) {
     self.seconds = seconds
     self.kept = kept
     self.black = black
+    self.hears = hears
     self.recent = recent
+    self.said = said
   }
 }

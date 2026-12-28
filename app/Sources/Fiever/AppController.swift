@@ -27,8 +27,9 @@ final class AppController {
   private(set) var canClear = false
   /// The walkthrough step circled now, for "Step 2 · Stop" under the notch. Nil when none is on.
   private(set) var walk: WalkStep?
-  /// Fiever watches the screen along with the user, for "Watching · Stop" under the notch.
+  /// Fiever watches the screen along with the user, for "Watching & listening · Stop" under the notch.
   private(set) var isWatching = false
+  var watchLabel: String? { isWatching ? (settings.hearsWatching ? "Watching & listening" : "Watching") : nil }
 
   /// What hangs from the notch as a card: the home, a question, a robot (Robots/DockPanel.swift).
   private(set) var stage: NotchStage = .hidden
@@ -268,6 +269,7 @@ final class AppController {
     }
     actions.watch = { [weak self] in self?.watch(on: $0) ?? ActionResult(.failed) }
     watcher.ownVideo = { [weak self] in self?.desk.videoWindow.map { CGWindowID($0) } }
+    watcher.onSound = { [weak self] in self?.helper.send(.watchSound(id: $0, pcm: $1)) ?? false }
     watcher.onChanged = { [weak self] in self?.watchingChanged($0) }
     actions.onCardsChanged = { [weak self] in self?.refreshStage() }
     actions.onOutcome = { [weak self] summary, status, text in
@@ -414,7 +416,7 @@ final class AppController {
     }
     // The display the user was on when they asked.
     watcher.start(on: screen.lastCapturedDisplay ?? CGMainDisplayID())
-    return ActionResult(.done)
+    return ActionResult(.done, settings.hearsWatching ? "You see the screen and hear its sound from now on." : "You see the screen from now on, without sound: that is off in Settings > Screen.")
   }
 
   /// The Stop pill under the notch.
@@ -426,6 +428,7 @@ final class AppController {
     switch ended {
     case nil, .asked, .quitting: break
     case .stillness: show("Stopped watching. Nothing moved for 10 minutes.")
+    case .longEnough: show("Stopped watching. That was 5 hours.")
     case .switchedOff: show("Stopped watching. Snapshots are off.")
     case .notAllowed: show("Stopped watching. Allow Screen Recording in System Settings.")
     case .lostScreen: show("Stopped watching. The screen can't be captured.")
@@ -478,8 +481,10 @@ final class AppController {
     case .watchLook(let id, let from, let to):
       Task { [weak self] in
         guard let self else { return }
-        self.helper.send(.watchLooked(id: id, picture: await self.watcher.lookBack(from: from, to: to)))
+        let (picture, said) = await self.watcher.lookBack(from: from, to: to)
+        self.helper.send(.watchLooked(id: id, picture: picture, said: said))
       }
+    case .watchHeard(let id, let text): watcher.heard(id, text)
     case .notice(let text): show(text)
     case .appDo(let id, _, let action):
       Task { [weak self] in

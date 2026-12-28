@@ -147,7 +147,7 @@ private enum Field: String, CodingKey {
   case jobs, button, text
   case jobId, textBox, summary
   case options, entries
-  case item, windows, widgets, watch, to, picture
+  case item, windows, widgets, watch, to, picture, said
   case did, note, name, program, writing, waiting, pinned, reset
   case service, key, result
   case walkId, step, happened, at, front, why, goal, waitFor, words, reason
@@ -219,8 +219,12 @@ public enum AppMessage: Equatable, Sendable {
   case walkNext(turnId: String, WalkReport)
   /// The user ended the walkthrough on the Mac.
   case walkStop(walkId: String, why: WalkStopReason)
-  /// The answer to watchLook with the same id. Nil when nothing was kept, or watching is off.
-  case watchLooked(id: String, picture: WatchedPicture?)
+  /// The answer to watchLook with the same id: what was on, and what was said. Both are empty when nothing was
+  /// kept, or watching is off.
+  case watchLooked(id: String, picture: WatchedPicture?, said: [WatchedWords])
+  /// A stretch of a video's sound while watching along, to be turned into text. 16 kHz, 16-bit, one channel.
+  /// Answered by watchHeard.
+  case watchSound(id: String, pcm: Data)
 }
 
 extension AppMessage: Codable {
@@ -258,6 +262,7 @@ extension AppMessage: Codable {
     case walkNext = "walk.next"
     case walkStop = "walk.stop"
     case watchLooked = "watch.looked"
+    case watchSound = "watch.sound"
   }
 
   public init(from decoder: any Decoder) throws {
@@ -285,7 +290,10 @@ extension AppMessage: Codable {
         walkId: try box.decode(String.self, forKey: .walkId), why: try box.decode(WalkStopReason.self, forKey: .why))
     case .watchLooked:
       self = .watchLooked(
-        id: try box.decode(String.self, forKey: .id), picture: try box.decodeIfPresent(WatchedPicture.self, forKey: .picture))
+        id: try box.decode(String.self, forKey: .id), picture: try box.decodeIfPresent(WatchedPicture.self, forKey: .picture),
+        said: try box.decode([WatchedWords].self, forKey: .said))
+    case .watchSound:
+      self = .watchSound(id: try box.decode(String.self, forKey: .id), pcm: try box.decode(Data.self, forKey: .pcm))
     case .widgetClosed:
       self = .widgetClosed(id: try box.decode(String.self, forKey: .id))
     case .googleDisconnect:
@@ -512,10 +520,15 @@ extension AppMessage: Codable {
       try box.encode(Kind.walkStop, forKey: .type)
       try box.encode(walkId, forKey: .walkId)
       try box.encode(why, forKey: .why)
-    case .watchLooked(let id, let picture):
+    case .watchLooked(let id, let picture, let said):
       try box.encode(Kind.watchLooked, forKey: .type)
       try box.encode(id, forKey: .id)
       try box.encodeIfPresent(picture, forKey: .picture)
+      try box.encode(said, forKey: .said)
+    case .watchSound(let id, let pcm):
+      try box.encode(Kind.watchSound, forKey: .type)
+      try box.encode(id, forKey: .id)
+      try box.encode(pcm, forKey: .pcm)
     }
   }
 }
@@ -581,6 +594,8 @@ public enum HelperMessage: Equatable, Sendable {
   /// The AI wants to see what was on between these times, in seconds since watching began. Answered by
   /// watchLooked. It belongs to no turn, like placesFind.
   case watchLook(id: String, from: Double, to: Double)
+  /// The words in the watchSound with the same id. Nil when it couldn't be turned into text.
+  case watchHeard(id: String, text: String?)
   /// One short sentence for the notch, such as "Can't reach Sarvam. Using your Mac's voice." It
   /// belongs to no turn, and an answer that is going on just carries on.
   case notice(message: String)
@@ -623,6 +638,7 @@ extension HelperMessage: Codable {
     case walkLook = "walk.look"
     case walkEnd = "walk.end"
     case watchLook = "watch.look"
+    case watchHeard = "watch.heard"
     case notice
     case turnDone = "turn.done"
     case turnEmpty = "turn.empty"
@@ -662,6 +678,9 @@ extension HelperMessage: Codable {
       self = .watchLook(
         id: try box.decode(String.self, forKey: .id), from: try box.decode(Double.self, forKey: .from),
         to: try box.decode(Double.self, forKey: .to))
+      return
+    case .watchHeard:
+      self = .watchHeard(id: try box.decode(String.self, forKey: .id), text: try box.decodeIfPresent(String.self, forKey: .text))
       return
     case .widgetUpdate:
       self = .widgetUpdate(
@@ -710,7 +729,7 @@ extension HelperMessage: Codable {
     let turnId = try box.decode(String.self, forKey: .turnId)
     switch kind {
     case .ready, .keyChecked, .voiceSample, .voiceSampleEnd, .notice, .placesFind, .placesCancel, .widgetUpdate, .widgetShow,
-      .widgetHide, .widgetSay, .widgets, .jobs, .history, .appCancel, .walkEnd, .watchLook:
+      .widgetHide, .widgetSay, .widgets, .jobs, .history, .appCancel, .walkEnd, .watchLook, .watchHeard:
       preconditionFailure("handled above")
     case .turnQuestion:
       self = .turnQuestion(
@@ -829,6 +848,10 @@ extension HelperMessage: Codable {
       try box.encode(id, forKey: .id)
       try box.encode(from, forKey: .from)
       try box.encode(to, forKey: .to)
+    case .watchHeard(let id, let text):
+      try start(.watchHeard, nil)
+      try box.encode(id, forKey: .id)
+      try box.encodeIfPresent(text, forKey: .text)
     case .widgetUpdate(let widget):
       try start(.widgetUpdate, nil)
       try box.encode(widget.id, forKey: .id)

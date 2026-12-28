@@ -73,6 +73,8 @@ export const PEN_STYLES = ["pen", "dotted", "subtle"] as const;
 
 /** A stretch of time while watching along, in seconds since it began. */
 const watchTime = z.object({ from: z.number().nonnegative(), to: z.number().nonnegative() });
+/** What was said in one stretch of a video, on the same clock. */
+const watchedWords = watchTime.extend({ text: z.string() });
 /** A picture that was kept while watching along, or a sheet with several, and when each was on. */
 const watchedPicture = z.object({ jpeg: z.base64(), times: z.array(watchTime).min(1).max(12) });
 
@@ -217,7 +219,11 @@ export const AppMessage = z.discriminatedUnion("type", [
         seconds: z.number().nonnegative(),
         kept: z.number().int().nonnegative(),
         black: z.literal(true).optional(),
+        /** off: the user doesn't want it to. failed: the sound or its text can't be had right now. */
+        hears: z.enum(["on", "off", "failed"]),
         recent: z.array(watchedPicture).max(3),
+        /** What was said in the last two minutes, oldest first. */
+        said: z.array(watchedWords),
       })
       .optional(),
   }),
@@ -299,7 +305,9 @@ export const AppMessage = z.discriminatedUnion("type", [
   /** The user ended the walkthrough: Esc, the Stop pill, or ten minutes away from the Mac. */
   z.object({ type: z.literal("walk.stop"), walkId, why: z.enum(["esc", "button", "idle"]) }),
   /** The answer to watch.look with the same id. No picture: nothing was kept, or watching is off. */
-  z.object({ type: z.literal("watch.looked"), id: z.string(), picture: watchedPicture.optional() }),
+  z.object({ type: z.literal("watch.looked"), id: z.string(), picture: watchedPicture.optional(), said: z.array(watchedWords) }),
+  /** A stretch of a video's sound with a voice in it, to be turned into text. Answered by watch.heard. */
+  z.object({ type: z.literal("watch.sound"), id: z.string(), pcm }),
   /** What became of a card that waited for the user's click. text: what a script or command printed. */
   z.object({
     type: z.literal("app.outcome"),
@@ -361,6 +369,8 @@ export const HelperMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("places.cancel"), id: z.string() }),
   /** What was on the screen between these seconds of watching along? The app answers with watch.looked. */
   z.object({ type: z.literal("watch.look"), id: z.string(), from: z.number().nonnegative(), to: z.number().nonnegative() }),
+  /** The words in the watch.sound with the same id, "" when there were none. No text: it couldn't be done. */
+  z.object({ type: z.literal("watch.heard"), id: z.string(), text: z.string().optional() }),
   /** Play this YouTube video in its own window. It starts when the answer has been spoken. */
   z.object({
     type: z.literal("video.play"),

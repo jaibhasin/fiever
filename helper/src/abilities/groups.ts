@@ -54,8 +54,8 @@ export const GROUPS = {
   video: { about: "find and play YouTube videos, also when the user asks for a song without naming Spotify" },
   widgets: { about: "close, move or resize your own drawings, video and build cards, pause or resume the video, stop watching a build" },
   watch: {
-    about: "watch the screen along with the user, such as a lecture or a film, or stop watching, and look back at what was on",
-    asks: /\b(?:watch(?:ing)?\b.{0,40}\b(?:with me|along|together)|start watching|watch (?:my|the) screen)\b/i,
+    about: "watch and hear the screen along with the user, such as a lecture or a film, or stop, and look back at what was on and what was said",
+    asks: /\b(?:(?:watch|listen)(?:ing)?\b.{0,40}\b(?:with me|along|together)|start watching|watch (?:my|the) screen)\b/i,
   },
   memory: { about: "save or correct a fact when the user asks you to remember it" },
   make_widget: {

@@ -4,9 +4,12 @@
 //
 //   4 slides that grow line by line ──▶ a film with a new shot every 4 seconds ──▶ the first slide again
 //
-// It prints how long one look takes and how much of the processor watching uses.
+// Meanwhile the Mac's own voice reads two sentences, then come a tune and Fiever's own sound, which it must not
+// send. It prints how long one look takes and how much of the processor watching uses.
 
+import AVFoundation
 import AppKit
+import CoreAudio
 import FieverCore
 
 @MainActor
@@ -34,6 +37,15 @@ enum WatchSample {
 
     let watcher = WatchTogether(settings: SettingsStore())
     watcher.ownVideo = { own }
+    var sounds: [Data] = []
+    watcher.onSound = { [unowned watcher] id, pcm in
+      sounds.append(pcm)
+      let text = "stretch \(sounds.count)"
+      // The text comes back after a moment, as from the helper.
+      Task { try? await Task.sleep(for: .milliseconds(300)); watcher.heard(id, text) }
+      return true
+    }
+    let playing = canPlay ? Task { await playSounds() } : nil
     let cpu = processorSeconds()
     let began = ContinuousClock.now
     watcher.start(on: number)
@@ -52,7 +64,8 @@ enum WatchSample {
       print("WATCH-WRONG: it stopped by itself")
       return false
     }
-    guard let all = await watcher.lookBack(from: 0, to: elapsed) else {
+    let (sheet, said) = await watcher.lookBack(from: 0, to: elapsed)
+    guard let all = sheet else {
       print("WATCH-WRONG: \(news.kept) pictures kept, and none to look back at")
       return false
     }
@@ -60,13 +73,73 @@ enum WatchSample {
     print("WATCH-KEPT \(news.kept) pictures, \(news.recent.count) with the question, on the sheet: \(times)")
     Snapshots.write(all.jpeg, "watch-sheet.jpg", in: folder)
     for (index, picture) in news.recent.enumerated() { Snapshots.write(picture.jpeg, "watch-recent-\(index + 1).jpg", in: folder) }
-    if let first = await watcher.lookBack(from: 2, to: 4) { Snapshots.write(first.jpeg, "watch-first-slide.jpg", in: folder) }
+    if let first = await watcher.lookBack(from: 2, to: 4).0 { Snapshots.write(first.jpeg, "watch-first-slide.jpg", in: folder) }
+    await playing?.value
+    for (index, sound) in sounds.enumerated() { try? sound.write(to: folder.appending(path: "watch-sound-\(index + 1).pcm")) }
+    let stretches = said.map { "\(watchClock($0.from)) to \(watchClock($0.to))" }.joined(separator: ", ")
+    print("WATCH-HEARD \(news.hears), \(sounds.count) sent, \(stretches.isEmpty ? "none" : stretches)")
     watcher.stop(.asked)
     window.orderOut(nil)
     // Three finished slides, some of the shots, and nothing twice. The slide on now isn't kept yet.
-    let isRight = (6...11).contains(news.kept) && !watcher.isOn && watcher.display == nil
+    let seesRight = (6...11).contains(news.kept) && !watcher.isOn && watcher.display == nil
+    // The two sentences, and neither the tune nor Fiever's own sound.
+    let hearsRight = !canPlay || (sounds.count == 2 && said.count == 2)
+    if !canPlay { print("WATCH-SOUND-SKIPPED: this Mac has nothing to play sound on") }
+    let isRight = seesRight && hearsRight
     print(isRight ? "WATCH-OK" : "WATCH-WRONG")
     return isRight
+  }
+
+  /// 2 s: a sentence. 14 s: another. 22 s: a tune. 30 s: a sentence from this process, as Fiever's voice is.
+  private static func playSounds() async {
+    let own = FileManager.default.temporaryDirectory.appending(path: "fiever-watch-own.aiff")
+    let tune = FileManager.default.temporaryDirectory.appending(path: "fiever-watch-tune.wav")
+    writeTune(to: tune)
+    run("/usr/bin/say", ["-o", own.path, "This is the voice of Fiever, and nobody should send it."])
+    try? await Task.sleep(for: .seconds(2))
+    run("/usr/bin/say", ["A hash function turns a key into a number, and that number picks the bucket."])
+    try? await Task.sleep(for: .seconds(12))
+    run("/usr/bin/say", ["When supply falls and demand stays the same, the price rises until they meet again."])
+    try? await Task.sleep(for: .seconds(8))
+    run("/usr/bin/afplay", [tune.path])
+    try? await Task.sleep(for: .seconds(8))
+    guard let voice = try? AVAudioPlayer(contentsOf: own) else { return }
+    voice.play()
+    try? await Task.sleep(for: .seconds(5))
+    voice.stop()
+  }
+
+  private static func run(_ program: String, _ arguments: [String]) {
+    let process = Process()
+    process.executableURL = URL(filePath: program)
+    process.arguments = arguments
+    try? process.run()
+  }
+
+  /// Six seconds of plucked notes.
+  private static func writeTune(to file: URL) {
+    guard let format = AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1),
+      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 96_000), let sound = buffer.floatChannelData?[0]
+    else { return }
+    buffer.frameLength = 96_000
+    let notes: [Float] = [262, 330, 392, 523, 440, 349]
+    for i in 0..<96_000 {
+      let beat = Float(i) / 16_000 * 3
+      let turn = 2 * Float.pi * notes[Int(beat) % notes.count] * Float(i) / 16_000
+      sound[i] = 0.3 * exp(-3 * beat.truncatingRemainder(dividingBy: 1)) * (sin(turn) + 0.4 * sin(turn / 2))
+    }
+    try? AVAudioFile(forWriting: file, settings: format.settings).write(from: buffer)
+  }
+
+  /// GitHub's Macs may have no sound output at all.
+  private static var canPlay: Bool {
+    var address = AudioObjectPropertyAddress(
+      mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal,
+      mElement: kAudioObjectPropertyElementMain)
+    var device = AudioObjectID(kAudioObjectUnknown)
+    var size = UInt32(MemoryLayout<AudioObjectID>.size)
+    let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &device)
+    return status == noErr && device != kAudioObjectUnknown
   }
 
   private static func printCostOfOneLook(_ display: CGDirectDisplayID, _ own: Set<CGWindowID>, in folder: URL) async {

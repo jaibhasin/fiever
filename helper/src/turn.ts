@@ -490,6 +490,8 @@ export class TurnRunner {
     const turn = this.live;
     if (turn?.id !== turnId) return;
     turn.screen = screen;
+    // A stranger's words from a video come with the question.
+    if (screen.watch?.said.length) turn.readOutside = true;
     turn.screenArrived();
   }
 
