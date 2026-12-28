@@ -229,6 +229,18 @@ final class AppController {
       self.dock.closeHome()
       _ = self.helper.send(.widgetOpen(id: id))
     }
+    dock.actions.renameWidget = { [weak self] id, name in
+      self?.manageWidget(.widgetRename(id: id, name: name))
+    }
+    dock.actions.pinWidget = { [weak self] id, pinned in
+      self?.manageWidget(.widgetPin(id: id, pinned: pinned))
+    }
+    dock.actions.resetWidget = { [weak self] id in
+      self?.manageWidget(.widgetReset(id: id))
+    }
+    dock.actions.deleteWidget = { [weak self] id in
+      self?.manageWidget(.widgetDelete(id: id))
+    }
     dock.actions.newSession = { [weak self] in
       _ = self?.helper.send(.sessionReset)
     }
@@ -387,6 +399,11 @@ final class AppController {
   }
 
   /// Fiever's open widgets, with their places on the display in the pictures. Nil when there are none.
+  private func manageWidget(_ message: AppMessage) {
+    helper.wakeIfStopped()
+    _ = helper.send(message)
+  }
+
   private func openWidgets() -> [OpenWidget]? {
     let open = desk.list(on: screen.lastCapturedScreen?.frame)
     return open.isEmpty ? nil : open

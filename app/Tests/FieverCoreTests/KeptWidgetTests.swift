@@ -16,6 +16,13 @@ private func list(state: String?, writing: Bool = false) -> KeptWidget {
   #expect(before.updated(with: list(state: "nonsense")).state == "nonsense")
 }
 
+@Test func resettingAWidgetDoesNotMergeItsOldState() {
+  let before = list(state: #"{"$items":["Milk"]}"#)
+  var reset = list(state: nil)
+  reset.reset = true
+  #expect(before.updated(with: reset).state == nil)
+}
+
 private let display = CGRect(x: 0, y: 0, width: 1440, height: 860)
 private let size = CGSize(width: 416, height: 300)
 

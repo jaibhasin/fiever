@@ -191,18 +191,19 @@ final class KeptWindow: NSPanel {
     widget = widget.updated(with: new)
     request = nil  // the helper knows it, and has saved it
     title = widget.name
-    if pageIsReady { draw(new) }
+    if pageIsReady { draw(new, reset: new.reset) }
   }
 
-  private func draw(_ widget: KeptWidget) {
+  private func draw(_ widget: KeptWidget, reset: Bool = false) {
     var waiting: [String: Any]?
     if let now = widget.waiting {
       waiting = ["locked": now.locked]
       waiting?["failed"] = now.failed
     }
     call(
-      "window.fiever.show(program, state, writing, waiting)",
-      ["program": widget.program, "state": widget.state ?? NSNull(), "writing": widget.writing, "waiting": waiting ?? NSNull()])
+      "window.fiever.show(program, state, writing, waiting, reset)",
+      ["program": widget.program, "state": widget.state ?? NSNull(), "writing": widget.writing,
+       "waiting": waiting ?? NSNull(), "reset": reset])
   }
 
   /// The page has locked itself already. A page that has to load again must be locked too.

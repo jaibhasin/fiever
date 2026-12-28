@@ -73,6 +73,12 @@ final class DockActions {
   var newSession: () -> Void = {}
   /// Show this one of the user's widgets again.
   var openWidget: (String) -> Void = { _ in }
+  var renameWidget: (String, String) -> Void = { _, _ in }
+  var pinWidget: (String, Bool) -> Void = { _, _ in }
+  var resetWidget: (String) -> Void = { _ in }
+  var deleteWidget: (String) -> Void = { _ in }
+  var keepHomeOpen: () -> Void = {}
+  var focusHome: () -> Void = {}
   /// Open the home, with this robot's row open.
   var open: (String?) -> Void = { _ in }
 }
@@ -112,6 +118,8 @@ final class DockPanel: NSPanel {
     animationBehavior = .none
     title = "Fiever"
     actions.open = { [weak self] id in self?.openHome(selecting: id) }
+    actions.keepHomeOpen = { [weak self] in self?.pin() }
+    actions.focusHome = { [weak self] in self?.makeKey() }
     contentView = FirstClickHostingView(rootView: StageView(model: model, actions: actions))
     hotspot.onClick = { [weak self] in self?.notchClicked() }
     hotspot.onHover = { [weak self] in
@@ -131,6 +139,15 @@ final class DockPanel: NSPanel {
   override var canBecomeKey: Bool { true }
   override var canBecomeMain: Bool { false }
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+  override func sendEvent(_ event: NSEvent) {
+    if homeIsOpen, !pinned,
+      event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+    {
+      pin()
+    }
+    super.sendEvent(event)
+  }
 
   /// The robot whose question is in front of the user, so holding the keys answers it by voice.
   var answering: RobotAnswer? {

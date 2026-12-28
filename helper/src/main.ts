@@ -397,6 +397,18 @@ function handle(message: AppMessage): void {
     case "widget.open":
       widgets.openById(message.id);
       break;
+    case "widget.rename":
+      widgets.renameById(message.id, message.name);
+      break;
+    case "widget.pin":
+      widgets.pinById(message.id, message.pinned);
+      break;
+    case "widget.reset":
+      widgets.resetById(message.id);
+      break;
+    case "widget.delete":
+      widgets.deleteById(message.id);
+      break;
     case "widget.asked":
       void widgets.partner?.asked(message.id, message.words);
       break;

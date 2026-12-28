@@ -205,16 +205,13 @@ struct HomeView: View {
   private var widgets: some View {
     VStack(alignment: .leading, spacing: 8) {
       SectionTitle("Your widgets")
-      ViewThatFits(in: .horizontal) {
-        widgetChips
-        ScrollView(.horizontal) { widgetChips }.scrollIndicators(.never)
-      }
+      ScrollView(.horizontal) { widgetChips }.scrollIndicators(.never)
     }
   }
 
   private var widgetChips: some View {
     HStack(spacing: 6) {
-      ForEach(model.widgets) { widget in WidgetChip(name: widget.name) { actions.openWidget(widget.id) } }
+      ForEach(model.widgets) { widget in WidgetChip(widget: widget, actions: actions) }
     }
   }
 
@@ -343,21 +340,94 @@ private struct EntryRow: View {
 }
 
 private struct WidgetChip: View {
-  let name: String
-  let open: () -> Void
+  let widget: WidgetName
+  let actions: DockActions
   @State private var hovering = false
+  @State private var menuOpen = false
+  @State private var editing = false
+  @State private var draft = ""
+  @FocusState private var nameFocused: Bool
 
   var body: some View {
-    Button(action: open) {
-      Text(name).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.88))
-        .lineLimit(1).frame(maxWidth: 200).fixedSize()
-        .padding(.horizontal, 12).padding(.vertical, 7)
-        .background(.white.opacity(hovering ? 0.14 : 0.075), in: Capsule())
-        .contentShape(Capsule())
+    if editing {
+      pill {
+        TextField("Widget name", text: $draft)
+          .textFieldStyle(.plain)
+          .frame(width: 150)
+          .focused($nameFocused)
+          .onAppear {
+            actions.focusHome()
+            nameFocused = true
+          }
+          .onSubmit { finishRename() }
+          .onExitCommand { editing = false }
+      }
+    } else {
+      pill {
+        HStack(spacing: 5) {
+          if widget.pinned {
+            Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(.white.opacity(0.55))
+          }
+          Text(widget.name).lineLimit(1).frame(maxWidth: 200).fixedSize()
+        }
+      }
+      .onHover { hovering = $0 }
+      .gesture(
+        TapGesture(count: 2).exclusively(before: TapGesture(count: 1))
+          .onEnded { tap in
+            switch tap {
+            case .first:
+              actions.keepHomeOpen()
+              menuOpen = true
+            case .second: actions.openWidget(widget.id)
+            }
+          }
+      )
+      .contextMenu { menuActions }
+      .popover(isPresented: $menuOpen, arrowEdge: .top) {
+        VStack(alignment: .leading, spacing: 7) { menuActions }
+          .padding(10)
+      }
+      .accessibilityLabel("Show \(widget.name)")
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { actions.openWidget(widget.id) }
     }
-    .buttonStyle(.plain)
-    .onHover { hovering = $0 }
-    .accessibilityLabel("Show \(name)")
+  }
+
+  private func pill<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    content()
+      .font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white.opacity(0.88))
+      .padding(.horizontal, 12).padding(.vertical, 7)
+      .background(.white.opacity(hovering || editing ? 0.14 : 0.075), in: Capsule())
+      .contentShape(Capsule())
+  }
+
+  @ViewBuilder private var menuActions: some View {
+    Button("Rename") {
+      menuOpen = false
+      draft = widget.name
+      editing = true
+    }
+    Button(widget.pinned ? "Unpin" : "Pin to front") {
+      menuOpen = false
+      actions.pinWidget(widget.id, !widget.pinned)
+    }
+    Button("Reset") {
+      menuOpen = false
+      actions.resetWidget(widget.id)
+    }
+    Divider()
+    Button("Delete", role: .destructive) {
+      menuOpen = false
+      actions.deleteWidget(widget.id)
+    }
+  }
+
+  private func finishRename() {
+    var name = draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)
+    while name.utf16.count > 60 { name.removeLast() }
+    if !name.isEmpty { actions.renameWidget(widget.id, String(name)) }
+    editing = false
   }
 }
 

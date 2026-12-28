@@ -28,6 +28,17 @@ describe("messages", () => {
   );
 
   const screen = { type: "turn.screen", turnId: "t1", status: "shown", images: [{ jpeg: "/9j/4A==" }] };
+  const widgetId = "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10";
+  test.each([
+    { type: "widget.rename", id: widgetId, name: "" },
+    { type: "widget.rename", id: widgetId, name: "x".repeat(61) },
+    { type: "widget.pin", id: widgetId, pinned: "yes" },
+    { type: "widget.reset", id: "not an id" },
+    { type: "widget.delete" },
+  ])("invalid $type is rejected", (message) => {
+    expect(() => parseAppMessage(JSON.stringify(message))).toThrow();
+  });
+
   test.each([
     ["six images", { images: Array(6).fill({ jpeg: "/9j/4A==" }) }],
     ["an unknown status", { status: "maybe" }],

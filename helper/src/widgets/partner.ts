@@ -122,8 +122,9 @@ export class Partner {
       let asked: string | undefined = words;
       for (let n = 0; asked; n++) {
         if (n === MOST_IN_A_ROW) throw new NotAllowed();
-        this.keeper.wait(id, { words: asked, turn: (await waitsIn(this.keeper.get(id)!)) !== undefined });
+        const turn = (await waitsIn(this.keeper.get(id)!)) !== undefined;
         if (stop.signal.aborted) return;
+        this.keeper.wait(id, { words: asked, turn });
         const startedAt = performance.now();
         const answer = await this.think(id, asked, stop.signal);
         this.options.log?.("widget answered", performance.now() - startedAt);

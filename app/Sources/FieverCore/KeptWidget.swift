@@ -20,6 +20,7 @@ public struct KeptWidget: Equatable, Sendable {
   public var writing: Bool
   /// It asked Fiever something, and that isn't over. Nil: it can be used.
   public var waiting: Waiting?
+  public var reset: Bool
 
   public struct Waiting: Codable, Equatable, Sendable {
     /// Nothing in it can be pressed.
@@ -33,19 +34,20 @@ public struct KeptWidget: Equatable, Sendable {
     }
   }
 
-  public init(id: String, name: String, program: String, state: String? = nil, writing: Bool, waiting: Waiting? = nil) {
+  public init(id: String, name: String, program: String, state: String? = nil, writing: Bool, waiting: Waiting? = nil, reset: Bool = false) {
     self.id = id
     self.name = name
     self.program = program
     self.state = state
     self.writing = writing
     self.waiting = waiting
+    self.reset = reset
   }
 
   /// This widget after another message about it. A change by voice brings only the values that changed.
   public func updated(with new: KeptWidget) -> KeptWidget {
     var next = new
-    next.state = mergedState(state, new.state)
+    if !new.reset { next.state = mergedState(state, new.state) }
     return next
   }
 }
@@ -54,10 +56,28 @@ public struct KeptWidget: Equatable, Sendable {
 public struct WidgetName: Codable, Equatable, Identifiable, Sendable {
   public var id: String
   public var name: String
+  public var pinned: Bool
 
-  public init(id: String, name: String) {
+  public init(id: String, name: String, pinned: Bool = false) {
     self.id = id
     self.name = name
+    self.pinned = pinned
+  }
+
+  private enum CodingKeys: String, CodingKey { case id, name, pinned }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(
+      id: try box.decode(String.self, forKey: .id), name: try box.decode(String.self, forKey: .name),
+      pinned: try box.decodeIfPresent(Bool.self, forKey: .pinned) ?? false)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: CodingKeys.self)
+    try box.encode(id, forKey: .id)
+    try box.encode(name, forKey: .name)
+    if pinned { try box.encode(true, forKey: .pinned) }
   }
 }
 

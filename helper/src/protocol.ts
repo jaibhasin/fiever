@@ -142,6 +142,10 @@ export const AppMessage = z.discriminatedUnion("type", [
   z.object({ type: z.literal("widget.changed"), id: z.uuid(), state: z.string().max(500_000) }),
   /** The user clicked a widget's name in the notch: show it. */
   z.object({ type: z.literal("widget.open"), id: z.uuid() }),
+  z.object({ type: z.literal("widget.rename"), id: z.uuid(), name: z.string().min(1).max(60) }),
+  z.object({ type: z.literal("widget.pin"), id: z.uuid(), pinned: z.boolean() }),
+  z.object({ type: z.literal("widget.reset"), id: z.uuid() }),
+  z.object({ type: z.literal("widget.delete"), id: z.uuid() }),
   /**
    * A widget's program asks Fiever for something, in its own words. The page takes no taps from then on, until a
    * widget.show without `waiting` comes. The app says it again to a helper that started anew.
@@ -391,6 +395,7 @@ export const HelperMessage = z.discriminatedUnion("type", [
     program: z.string().max(40_000),
     state: z.string().optional(),
     writing: z.boolean(),
+    reset: z.boolean().optional(),
     /**
      * It asked Fiever something. Without `failed` Fiever is thinking about it. With it, the user can try again, and
      * it says why. locked: nothing in it can be pressed until then. Left out: it waits for nothing.
@@ -404,8 +409,8 @@ export const HelperMessage = z.discriminatedUnion("type", [
    * Fiever have finished talking, so they never cut anyone off. did: what they are the answer to.
    */
   z.object({ type: z.literal("widget.say"), did: z.string().min(1).max(300), text: z.string().min(1).max(1000) }),
-  /** The names of all the user's widgets for the notch's home, the one used last first. */
-  z.object({ type: z.literal("widgets"), widgets: z.array(z.object({ id: z.uuid(), name: z.string().max(60) })).max(50) }),
+  /** The names of the user's widgets for the notch's home, pinned ones first. */
+  z.object({ type: z.literal("widgets"), widgets: z.array(z.object({ id: z.uuid(), name: z.string().max(60), pinned: z.boolean().optional() })).max(50) }),
   /**
    * A live widget, such as a GitHub build. The same id updates the same card. It belongs to no turn:
    * it keeps changing while the user does other things, until they close it.
