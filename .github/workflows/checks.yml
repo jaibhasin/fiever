@@ -61,6 +61,31 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Plays saved answers frame by frame in a browser, and fails when a card jumps, pops in or is cut off
+  # while its widget builds up (panel/dev/buildup.mjs).
+  buildup:
+    name: Widgets build up smoothly
+    runs-on: ubuntu-24.04  # Playwright's browsers don't support the newest Ubuntu yet
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: panel/package-lock.json
+      - run: npm ci
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Watch the saved answers build up
+        run: |
+          node dev/serve.mjs &
+          sleep 2
+          node dev/buildup.mjs "$RUNNER_TEMP/buildup"
+
   changes:
     name: Did the Mac app change?
     runs-on: ubuntu-latest

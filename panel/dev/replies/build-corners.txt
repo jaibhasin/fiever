@@ -1,0 +1,21 @@
+Your week has four parts, and Monday is about design.
+root = Stack([mon, tue, wed, thu])
+mon = Card("Monday", [a1, a2])
+a1 = Text("Finish the icon set.")
+a2 = Text("Then go through the open comments one by one and close what is done.")
+On Tuesday you write.
+tue = Card("Tuesday", [b1, b2])
+b1 = Text("Draft the launch post.")
+b2 = Metric("Words so far", 420)
+Wednesday is for calls, and they add up.
+wed = Card("Wednesday", [c1, c2, c3])
+c1 = Text("Three calls before lunch.")
+The first is with Priya.
+c2 = Table([Col("Who", ["Priya", "Sam", "Lee"]), Col("When", ["9:30", "10:15", "11:00"])])
+And Thursday is the release.
+thu = Card("Thursday", [d1, d2, d3])
+d1 = Text("Release at noon.")
+c3 = Text("Keep the afternoon free.")
+Leave the evening open for fixes.
+d2 = Text("Watch the numbers until six.")
+d3 = Metric("People on call", 2)

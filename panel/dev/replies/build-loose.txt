@@ -1,0 +1,7 @@
+It is warm today, so take a bottle of water.
+root = Stack([w, f1, f2])
+w = Weather(1, "Pune", 31, 33, "Clear", "clear", 34, 22, 0, "C", [{day: "Today", icon: "clear", high: 34, low: 22, rain: 0}, {day: "Sat", icon: "cloud", high: 32, low: 21, rain: 10}])
+The sun is strongest at one.
+f1 = Fact("UV at 1 PM", "9", "very high")
+And it sets at six.
+f2 = Fact("Sunset", "18:03", "clear sky")
