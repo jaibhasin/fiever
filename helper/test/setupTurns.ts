@@ -4,11 +4,12 @@ import type { Ability } from "../src/abilities/types.ts";
 import type { ChatMessage, ChatModel, ToolCalls } from "../src/models/types.ts";
 import type { HelperMessage } from "../src/protocol.ts";
 import { TurnRunner } from "../src/turn.ts";
+import type { TurnDeps } from "../src/turn.ts";
 import type { WidgetKeeper } from "../src/widgets/keeper.ts";
 
 export type Answer = string | (string | ToolCalls)[] | AsyncIterable<string | ToolCalls>;
 
-export function setupTurns(widgets?: (send: (message: HelperMessage) => void) => WidgetKeeper) {
+export function setupTurns(widgets?: (send: (message: HelperMessage) => void) => WidgetKeeper, more: Partial<TurnDeps> = {}) {
   const sent: HelperMessage[] = [];
   const calls: { user: string; messages: ChatMessage[]; off: boolean; tools: string[]; effort: string | undefined; system: string }[] = [];
   const saved: string[] = [];
@@ -42,6 +43,7 @@ export function setupTurns(widgets?: (send: (message: HelperMessage) => void) =>
     ...(keeper ? { widgets: keeper } : {}),
     send,
     log: () => {},
+    ...more,
   });
   let turns = 0;
   /** The user says this, and the AI answers with these, one for each time it is asked. */

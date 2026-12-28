@@ -75,6 +75,7 @@ import type { SpeechToText, SttSession, TextToSpeech } from "./speech/types.ts";
 import { STEP_OWED } from "./walk/guide.ts";
 import type { WalkGuide, WalkReport } from "./walk/guide.ts";
 import { SentenceSplitter } from "./sentences.ts";
+import type { AnnounceAsk } from "./widgets/announce.ts";
 import { USE_TOOL } from "./widgets/guide.ts";
 import type { Told, WidgetAnswer, WidgetKeeper } from "./widgets/keeper.ts";
 
@@ -118,15 +119,17 @@ const AFTER_USE = (ok: boolean, wrote: boolean) =>
   ok
     ? wrote ? "The user hears what you wrote with this now, so don't say it again. Go on only if there is more to do or to say." : "Now tell the user in one short sentence."
     : `${wrote ? "The user hasn't heard what you wrote with this. " : ""}Put it right, and then don't mention that it failed at first. If you can't, tell the user in one short sentence what didn't work.`;
+/** The same after an announcement, when the widget is on the screen: the user has seen it happen. */
+const AFTER_SEEN = (announced: string) =>
+  `The user has heard "${announced}" and now sees the change happen, but has not heard anything you wrote with this. So don't tell them that it is done. If they also asked for something else, or need to know something that can't be seen in the widget, say only that. If there is nothing like that, answer only: OK`;
+const NOTHING_TO_SAY = /^\W*ok(?:ay)?\W*$/i;
 const TELL_IT = "[That didn't work, and the user has heard nothing about it. Tell them in one short sentence.]";
 /**
  * A small model sometimes says that it did something in a widget, and does nothing. Whether it said so is asked apart from
  * the conversation, about these words only: with the user's wish before it, it would do that instead of judging.
  */
 const SAID_SO = "The user reads what an assistant said to them. Does it say that the assistant has changed something in a list or another widget of theirs, or is changing it right now? A question, an offer, advice, or how things stand is no change. Answer only YES or NO.";
-const DO_IT = `[You didn't call ${USE_TOOL.name}, so this answer has changed nothing in a widget. Compare what you said with what is in it now. If it is like that already, or you only said how things stand, answer only: OK. If you said that you changed something and it isn't so, do just that now with ${USE_TOOL.name}, and write nothing.]`;
-/** The answer to that when all is well. It is for us, and nobody hears it. */
-const ALL_IS_WELL = /^\W*ok(?:ay)?\W*$/i;
+const DO_IT = (announced: string | undefined) => `[${announced ? `The user also heard you say "${announced}" just before. ` : ""}You didn't call ${USE_TOOL.name}, so this answer has changed nothing in a widget. Compare what you said with what is in it now. If it is like that already, or you only said how things stand, answer only: OK. If you said that you changed something and it isn't so, do just that now with ${USE_TOOL.name}, and write nothing.]`;
 const SAY_IT = "[What you wrote was code, and code is never read aloud, so the user heard nothing. Say it in one or two short sentences, in words.]";
 
 /** What the model is asked after a card ran. What became of the card comes just above it, as a note. */
@@ -145,6 +148,8 @@ export interface TurnDeps {
   modelService(): Service;
   /** Writes the line that is spoken while a 3D answer is planned. Left out, there never is one. */
   opening?(ask: OpeningAsk, signal: AbortSignal): Promise<string | undefined>;
+  /** Writes what is spoken while something in a widget is being changed. Left out, the user only hears that it is done. */
+  announce?(ask: AnnounceAsk, signal: AbortSignal): Promise<string | undefined>;
   /** What the agent can look up in the middle of an answer. */
   abilities: Ability<any>[];
   /** Download the picture for a card. Gives undefined if that doesn't work, and never throws. */
@@ -205,6 +210,8 @@ interface Exchange {
   widgets?: string[];
   /** Its first line is an opening line, written apart from the answer itself. */
   opened?: boolean;
+  /** It changed something in a widget. */
+  acted?: boolean;
 }
 
 interface Turn {
@@ -243,6 +250,10 @@ interface Turn {
   wroteBlock?: boolean;
   /** The line to speak while the answer is planned, if this question gets one. See opening.ts. */
   opening?: Opening;
+  /** That line says what is being done in a widget, so it is a promise. See widgets/announce.ts. */
+  announces?: boolean;
+  /** It changed something in a widget. */
+  acted?: boolean;
   /** An ability read words other people wrote (a mail, a page). See abilities/outside.ts. */
   readOutside?: boolean;
   /** The turn before read such words, and they are still in the conversation. */
@@ -569,6 +580,7 @@ export class TurnRunner {
       ...(turn.play !== undefined ? { play: true } : {}),
       ...(turn.widgets?.wrote.size ? { widgets: [...turn.widgets.wrote] } : {}),
       ...(turn.opening?.text ? { opened: true } : {}),
+      ...(turn.acted ? { acted: true } : {}),
     });
   }
 
@@ -731,6 +743,12 @@ export class TurnRunner {
     turn.stop.signal.throwIfAborted();
     const told: Told = known?.told ?? new Map();
     const widgets = (turn.widgets = this.deps.widgets?.answer(told));
+    const announce = this.deps.announce;
+    if (announce && known?.now && !turn.opening && turn.play === undefined) {
+      turn.announces = true;
+      const ask = { question: turn.question, past: this.history.slice(-1).flatMap(pastExchange), widgets: known.now };
+      turn.opening = new Opening((signal) => announce(ask, signal), turn.stop.signal);
+    }
     const touch = `${this.tapped}${known?.text ?? ""}${guidesOf(ready)}`;
     if (turn.walk) {
       messages.push({ role: "user", content: turn.question, images });
@@ -742,7 +760,7 @@ export class TurnRunner {
       const walk = this.deps.walk?.noteForQuestion(app) ?? "";
       messages.push({
         role: "user",
-        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${turn.card ? "" : touch}${turn.opening ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
+        content: `${this.deps.noteAboutNow()}\n\n${this.deps.memory?.() ?? ""}${this.deps.notes?.() ?? ""}${this.noteAboutResults()}${walk}${onPanel}${turn.card ? "" : touch}${turn.opening && !turn.announces ? NOTE_FOR_THE_ANSWER : ""}${content}`.trimStart(),
         images,
       });
     }
@@ -817,17 +835,23 @@ export class TurnRunner {
       return now.text;
     };
     const uses = (asked: ToolCalls | undefined) => asked?.calls.some(({ name }) => name === USE_TOOL.name) === true;
-    /** False if something in a widget should have changed and didn't. `wrote`: the AI also wrote words, and they wait. `onlyAdd`: it may take nothing back. */
+    /**
+     * `ok` is false if something in a widget should have changed and didn't. `seen`: the user heard what it does, and saw
+     * it happen. `wrote`: the AI also wrote words, and they wait. `onlyAdd`: it may take nothing back.
+     */
     const lookUp = async (asked: ToolCalls, wrote: boolean, onlyAdd: boolean) => {
       const opened: GroupName[] = [];
       const results = await this.runCalls(turn, asked, opened, onlyAdd);
       const ok = results.every(({ failed }) => !failed);
+      if (uses(asked)) begin(); // an announcement that isn't ready by now comes too late
+      const announced = announcement();
+      const seen = ok && announced !== undefined && uses(asked) && results.every(({ seen }) => seen !== false);
       const last = asked.calls.findLastIndex(({ name }) => name === USE_TOOL.name);
-      messages.push({ role: "tools", asked, results: results.map(({ id, text }, i) => ({ id, text: i === last ? `${text}\n${AFTER_USE(ok, wrote)}` : text })) });
+      messages.push({ role: "tools", asked, results: results.map(({ id, text }, i) => ({ id, text: i === last ? `${text}\n${seen ? AFTER_SEEN(announced) : AFTER_USE(ok, wrote)}` : text })) });
       open(opened);
-      if (ok && last >= 0) turn.wroteBlock = true;
+      if (ok && last >= 0) turn.wroteBlock = turn.acted = true;
       justUsed = ok && asked.calls.every(({ name }) => name === USE_TOOL.name);
-      return ok;
+      return { ok, seen };
     };
 
     // A walkthrough step without a circle leaves the user stuck, so the model may not stop there.
@@ -839,6 +863,10 @@ export class TurnRunner {
     const logTime = () => this.logTime(turn, "first_text");
     // The model counts its own sentences from 0. With an opening line in front, they are all one later.
     let before = 0;
+    /** The answer begins, so an opening line that isn't ready by now is dropped. */
+    const begin = () => void (before = turn.opening?.close() ?? 0);
+    /** What the user has heard that is being done in a widget. */
+    const announcement = () => (turn.announces ? turn.opening?.text : undefined);
     const draw = ({ code, line: own }: Placed) => {
       const line = own + before;
       // The drawing is sent the moment it is written, while the voice for earlier sentences may
@@ -898,11 +926,14 @@ export class TurnRunner {
       let showed = false; // it brought one up, which changes nothing in it
       let checking = false; // it only said so, and has to do it now
       let untold = false; // it failed, and the user doesn't know yet
+      let quiet = false; // the user saw the change, so it may have nothing to say
       let afterWidget = false;
       const spoken = new Set<string>();
       function* speak(sentences: string[]): Generator<string> {
         for (const sentence of sentences) {
           if (spoken.has(sentence) && writesWidgets()) continue; // the same words, once before a lookup and once after
+          if (quiet && NOTHING_TO_SAY.test(sentence)) continue;
+          begin();
           spoken.add(sentence);
           said++;
           saidNow++;
@@ -917,6 +948,7 @@ export class TurnRunner {
       /** Sentences are returned, to be spoken. Drawing lines go to the panel. */
       function* sort(parts: ReplyPart[]): Generator<string> {
         for (const part of parts) {
+          if ("draw" in part) begin();
           if ("block" in part) {
             if (!waits || part.block.verb === "widget") yield* letGo();
             widgets?.take(part.block);
@@ -927,7 +959,7 @@ export class TurnRunner {
             turn.wroteBlock = true;
             if (part.block.verb === "widget" && saidNow > 0) afterWidget = true;
           } else if ("say" in part) {
-            if (silent || afterWidget || (checking && ALL_IS_WELL.test(part.say))) continue; // silent: it is only putting a widget right
+            if (silent || afterWidget || (checking && NOTHING_TO_SAY.test(part.say))) continue; // silent: it is only putting a widget right
             if (held) held.push(part.say);
             else yield* speak([part.say]);
           } else if (turn.used.has("make_widget")) splitter.lostCode = true; // the program, not a drawing: keep it off the panel
@@ -957,8 +989,8 @@ export class TurnRunner {
             asked = piece; // Always the last piece.
             continue;
           }
-          // The answer has begun, so an opening line that isn't ready by now is dropped.
-          before = turn.opening?.close() ?? 0;
+          // What is written may still wait for a change, and until then an announcement is welcome.
+          if (!turn.announces) begin();
           wrote += piece;
           yield* sort(splitter.push(piece));
         }
@@ -990,7 +1022,7 @@ export class TurnRunner {
         if (!uses(asked)) yield* letGo();
         if (round === MAX_ROUNDS) return;
         if (!asked) {
-          if (checking && ALL_IS_WELL.test(wrote)) return;
+          if (checking && NOTHING_TO_SAY.test(wrote)) return;
           if (untold && saidNow === 0 && reminders++ === 0) {
             messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: TELL_IT });
             continue;
@@ -999,9 +1031,12 @@ export class TurnRunner {
             messages.push({ role: "assistant", content: wrote.trim() }, { role: "user", content: SAY_IT });
             continue;
           }
-          if ((waits || (showed && !areOff(round))) && !acted && said > 0 && round + 1 < MAX_ROUNDS && (await saidSo([...spoken].join(" ")))) {
+          // When it asks the user something back, their answer comes first, whatever was announced.
+          const own = [...spoken];
+          const claims = closingQuestion(own) ? own : [announcement() ?? [], own].flat();
+          if ((waits || (showed && !areOff(round))) && !acted && claims.length > 0 && round + 1 < MAX_ROUNDS && (await saidSo(claims.join(" ")))) {
             acted = checking = silent = justUsed = true;
-            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: `${showed ? await meet() : ""}${DO_IT}` });
+            messages.push({ role: "assistant", content: wrote.trim() || "…" }, { role: "user", content: `${showed ? await meet() : ""}${DO_IT(announcement())}` });
             if (!canUse) open([], [USE_TOOL]);
             continue;
           }
@@ -1014,10 +1049,12 @@ export class TurnRunner {
         silent = false;
         const words = held ?? [];
         held = undefined;
-        untold = !(await lookUp(asked, words.length > 0, checking));
+        const { ok, seen } = await lookUp(asked, words.length > 0, checking);
+        untold = !ok;
+        if (seen) quiet = true;
         if (uses(asked)) acted = true;
         if (checking && !untold && uses(asked)) return; // now it is as it said
-        if (!untold) yield* speak(words);
+        if (!untold && !seen) yield* speak(words);
         // Nothing was looked up yet, so the model still has all its rounds.
         if (onlyOpens && openings++ < MAX_OPENINGS) round--;
         // Circling a walkthrough step needs no answer back. Once something was said, the turn is over.
@@ -1038,15 +1075,15 @@ export class TurnRunner {
    * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
    * groups it wants open are added to `opened`.
    */
-  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[], onlyAdd: boolean): Promise<{ id: string; text: string; failed?: boolean }[]> {
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[], onlyAdd: boolean): Promise<{ id: string; text: string; failed?: boolean; seen?: boolean }[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
         if (i >= MAX_CALLS) return { id, text: "Not done: too many at once.", failed: name === USE_TOOL.name };
         if (name === USE_TOOL.name && turn.widgets) {
-          const { ok, text } = await turn.widgets.use(input, onlyAdd);
+          const { ok, text, seen } = await turn.widgets.use(input, onlyAdd);
           this.deps.log(`widget use ${ok ? "worked" : "failed"}`, 0);
-          return { id, text, failed: !ok };
+          return { id, text, failed: !ok, seen };
         }
         if (name === OPEN_TOOLS) {
           const asked = openGroups(this.deps.abilities, input, turn.open);
@@ -1175,12 +1212,13 @@ export class TurnRunner {
  * One remembered exchange as the model gets it back. The opening line is left out: the model didn't
  * write it, and would start copying it into its own answers. It stays only if nothing else was heard.
  */
-function pastExchange({ question, lines, drew, penLines, opened, play, widgets }: Exchange): ChatMessage[] {
+function pastExchange({ question, lines, drew, penLines, opened, acted, play, widgets }: Exchange): ChatMessage[] {
   const own = opened && lines.length > 1 ? lines.slice(1) : lines;
   return [
     // The words of a tap come from the drawing, so they must never look like something the user said.
     { role: "user", content: play ? `[The user touched something you made. They ${plain(question)}.]` : question },
-    { role: "assistant", content: own.join(" ") + drewNote(drew, lines.length, penLines) + (widgets ? `\n\n[You also wrote the widget ${widgets.map((name) => `"${name}"`).join(" and ")}, in a block.]` : "") },
+    // An announcement alone would teach the model to say what it does, and leave it at that.
+    { role: "assistant", content: own.join(" ") + (opened && acted && lines.length === 1 ? `\n\n[You did that with ${USE_TOOL.name}, and they saw it.]` : "") + drewNote(drew, lines.length, penLines) + (widgets ? `\n\n[You also wrote the widget ${widgets.map((name) => `"${name}"`).join(" and ")}, in a block.]` : "") },
   ];
 }
 
