@@ -27,6 +27,7 @@ const ASKED: Record<string, RegExp> = {
   open: /\b(open|go to|visit|take me|link|website)\b/i,
   // Speech to text may write "sub agent". Robot and minion are what subagents were called before.
   job: /\b(sub[- ]?agents?|minions?|robots?|jobs?|background|fix|build|research|look into|tidy|clean up|sort|work on)\b/i,
+  watch: /\b(watch|listen)/i,
   remember: /\b(remember|note (?:it|that|this) ?down|save|keep in mind|don't forget|from now on)\b/i,
 };
 
@@ -65,6 +66,9 @@ export function guardAfterReading(name: string, input: unknown, question: string
     case "control_app":
       // Even a front page can carry words out in its name (my-secret.evil.example).
       return value.do === "open_site" ? needs(ASKED.open!) : undefined;
+    case "watch_along":
+      // From then on the screen is looked at and its sound leaves the Mac. Stopping is always fine.
+      return value.on === true ? needs(ASKED.watch!) : undefined;
     case "start_job":
       return needs(ASKED.job!);
     case "answer_subagent":
