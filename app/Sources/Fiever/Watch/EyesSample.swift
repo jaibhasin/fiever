@@ -106,9 +106,13 @@ enum EyesSample {
   }
 
   private static func play(_ voice: [Double], on controller: AppController) async {
-    for level in voice where !Task.isCancelled {
-      controller.watchSound.heard(level)
-      try? await Task.sleep(for: .seconds(1.0 / 15))
+    let start = ContinuousClock.now
+    // By the clock, so it keeps up with the real sentence on a busy Mac.
+    while !Task.isCancelled {
+      let number = Int(start.duration(to: .now) / .seconds(1) * 15)
+      guard number < voice.count else { break }
+      controller.watchSound.heard(voice[number])
+      try? await Task.sleep(until: start + .seconds(Double(number + 1) / 15))
     }
     controller.watchSound.heard(0)
   }
@@ -191,13 +195,13 @@ enum EyesSample {
       ZStack(alignment: .top) {
         Hills()
         ZStack(alignment: .top) {
-          GlowView(controller: controller, layout: layout)
           if let label = story.label {
-            // Where NotchPanel puts it.
+            // Where NotchPanel puts it: under the island, also in depth.
             StopPillView(label: label, stop: {})
               .padding(.top, layout.size.height + (controller.state == .idle ? 12 : 40))
               .transition(.opacity)
           }
+          GlowView(controller: controller, layout: layout)
         }
         .animation(.easeOut(duration: 0.22), value: story.label)
         .frame(width: size.width / zoom, height: size.height / zoom, alignment: .top)

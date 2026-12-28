@@ -196,10 +196,10 @@ struct WatchBars: View {
     let isMoving = bars == .moving && sound.isOn && !reduceMotion
     TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isMoving)) { timeline in
       let _ = meter.move(to: timeline.date, level: bars == .moving ? sound.level : 0)
+      // Handed over as numbers: a ForEach that asked the meter itself would look unchanged to SwiftUI, and not redraw.
+      let heights = (0..<4).map { isMoving ? height(of: $0) : Self.dot }
       HStack(spacing: 2.4) {
-        ForEach(0..<4, id: \.self) { i in
-          Capsule().fill(watchBlue).frame(width: Self.dot, height: isMoving ? height(of: i) : Self.dot)
-        }
+        ForEach(0..<4, id: \.self) { Capsule().fill(watchBlue).frame(width: Self.dot, height: heights[$0]) }
       }
       .frame(height: 16)
     }
