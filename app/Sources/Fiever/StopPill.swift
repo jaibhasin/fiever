@@ -1,5 +1,5 @@
-// "Step 2 · Stop" under the notch while a walkthrough is on, and "Watching · Stop" while Fiever watches
-// along. So the user always knows that Fiever is following them, and can end it with one click. Like the
+// "Step 2 · Stop" under the notch while a walkthrough is on, and "Watching & listening · Stop" while
+// Fiever watches along. So the user always knows that Fiever is following them, and can end it with one click. Like the
 // Clear pill, it takes a click without making Fiever the active app, so the app in front stays in front.
 
 import AppKit
@@ -8,11 +8,11 @@ import SwiftUI
 @MainActor
 final class StopPill: NSPanel {
   static let height: CGFloat = 26
-  /// The "Stop" side. The other side is as wide, or wider when its word is longer than "Step 12".
+  /// The "Stop" side. The other side is as wide, or wider when its words are longer than "Step 12".
   static let stopWidth: CGFloat = 66
 
   static func size(for label: String) -> CGSize {
-    CGSize(width: stopWidth + (label.count > 7 ? 86 : stopWidth), height: height)
+    CGSize(width: stopWidth + (label.count > 8 ? 148 : label.count > 7 ? 86 : stopWidth), height: height)
   }
 
   private let name: String

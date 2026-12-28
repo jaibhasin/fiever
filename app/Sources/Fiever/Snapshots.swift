@@ -50,12 +50,12 @@ enum Snapshots {
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-walk-pill", in: folder)
-    // Watching along: "Watching · Stop" for as long as Fiever looks at the screen.
+    // Watching along: "Watching & listening · Stop" for as long as Fiever looks at the screen.
     save(
       Desktop {
         ZStack(alignment: .top) {
           GlowView(controller: controller, layout: layout)
-          StopPillView(label: "Watching", stop: {})
+          StopPillView(label: "Watching & listening", stop: {})
             .padding(.top, layout.size.height + 16)
         }
       }.frame(width: notchSize.width, height: notchSize.height), "notch-watching-pill", in: folder)
