@@ -280,7 +280,7 @@ final class WatchTogether {
   @concurrent
   private nonisolated static func sheet(_ pictures: [WatchPicture], until: Double) async -> WatchedPicture? {
     // Of a page that came back, the last time in the part that was asked about.
-    let times = pictures.compactMap { picture in picture.times.last { $0.from <= until } ?? picture.times.first }
+    let times = pictures.compactMap { $0.time(before: until) }
     if pictures.count == 1 { return WatchedPicture(jpeg: pictures[0].jpeg, times: times) }
     return makeWatchSheet(zip(pictures, times).map { ($0.jpeg, watchClock($1.from)) }).map { WatchedPicture(jpeg: $0, times: times) }
   }

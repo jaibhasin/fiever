@@ -35,6 +35,9 @@ public struct WatchPicture: Equatable, Sendable {
 
   /// When it was last on.
   public var until: Double { times.last?.to ?? 0 }
+
+  /// The last time it came on before `end`, or the first time if it only came on later.
+  public func time(before end: Double) -> WatchTime? { times.last { $0.from <= end } ?? times.first }
 }
 
 public struct WatchAlbum: Sendable {
@@ -75,13 +78,16 @@ public struct WatchAlbum: Sendable {
   /// The last few things that were on, oldest first.
   public func latest(_ count: Int) -> [WatchPicture] { Array(pictures.suffix(count)) }
 
-  /// Everything that was on between these times. When nothing was kept there, the one before it, because
+  /// Everything that was on between these times, in the order it was on then. When nothing was kept there, the one before it, because
   /// that is what was still on.
   public func between(_ from: Double, _ to: Double) -> [WatchPicture] {
     let found = pictures.filter { $0.times.contains { $0.from <= to && $0.to >= from } }
-    if !found.isEmpty { return found }
-    let before = pictures.filter { ($0.times.first?.from ?? 0) <= from }
-    return (before.last ?? pictures.first).map { [$0] } ?? []
+    func isEarlier(_ a: WatchPicture, _ b: WatchPicture, before end: Double) -> Bool {
+      (a.time(before: end)?.from ?? 0) < (b.time(before: end)?.from ?? 0)
+    }
+    if !found.isEmpty { return found.sorted { isEarlier($0, $1, before: to) } }
+    let before = pictures.filter { ($0.times.first?.from ?? 0) <= from }.max { isEarlier($0, $1, before: from) }
+    return (before ?? pictures.first).map { [$0] } ?? []
   }
 
   // ---- when it is full ----

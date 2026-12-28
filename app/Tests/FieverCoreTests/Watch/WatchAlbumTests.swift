@@ -38,6 +38,17 @@ private let small = Data(count: 1000)
   #expect(album.between(500, 600).map(\.jpeg) == [Data([3])])
 }
 
+@Test func aPageThatCameBackStaysInItsPlaceInAnEarlierPart() {
+  var album = WatchAlbum()
+  album.add(page(.new(0), 0), until: 30, jpeg: Data([1]))
+  album.add(page(.new(1), 30), until: 40, jpeg: Data([2]))
+  album.add(page(.again(0), 100), until: 120, jpeg: nil)
+  #expect(album.between(0, 50).map(\.jpeg) == [Data([1]), Data([2])])
+  #expect(album.between(0, 130).map(\.jpeg) == [Data([2]), Data([1])])
+  // Nothing was kept here, and the second page was the last one on.
+  #expect(album.between(60, 70).map(\.jpeg) == [Data([2])])
+}
+
 @Test func aThreeHourFilmFitsAndItsLastMinutesStayDetailed() {
   var album = WatchAlbum()
   let end = 3 * 3600.0
