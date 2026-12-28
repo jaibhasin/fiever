@@ -169,7 +169,7 @@ what my Mac plays** in Settings > Screen. Watching stops by itself after 5 hours
   finished slides once each and all five shots, and knew the first slide again when it came back. A screenshot took
   21 to 34 ms, and watching took 6 to 7% of one processor core, in a build that isn't optimised, on a small screen.
 - **The sound, on macOS 26 in a virtual machine:** two sentences, a tune and a sentence in Fiever's own voice were played while it watched.
-  It sent the two sentences and nothing else. Apple's dictation read both back without a mistake. All together took 5% of
+  It sent the two sentences and nothing else. Apple's dictation read both back without a mistake. All together took 5 to 6% of
   one processor core. Sentences under music and noise scored 0.34 or more as a voice, tunes and noise 0.04 or less, and the
   line is at 0.15.
 - **Not measured:** Sarvam's text for a film or a lecture, real lectures and films over hours, battery on a MacBook, and answers from a real AI. The numbers
