@@ -157,7 +157,7 @@ Nothing about sharing shows on the screen or on the 3D panel. It waits in the ho
 ### The Settings window (redesigned 23 December 2026)
 
 A sidebar with five panes: General, Voice, Screen, Memory and Accounts. It opens from the menu bar icon or the gear in
-the notch's home, and by itself on the first run.
+the notch's home. The first run has a window of its own, below.
 
 - **Nothing to save.** Every change counts at once.
 - **One next step.** The card at the top says "Fiever is ready", or else the first thing in the way: a key, the microphone
@@ -166,6 +166,16 @@ the notch's home, and by itself on the first run.
   one. The check is free (`helper/src/settings/keyCheck.ts`).
 - **Voices are picked by ear.** Each has a play button.
 - A choice that can't work yet, such as a Claude model without an Anthropic key, says so where it is made.
+
+### The first run (added 24 December 2026)
+
+A window of its own with four short pages: welcome, two keys, three permissions, and the keys to hold. `SetupPage` in FieverCore
+decides which one opens, and `Setup/SetupView.swift` draws them.
+
+- **One thing at a time.** macOS's own requests appear only after a press on **Allow**, beside the reason, never at launch.
+- **The same parts as Settings.** The key boxes and their check are the ones from Accounts.
+- **It comes back.** macOS shows the screen to an app only after it is reopened, so the first run carries on where it stopped.
+- **It has a Dock icon while it is open**, because the user has to leave for System Settings and find the way back.
 
 ---
 

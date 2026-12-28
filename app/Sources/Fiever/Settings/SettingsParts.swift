@@ -65,7 +65,7 @@ struct StatusCard: View {
     case .addKey(let service): if model.pane != .accounts { Button("Add Key…") { model.addKey(service) } }
     case .fixKey(let service): if model.pane != .accounts { Button("Change Key…") { model.addKey(service) } }
     case .allowMicrophone: Button("Allow…") { model.permissions.allowMicrophone() }
-    case .allowAccessibility: Button("Open System Settings") { model.permissions.openAccessibility() }
+    case .allowAccessibility: Button("Open System Settings") { model.permissions.allowAccessibility() }
     case .ready: EmptyView()
     }
   }

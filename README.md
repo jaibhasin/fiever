@@ -92,6 +92,9 @@ open build/Fiever.app
 
 Allow Microphone, Accessibility and Screen Recording when macOS asks, then reopen the app.
 
+That app runs only on the Mac that built it. `packaging/make-dmg.sh` makes `build/Fiever.dmg` for any Mac with Apple silicon
+and macOS 26, with nothing else to install ([how it works](docs/download.md)).
+
 No Mac or no keys? You can replay saved answers in a browser:
 
 ```bash
