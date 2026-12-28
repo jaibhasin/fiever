@@ -36,6 +36,13 @@ struct ScreenCapturer {
     if isFirst { _ = CGRequestScreenCaptureAccess() }
   }
 
+  /// Whether the list of hidden apps covers this one, ignoring case. That goes for an app's small companions
+  /// too, which put a word after its ID: hiding "com.apple.passwords" hides "com.apple.passwords.menubar".
+  static func hides(_ bundleID: String, _ hidden: Set<String>) -> Bool {
+    let id = bundleID.lowercased()
+    return hidden.contains { id == $0.lowercased() || id.hasPrefix($0.lowercased() + ".") }
+  }
+
   /// One snapshot of `display`, without the windows of apps whose bundle IDs are in `blocked`.
   /// `widgets` is the widget windows on screen: the only windows of ours that may be in the picture.
   /// `menuBar`: keep the menu bar, for a walkthrough whose next step may be in an app's menus.
@@ -62,15 +69,9 @@ struct ScreenCapturer {
     let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: false)
     guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw Failure.failed }
 
-    // Bundle IDs are matched ignoring case. Fiever itself is always left out.
-    var hidden = Set(blocked.map { $0.lowercased() })
-    if let own = Bundle.main.bundleIdentifier { hidden.insert(own.lowercased()) }
-    // Also leave out an app's small companions, which put a word after its ID. For example, hiding
-    // "com.apple.passwords" hides "com.apple.passwords.menubar" too.
-    func isHidden(_ app: SCRunningApplication) -> Bool {
-      let id = app.bundleIdentifier.lowercased()
-      return hidden.contains { id == $0 || id.hasPrefix($0 + ".") }
-    }
+    // Fiever itself is always left out.
+    let hidden = blocked.union([Bundle.main.bundleIdentifier].compactMap(\.self))
+    func isHidden(_ app: SCRunningApplication) -> Bool { Self.hides(app.bundleIdentifier, hidden) }
     // macOS itself can also show a hidden app: the Dock holds its icon and minimised windows, and
     // Notification Center shows its messages. So while a hidden app is running, leave those out too.
     let showsOtherApps = ["com.apple.dock", "com.apple.notificationcenterui"]
