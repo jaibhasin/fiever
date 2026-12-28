@@ -125,6 +125,11 @@ enum Snapshots {
       $0.jobs = [mochi, robots[2], robots[3]]
       $0.entries = entries
     }
+    card("home-widgets", .home) {
+      $0.jobs = [mochi]
+      $0.widgets = ["Shopping list", "Noughts and crosses", "Solar system quiz", "Tip calculator"].map { WidgetName(id: $0, name: $0) }
+      $0.entries = entries
+    }
     card("home-robot-open", .home) {
       $0.jobs = [done, robots[1]]
       $0.selected = done.id

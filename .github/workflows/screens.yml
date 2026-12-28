@@ -7,6 +7,9 @@ on:
   push:
     branches: [main]
     paths: ["panel/**", "helper/dev/screenhelp.jpg", ".github/workflows/screens.yml"]
+  # Using the widgets is a real check, so it also runs before a change to them is merged.
+  pull_request:
+    paths: ["panel/**", "helper/dev/**", "helper/src/widgets/**", "helper/vendor/**", ".github/workflows/screens.yml"]
 
 concurrency:
   group: screens-${{ github.ref }}
@@ -43,4 +46,54 @@ jobs:
         with:
           name: screens
           path: panel/screens/
+          retention-days: 7
+
+  # Makes widgets, uses them, puts them away and brings them back, with a check after every step (dev/widgets.mjs).
+  # Then Fiever takes part in some (dev/partner.mjs).
+  widgets:
+    name: Make and use widgets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: panel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            panel/package-lock.json
+            helper/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix ../helper  # its checks read the widgets
+      - run: npm i --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Use every widget, with pictures
+        run: |
+          nohup node dev/serve.mjs > /dev/null 2>&1 &
+          sleep 2
+          PRINT_SCREENS=1 node dev/widgets.mjs widgets
+      - name: Let Fiever take part, with pictures
+        if: always()
+        run: PRINT_SCREENS=1 node dev/partner.mjs widgets
+      - name: Try the script for the real model, without a key
+        run: node ../helper/dev/try-widgets.ts --dry
+      - name: Film it
+        if: always()
+        run: |
+          VIDEO=1 node dev/widgets.mjs film
+          sudo apt-get install -y -qq ffmpeg > /dev/null
+          ffmpeg -v error -i film/widgets.webm -vf fps=30 -c:v libx264 -crf 24 -pix_fmt yuv420p -movflags +faststart film/widgets.mp4
+          echo "SCREEN-BEGIN widgets.mp4"
+          base64 -w 8000 film/widgets.mp4 | sed 's/^/SCREEN /'
+          echo "SCREEN-END"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: widgets
+          path: |
+            panel/widgets/
+            panel/film/
           retention-days: 7

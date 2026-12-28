@@ -48,10 +48,12 @@ final class AppController {
   @ObservationIgnored private let panel = DrawingPanel()
   /// Fiever's pen over the whole display: circles, lines, notes and the spotlight.
   @ObservationIgnored private let canvas = CanvasPanel()
+  /// The user's own widgets, which the AI wrote and Fiever keeps.
+  @ObservationIgnored private let kept = KeptWidgets()
   @ObservationIgnored private let video = VideoPanel()
   /// Live cards such as a GitHub build, under the menu bar.
   @ObservationIgnored private let live = WidgetPanel()
-  /// All three kinds of widgets above as one list, for the AI.
+  /// All four kinds of widgets above as one list, for the AI.
   @ObservationIgnored private let desk: WidgetDesk
   /// Background robots, in the dock that opens from the notch.
   @ObservationIgnored private let dock = DockPanel()
@@ -98,7 +100,7 @@ final class AppController {
     self.settings = settings
     settingsModel = SettingsModel(store: settings)
     screen = ScreenWatcher(settings: settings)
-    desk = WidgetDesk(drawing: panel, video: video, live: live)
+    desk = WidgetDesk(drawing: panel, kept: kept, video: video, live: live)
   }
 
   func start() {
@@ -180,6 +182,29 @@ final class AppController {
       }
     }
     panel.onOpen = { [weak self] in self?.openCard($0) }
+    panel.onPlay = { [weak self] note, did in
+      guard let self else { return }
+      if did != nil { self.helper.wakeIfStopped() }
+      _ = self.helper.send(.playChanged(note: note))  // first, so the answer already knows how things stand
+      guard let did else { return }
+      self.message = nil
+      self.handle(.played(did))
+    }
+    kept.taken = { [weak self] in
+      guard let self else { return [] }
+      return self.panel.visibleFrames + self.canvas.keepClearRects + (self.live.shownFrame.map { [$0] } ?? [])
+    }
+    kept.onChanged = { [weak self] id, state in _ = self?.helper.send(.widgetChanged(id: id, state: state)) }
+    kept.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: KeptWidgets.windowId(id))) }
+    // Not a turn: Fiever thinks about it beside the conversation, and the widget itself shows that.
+    kept.onRequest = { [weak self] id, request in
+      guard let self else { return }
+      self.helper.wakeIfStopped()
+      switch request {
+      case .asked(let words): _ = self.helper.send(.widgetAsked(id: id, words: words))
+      case .retry: _ = self.helper.send(.widgetRetry(id: id))
+      }
+    }
     video.onMessage = { [weak self] in self?.show($0) }
     live.onClosed = { [weak self] id in _ = self?.helper.send(.widgetClosed(id: id)) }
     dock.actions.press = { [weak self] id, button in _ = self?.helper.send(.jobDo(id: id, button: button)) }
@@ -197,6 +222,12 @@ final class AppController {
     dock.actions.clearHistory = { [weak self] in
       _ = self?.helper.send(.historyClear)
       self?.clips.clear()
+    }
+    dock.actions.openWidget = { [weak self] id in
+      guard let self else { return }
+      self.helper.wakeIfStopped()
+      self.dock.closeHome()
+      _ = self.helper.send(.widgetOpen(id: id))
     }
     dock.actions.newSession = { [weak self] in
       _ = self?.helper.send(.sessionReset)
@@ -229,7 +260,10 @@ final class AppController {
     settingsModel.preview.send = { [weak self] in self?.helper.send($0) ?? false }
     settingsModel.disconnectGmail = { [weak self] in _ = self?.helper.send(.googleDisconnect) }
     // The settings must be the helper's first message, or a quick question would miss the keys.
-    helper.onStarted = { [weak self] in self?.settingsChanged() }
+    helper.onStarted = { [weak self] in
+      self?.settingsChanged()
+      self?.kept.tellAgain()
+    }
     helper.onMessage = { [weak self] in self?.received($0) }
     helper.onStopped = { [weak self] givingUp in
       self?.actions.reset()
@@ -254,8 +288,8 @@ final class AppController {
     self.canClear = canClear
   }
 
-  /// The Clear pill under the notch: every widget and every pen mark goes. Videos and live build
-  /// cards stay, because each has its own close button and the user may still be watching it.
+  /// The Clear pill under the notch: every drawing and every pen mark goes. The user's own widgets, videos and
+  /// live build cards stay, because each has its own close button and the user may still be using it.
   func clearScreen() {
     panel.closeAll()
     canvas.clear()
@@ -392,6 +426,12 @@ final class AppController {
     case .voiceSample(let id, let pcm): settingsModel.preview.received(id: id, pcm: pcm)
     case .voiceSampleEnd(let id, let message): settingsModel.preview.ended(id: id, message: message)
     case .jobs(let jobs): robotsChanged(jobs)
+    case .widgetShow(let widget): kept.show(widget)
+    case .widgetHide(let id): kept.close(id)
+    case .widgetSay(let did, let text): handle(.toTell(did: did, text: text))
+    case .widgets(let names):
+      dock.model.widgets = names
+      kept.know(names.map(\.id))
     case .history(let entries): if dock.model.entries != entries { dock.model.entries = entries }
     case .widgetUpdate(let widget):
       // A build that just ended says so in the notch, once.
@@ -424,6 +464,7 @@ final class AppController {
     canvas.clear()
     voice.stop()
     panel.orderOut(nil)
+    kept.closeAll()
     video.closeVideo()
     live.orderOut(nil)
     momentClock?.cancel()
@@ -551,7 +592,7 @@ final class AppController {
     case .stopPlayback: voice.stop()
     case .showMessage(let text): show(text)
     case .startDrawing:
-      panel.setAvoidanceRects(screen.lastMarkRects + (live.shownFrame.map { [$0] } ?? []))
+      panel.setAvoidanceRects(screen.lastMarkRects + kept.visibleFrames + (live.shownFrame.map { [$0] } ?? []))
       panel.keepClear(canvas.keepClearRects)
       panel.startDrawing()
     case .draw(let line, let code): panel.draw(line: line, code: code)

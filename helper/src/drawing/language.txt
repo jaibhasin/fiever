@@ -16,7 +16,7 @@
 Arguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.
 
 ### 3D figure
-Figure(title?: string, children: (Box | Cyl | Sphere | Torus | Plane | Tube | Lathe | Extrude | Gear | Helix | Group | Repeat | Label | Arrow3D | Flow | Note | Badge)[], options?: {tilt?: number, spin?: number, height?: number, background?: string, outline?: boolean, shadow?: boolean}) — A 3D viewport: put 3D parts (Box, Cyl, Group, …) and their Labels in children. Use it for any physical object or 3D process.
+Figure(title?: string, children: (Box | Cyl | Sphere | Torus | Plane | Tube | Lathe | Extrude | Gear | Helix | Group | Repeat | Label | Arrow3D | Flow | Note | Badge)[], options?: {tilt?: number, turn?: number, spin?: number, height?: number, background?: string, outline?: boolean, shadow?: boolean}) — A 3D viewport: put 3D parts (Box, Cyl, Group, …) and their Labels in children. Use it for any physical object or 3D process.
 
 ### Shapes
 Box(size?: Vec3, at?: Vec3, mat?: string, options?: {rotate?: Vec3, scale?: number | Vec3, bevel?: number, mirror?: "x" | "y" | "z" | "x" | "y" | "z"[], cut?: "x" | "-x" | "y" | "-y" | "z" | "-z", cutAt?: number, name?: string, hidden?: boolean, opacity?: number, pulse?: boolean, outline?: boolean}, onClick?: ActionExpression) — A box [width, height, depth]; options.bevel rounds its edges. The workhorse for blocky bodies, slabs and panels.

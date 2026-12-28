@@ -1,11 +1,12 @@
 // What Fiever has on the screen right now, as the AI is told about it with each question.
 //
-// Where it fits: Fiever has three kinds of floating windows, each with its own class in the app. The AI
+// Where it fits: Fiever has four kinds of floating windows, each with its own class in the app. The AI
 // needs one list of all of them, or "close that widget" makes no sense to it. WidgetDesk (the app) makes
 // this list, turn.screen carries it, and helper/src/screen.ts turns it into one line of text.
 //
 //   window          class          id
 //   a drawing       DrawingPanel   "drawing:1", "drawing:2" …   one per window of the answer
+//   a kept widget   KeptWidgets    "kept:<uuid>"                one the AI wrote for the user, with its name as title
 //   the video       VideoPanel     "video"
 //   a build card    WidgetPanel    "build:owner/name"
 //

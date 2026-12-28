@@ -1,0 +1,24 @@
+You're the crosses, and you start.
+```widget Noughts and crosses
+root = Stack([fig, bar])
+$cells = ["", "", "", "", "", "", "", "", ""]
+lines = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]]
+rows = @Each(lines, "l", {marks: $cells[l[0]] + $cells[l[1]] + $cells[l[2]], gap: $cells[l[0]] == "" ? l[0] : $cells[l[1]] == "" ? l[1] : l[2]})
+free = @Filter(@Each(@Range(9), "i", $cells[i] == "" ? i : -1), "", ">=", 0)
+winner = @Includes(rows.marks, "XXX") ? "X" : @Includes(rows.marks, "OOO") ? "O" : ""
+over = winner != "" || @Count(free) == 0
+wins = @Filter(rows, "marks", "==", "OO")
+threats = @Filter(rows, "marks", "==", "XX")
+corners = @Filter([0, 2, 6, 8], "", "!=", -1)
+openCorners = @Filter(@Each(corners, "c", $cells[c] == "" ? c : -1), "", ">=", 0)
+reply = @Count(wins) > 0 ? wins[0].gap : @Count(threats) > 0 ? threats[0].gap : $cells[4] == "" ? 4 : @Count(openCorners) > 0 ? openCorners[0] : free[0]
+fig = Figure("", [board, squares, pieces], {tilt: 62, turn: 0})
+board = Box([3.4, 0.14, 3.4], [0, -0.1, 0], "paint:#3E4450", {bevel: 0.05})
+squares = Group(@Each(@Range(9), "i", Box([1, 0.1, 1], [(i % 3 - 1) * 1.08, 0, (@Floor(i / 3) - 1) * 1.08], "paint:#F3EEE3", {bevel: 0.04, name: "square " + (i + 1)}, over || $cells[i] != "" ? Action([]) : Action([@Set($cells, @Replace($cells, i, "X")), @Set($cells, over ? $cells : @Replace($cells, reply, "O"))]))))
+pieces = Group(@Each(@Range(9), "i", $cells[i] == "O" ? Torus(0.27, 0.075, [(i % 3 - 1) * 1.08, 0.12, (@Floor(i / 3) - 1) * 1.08], "paint:#3D7DC8") : $cells[i] == "X" ? Group([Box([0.78, 0.13, 0.16], [0, 0, 0], "paint:#E0604C", {rotate: [0, 45, 0], bevel: 0.03}), Box([0.78, 0.13, 0.16], [0, 0, 0], "paint:#E0604C", {rotate: [0, -45, 0], bevel: 0.03})], [(i % 3 - 1) * 1.08, 0.12, (@Floor(i / 3) - 1) * 1.08]) : null))
+bar = Stack([Text(winner == "X" ? "You win!" : winner == "O" ? "I win this one" : over ? "It's a draw" : "Your turn"), Button("Play again", @Reset($cells), "secondary")], "row")
+top = Check("three in the top row win", {cells: ["X", "X", "", "O", "O", "", "", "", ""]}, ["square 3"], winner == "X")
+answers = Check("the opponent answers a move", {}, ["square 1"], @Count(free) == 7 && $cells[4] == "O")
+blocks = Check("it blocks two in a row", {cells: ["X", "", "", "", "O", "", "", "", ""]}, ["square 2"], $cells[2] == "O")
+taken = Check("nothing can be played after the end", {cells: ["X", "X", "X", "O", "O", "", "", "", ""]}, [], over)
+```

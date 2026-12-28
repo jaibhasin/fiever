@@ -22,6 +22,14 @@
     { "type": "turn.end", "turnId": "t1" },
     { "type": "turn.text", "turnId": "t3", "text": "27 inch" },
     { "type": "turn.card", "turnId": "t4" },
+    { "type": "turn.play", "turnId": "t5", "did": "tapped the turbine and wants to know about it" },
+    { "type": "play.changed", "note": "The user tapped the turbine (turbine), so \"this\" may mean that part." },
+    { "type": "widget.changed", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "state": "{\"$items\":[{\"text\":\"Milk\"}]}" },
+    { "type": "widget.open", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
+    { "type": "widget.asked", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "words": "Put the tasks in the best order." },
+    { "type": "widget.retry", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
+    { "type": "turn.say", "turnId": "t1", "did": "asked this in the widget \"To-do\": Give a tip", "text": "Do the shortest one first." },
+    { "type": "widget.closed", "id": "kept:3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
     { "type": "history.clear" },
     {
       "type": "turn.screen",
@@ -136,6 +144,13 @@
       "anchor": { "x": 620, "y": 180, "width": 240, "height": 300 },
       "size": "large"
     },
+    { "type": "widget.show", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "name": "Shopping list", "program": "root = Card(\"Shopping\", [])", "writing": true },
+    { "type": "widget.show", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "name": "Shopping list", "program": "root = Card(\"Shopping\", [])", "state": "{\"$items\":[]}", "writing": false },
+    { "type": "widget.show", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "name": "Shopping list", "program": "root = Card(\"Shopping\", [])", "writing": false, "waiting": { "locked": true } },
+    { "type": "widget.show", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "name": "Shopping list", "program": "root = Card(\"Shopping\", [])", "writing": false, "waiting": { "locked": false, "failed": "That took too long." } },
+    { "type": "widget.say", "did": "asked this in the widget \"To-do\": Give a tip", "text": "Do the shortest one first." },
+    { "type": "widget.hide", "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10" },
+    { "type": "widgets", "widgets": [{ "id": "3f0c1b52-6a0e-4a53-9f0e-6b1f3f3f8a10", "name": "Shopping list" }] },
     { "type": "widget.place", "turnId": "t1", "size": "small" },
     { "type": "widget.place", "turnId": "t1", "besideVideo": true, "size": "small" },
     {

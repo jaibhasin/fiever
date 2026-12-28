@@ -52,6 +52,8 @@ import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
 import { walkthroughAbilities } from "./abilities/walkthrough.ts";
 import { createOpenMeteo } from "./weather/openMeteo.ts";
+import { WidgetKeeper } from "./widgets/keeper.ts";
+import { WidgetStore } from "./widgets/store.ts";
 
 function log(text: string): void {
   process.stderr.write(`helper: ${text}\n`);
@@ -239,6 +241,20 @@ function logWalk(what: string): void {
   log(`walk ${new Date().toTimeString().slice(0, 8)} ${what}`);
 }
 
+/** The widgets that the AI wrote for the user, and what is in them. They stay on this Mac. */
+const widgets = new WidgetKeeper({
+  store: new WidgetStore(process.env.FIEVER_WIDGETS_DIR ?? join(homedir(), "Library", "Application Support", "Fiever", "widgets")),
+  send,
+  // Fiever takes part with the model that the user chose, at its lowest effort.
+  partner: {
+    model: () => createModel(modelId, keys, { fast, onFastRefused: () => log("fast mode refused, answering at normal speed") }),
+    say: (name, asked, words) => send({ type: "widget.say", did: `asked this in the widget "${name}": ${asked}`.slice(0, 300), text: words.slice(0, 1000) }),
+    log: (event, ms) => log(`${event} ${Math.round(ms)} ms`),
+  },
+});
+/** What Fiever was thinking about when the app stopped. It needs the keys, so it waits for the settings. */
+let resumed = false;
+
 /** When the chosen voice doesn't answer, the Mac's own voice reads the rest. */
 const backup = new VoiceBackup({
   mac: createMacVoice(),
@@ -272,6 +288,7 @@ const runner = new TurnRunner({
     return MODELS.find((m) => m.id === id)?.vendor === "anthropic" ? "Anthropic" : "OpenAI";
   },
   walk: walks,
+  widgets,
   abilities: [
     ...createAbilities({
       search: () => createBrave({ key: keys.brave, region }),
@@ -346,6 +363,8 @@ function handle(message: AppMessage): void {
       city = message.city;
       learns = message.learn ?? true;
       backup.reset(); // perhaps there is a new key
+      if (!resumed) void widgets.partner?.resume();
+      resumed = true;
       break;
     case "turn.start":
       runner.start(message.turnId, message.jobId);
@@ -362,6 +381,27 @@ function handle(message: AppMessage): void {
       break;
     case "turn.card":
       void runner.cardDone(message.turnId);
+      break;
+    case "turn.play":
+      void runner.played(message.turnId, message.did);
+      break;
+    case "turn.say":
+      void runner.say(message.turnId, message.did, message.text);
+      break;
+    case "play.changed":
+      runner.playChanged(message.note);
+      break;
+    case "widget.changed":
+      widgets.changed(message.id, message.state);
+      break;
+    case "widget.open":
+      widgets.openById(message.id);
+      break;
+    case "widget.asked":
+      void widgets.partner?.asked(message.id, message.words);
+      break;
+    case "widget.retry":
+      void widgets.partner?.retry(message.id);
       break;
     case "history.clear":
       conversations.clear();
@@ -389,9 +429,9 @@ function handle(message: AppMessage): void {
       places.answer(message);
       break;
     case "widget.closed":
-      // The app has two kinds of widgets the helper keeps facts about: the drawing and build cards.
+      // The helper keeps facts about three kinds: the drawing, the user's own widgets and build cards.
       if (message.id === "drawing") runner.drawingClosed();
-      else builds.closed(message.id);
+      else if (!widgets.closed(message.id)) builds.closed(message.id);
       break;
     case "key.check":
       // checkKey never throws, whatever the service answers.
@@ -467,6 +507,7 @@ process.stdout.on("error", () => process.exit(0));
 
 process.stdout.write(encode({ type: "ready" }));
 sendHistory();
+widgets.sendList({ evenIfEmpty: false });
 sendJobs(); // robots saved from last time, such as one that has a question
 // The app quits us with SIGTERM. Node would die without running "exit" handlers, leaving a
 // Claude Code robot (its own process group) editing on with nobody watching. Exit properly.
