@@ -219,10 +219,13 @@ enum EyesSample {
           for (row, shade) in [0.52, 0.4, 0.27].enumerated() {
             var hill = Path()
             hill.move(to: CGPoint(x: 0, y: size.height))
-            let speed = 18.0 * Double(row + 1), base = 0.62 + 0.12 * Double(row)
-            for x in stride(from: 0.0, through: size.width + 10, by: 10) {
-              let far = (x + time * speed) / (230 - 40 * Double(row))
-              hill.addLine(to: CGPoint(x: x, y: size.height * (base + 0.06 * sin(far) + 0.03 * sin(far * 2.3 + 1))))
+            let number = Double(row)
+            let speed: Double = 18 * (number + 1)
+            let base: Double = 0.62 + 0.12 * number
+            for x in stride(from: 0.0, through: Double(size.width) + 10, by: 10) {
+              let far: Double = (x + time * speed) / (230 - 40 * number)
+              let height: Double = base + 0.06 * sin(far) + 0.03 * sin(far * 2.3 + 1)
+              hill.addLine(to: CGPoint(x: x, y: Double(size.height) * height))
             }
             hill.addLine(to: CGPoint(x: size.width, y: size.height))
             context.fill(hill, with: .color(Color(red: shade * 0.8, green: shade * 0.95, blue: shade * 1.2)))
