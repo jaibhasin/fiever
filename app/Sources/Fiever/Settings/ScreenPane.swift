@@ -26,9 +26,19 @@ struct ScreenPane: View {
         }
       } footer: {
         Text(
-          "Fiever looks only while you hold the keys, and after each step when it guides you through something. The pictures go to \(model.chosenModel.service.name) with your question and aren't saved on this Mac."
+          "Fiever looks only while you hold the keys, after each step when it guides you through something, and while you watch something together. The pictures go to \(model.chosenModel.service.name) with your question and aren't saved on this Mac."
         )
       }
+      Section {
+        Toggle("Also hear what my Mac plays", isOn: Bindable(model.store).hearsWatching)
+      } header: {
+        Text("When you watch something together")
+      } footer: {
+        Text(
+          "Stretches with a voice go to Sarvam, which turns them into text. That costs about as much as talking to Fiever for that long. Your microphone stays off."
+        )
+      }
+      .disabled(!store.sharesScreen)
       Section {
         ForEach(store.blockedApps) { app in
           BlockedAppRow(app: app) { store.unblock(app) }
@@ -37,7 +47,7 @@ struct ScreenPane: View {
       } header: {
         Text("Never show these apps")
       } footer: {
-        Text("Their windows are left out of every picture.")
+        Text("Their windows are left out of every picture, and their sound is never heard.")
       }
       .disabled(!store.sharesScreen)
     }
