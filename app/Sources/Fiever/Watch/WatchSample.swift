@@ -5,7 +5,7 @@
 //   4 slides that grow line by line ──▶ a film with a new shot every 4 seconds ──▶ the first slide again
 //
 // Meanwhile the Mac's own voice reads two sentences, then come a tune and Fiever's own sound, which it must not
-// send. It prints how long one look takes and how much of the processor watching uses.
+// send. The Mac is silenced during the second sentence, as when the user talks. It prints how long one look takes and how much of the processor watching uses.
 
 import AVFoundation
 import AppKit
@@ -46,6 +46,7 @@ enum WatchSample {
       return true
     }
     let playing = canPlay ? Task { await playSounds() } : nil
+    let quiet = canPlay ? Task { await checkQuiet() } : nil
     let cpu = processorSeconds()
     let began = ContinuousClock.now
     watcher.start(on: number)
@@ -85,7 +86,7 @@ enum WatchSample {
     // The two sentences, and neither the tune nor Fiever's own sound.
     let hearsRight = !canPlay || (sounds.count == 2 && said.count == 2)
     if !canPlay { print("WATCH-SOUND-SKIPPED: this Mac has nothing to play sound on") }
-    let isRight = seesRight && hearsRight
+    let isRight = seesRight && hearsRight && (await quiet?.value ?? true)
     print(isRight ? "WATCH-OK" : "WATCH-WRONG")
     return isRight
   }
@@ -107,6 +108,28 @@ enum WatchSample {
     voice.play()
     try? await Task.sleep(for: .seconds(5))
     voice.stop()
+  }
+
+  /// Silences the Mac while the second sentence is read, which must still be heard, and puts it back the way the
+  /// next start does after a crash.
+  private static func checkQuiet() async -> Bool {
+    guard let speaker = MacSpeakers().current, speaker.isMuted != nil || !speaker.volumes.isEmpty else {
+      print("WATCH-QUIET-SKIPPED: this output has no volume and can't be muted")
+      return true
+    }
+    let before = (speaker.isMuted, speaker.volumes)
+    try? await Task.sleep(for: .seconds(13.5))
+    let start = ContinuousClock.now
+    let speakers = QuietSpeakers()
+    speakers.silence()
+    let took = start.duration(to: .now) / .milliseconds(1)
+    let isSilent = speaker.isMuted == true || speaker.volumes.values.allSatisfy { $0 == 0 }
+    try? await Task.sleep(for: .seconds(7))
+    QuietSpeakers().putBackAfterCrash()
+    try? await Task.sleep(for: .milliseconds(300))
+    let isBack = speaker.isMuted == before.0 && speaker.volumes == before.1
+    print(String(format: "WATCH-QUIET silent: \(isSilent) after %.0f ms, back as it was: \(isBack)", took))
+    return isSilent && isBack
   }
 
   private static func run(_ program: String, _ arguments: [String]) {

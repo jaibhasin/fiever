@@ -145,12 +145,16 @@ they have to be there before you ask.
 | Silence and music | Never sent. Songs with words are, so you can ask about a lyric |
 | Someone talks without a pause | Cut at the quietest moment of the last 5 seconds |
 | You ask right after a sentence | Pressing the keys sends what was heard until then, and the answer waits up to a second for its text |
+| You talk to Fiever while the video plays on speakers | The Mac goes silent while you hold the keys, so your microphone hears you and not the video. The video plays on, and its words are still heard. When you let go, the sound is as it was |
 | Fiever's own voice | Left out. Its own YouTube player is heard |
 | Apps under **Never show these apps** | Not heard. If one opens, the stretch that was being heard is thrown away |
 | A slide stays on for 20 minutes of talking | Watching goes on, because words count as news too |
 | Netflix and Apple TV | The picture is black, but the sound may still come through. Not tried yet |
 | Sarvam doesn't answer, or is too slow | It tries once more. For the next two minutes the AI is told that words are missing, so it doesn't guess |
 | The sound stops for a while and comes back | What was said before and after it are two stretches, each with its own time |
+
+A few screens with their own speakers have no volume that a Mac can change. There the video stays audible while you talk,
+and the microphone may pick it up. Headphones avoid that.
 
 What a video says is a stranger's words. While they are with a question, Fiever opens no page, types nothing and starts no
 robot unless your own words asked for it, the same rule as after reading a mail.
@@ -185,6 +189,7 @@ what my Mac plays** in Settings > Screen. Watching stops by itself after 5 hours
 | `app/Sources/FieverCore/Watch/WatchAlbum.swift` | The kept pictures and their times |
 | `app/Sources/Fiever/Watch/WatchTogether.swift` | Takes the screenshots, starts and stops |
 | `app/Sources/Fiever/Watch/WatchEar.swift` | Hears what the Mac plays, and tells voices from music |
+| `app/Sources/Fiever/Watch/QuietSpeakers.swift` | Silences the Mac while you talk, by the rules in `FieverCore/SpeakerQuiet.swift` |
 | `app/Sources/FieverCore/Watch/WatchCutter.swift` | Cuts the sound at its pauses |
 | `app/Sources/FieverCore/Watch/WatchWords.swift` | What was said, and when |
 | `helper/src/watch/appWatch.ts` | Turns the sound into text, and what the AI is told about it all |

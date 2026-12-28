@@ -50,6 +50,8 @@ final class AppController {
   @ObservationIgnored private let screen: ScreenWatcher
   /// "Watch with me": keeps the pictures that matter while a video plays.
   @ObservationIgnored private let watcher: WatchTogether
+  /// While watching along, so the microphone hears the user and not the video.
+  @ObservationIgnored private let speakers = QuietSpeakers()
   @ObservationIgnored private let panel = DrawingPanel()
   /// Fiever's pen over the whole display: circles, lines, notes and the spotlight.
   @ObservationIgnored private let canvas = CanvasPanel()
@@ -294,6 +296,7 @@ final class AppController {
       if givingUp { self?.show("Fiever's helper keeps stopping. It will try again in a moment, or when you press the keys.") }
     }
     helper.start()
+    speakers.putBackAfterCrash()
     mic.askPermission()
     hotkey.start()
   }
@@ -425,6 +428,7 @@ final class AppController {
   /// Nil: watching began. Otherwise it ended, and when the user didn't ask for that, the notch says why.
   private func watchingChanged(_ ended: WatchTogether.StopReason?) {
     isWatching = ended == nil
+    if ended != nil { speakers.putBack() }
     switch ended {
     case nil, .asked, .quitting: break
     case .stillness: show("Stopped watching. Nothing moved for 10 minutes.")
@@ -532,6 +536,7 @@ final class AppController {
   func shutDown() {
     mic.stop()
     watcher.stop(.quitting)
+    speakers.putBackNow()
     screen.discard()
     canvas.clear()
     voice.stop()
@@ -593,6 +598,8 @@ final class AppController {
         if state == .idle { canvas.answerEnded() }
       }
       for effect in effects { perform(effect) }
+      // However listening ended, and before Fiever's answer is played.
+      if machine.state != .listening { speakers.putBack() }
     }
     working = false
     resumeWalk()
@@ -642,6 +649,7 @@ final class AppController {
     case .startMic:
       message = nil
       panel.resetPlacement()
+      if watcher.isOn { speakers.silence() }
       mic.start()
     case .stopMic: mic.stop()
     case .startMarks: screen.start()
