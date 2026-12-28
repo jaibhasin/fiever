@@ -190,7 +190,7 @@ enum WatchSample {
   }
 
   /// How long this process has kept a processor core busy so far.
-  private static func processorSeconds() -> Double {
+  static func processorSeconds() -> Double {
     var usage = rusage()
     getrusage(RUSAGE_SELF, &usage)
     func seconds(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1_000_000 }

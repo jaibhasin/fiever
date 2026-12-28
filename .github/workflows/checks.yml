@@ -147,6 +147,10 @@ jobs:
       - name: Watch along on a real Mac screen
         run: FIEVER_WATCH="$RUNNER_TEMP/watch" swift run Fiever
         timeout-minutes: 4
+      # The eyes in the notch while it watches: what they cost, and a film of them.
+      - name: Film the eyes in the notch
+        run: FIEVER_EYES="$RUNNER_TEMP/eyes" swift run Fiever
+        timeout-minutes: 3
       # A list written by hand in the AI's place: shown, typed into, put away, and brought back.
       - name: Use a widget in its real window
         run: |
