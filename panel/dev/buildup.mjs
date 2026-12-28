@@ -106,7 +106,8 @@ function watchParts() {
       };
       for (const el of frame.contentDocument.querySelectorAll("#stage .openui-three-root *")) {
         const isCard = el.matches(CARDS);
-        if ((!isCard && !isLeaf(el)) || el.closest(".oui3-figure-viewport")) continue; // a scene moves on purpose
+        // A scene moves on purpose, and what only VoiceOver reads can't be seen to pop.
+        if ((!isCard && !isLeaf(el)) || el.closest(".oui3-figure-viewport, .fv-unseen")) continue;
         const r = el.getBoundingClientRect();
         if (!r.width || !r.height || view.getComputedStyle(el).visibility === "hidden") continue;
         const style = view.getComputedStyle(el);
