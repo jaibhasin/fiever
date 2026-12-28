@@ -81,6 +81,8 @@ public struct WatchAlbum: Sendable {
   /// Everything that was on between these times, in the order it was on then. When nothing was kept there, the one before it, because
   /// that is what was still on.
   public func between(_ from: Double, _ to: Double) -> [WatchPicture] {
+    // One second of the clock, such as the one under a picture on a sheet: what came on in it.
+    if to - from < 1, let new = pictures.last(where: { $0.times.contains { (from...to).contains($0.from) } }) { return [new] }
     let found = pictures.filter { $0.times.contains { $0.from <= to && $0.to >= from } }
     func isEarlier(_ a: WatchPicture, _ b: WatchPicture, before end: Double) -> Bool {
       (a.time(before: end)?.from ?? 0) < (b.time(before: end)?.from ?? 0)

@@ -272,7 +272,8 @@ final class WatchTogether {
 
   /// What was on between these times, one picture in full size or up to twelve on one sheet, and what was said.
   func lookBack(from: Double, to: Double) async -> (WatchedPicture?, [WatchedWords]) {
-    let (from, to) = (min(from, to), max(from, to))
+    // The AI asks in whole seconds, as the clock shows them, and means all of the last one.
+    let (from, to) = (min(from, to).rounded(.down), max(from, to).rounded(.down) + 0.999)
     let said = words.between(from, to)
     return (await Self.sheet(watchSheetPick(album.between(from, to)), until: to), said)
   }

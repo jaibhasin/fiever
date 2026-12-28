@@ -49,6 +49,15 @@ private let small = Data(count: 1000)
   #expect(album.between(60, 70).map(\.jpeg) == [Data([2])])
 }
 
+@Test func theTimeUnderAPictureLeadsBackToIt() {
+  var album = WatchAlbum()
+  album.add(page(.new(0), 0), until: 60.4, jpeg: Data([1]))
+  album.addShot(Data([2]), at: 60.4)
+  album.addShot(Data([3]), at: 64)
+  #expect(album.between(60, 60.999).map(\.jpeg) == [Data([2])])
+  #expect(album.between(30, 30.999).map(\.jpeg) == [Data([1])])
+}
+
 @Test func aThreeHourFilmFitsAndItsLastMinutesStayDetailed() {
   var album = WatchAlbum()
   let end = 3 * 3600.0
