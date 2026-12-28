@@ -135,7 +135,7 @@ export class WidgetStore {
   restore(name: string): Widget | undefined {
     const gone = this.find(name, [...this.all.values()].filter(({ deleted }) => deleted));
     if (!gone) return undefined;
-    const { deleted: _, ...widget } = gone;
+    const { deleted: _, waiting: _waiting, ...widget } = gone;
     return this.save({ ...widget, name: this.freeName(widget.name) });
   }
 }

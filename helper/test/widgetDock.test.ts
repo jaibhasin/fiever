@@ -102,6 +102,21 @@ it("resets an open widget in place, then hides and removes it on delete", () => 
   expect(store.restore("Shopping")?.state).toEqual({});
 });
 
+it("restores a deleted widget's data without its abandoned request", () => {
+  const { keeper, sent, save } = setup();
+  const { id, state } = save("Shopping");
+  keeper.wait(id, { words: "Help", turn: true });
+  keeper.deleteById(id);
+  const reopened = new WidgetStore(folder, () => new Date(1000)).restore("Shopping");
+  expect(reopened).toMatchObject({ id, state });
+  expect(reopened).not.toHaveProperty("waiting");
+
+  const restarted = new WidgetKeeper({ store: new WidgetStore(folder), send: (message) => void sent.push(message) });
+  sent.length = 0;
+  restarted.openById(id);
+  expect(sent[0]).toEqual({ type: "widget.show", id, name: "Shopping", program, state: JSON.stringify(state), writing: false });
+});
+
 it("does not open a closed widget when resetting it or send updates for invalid edits", () => {
   const { keeper, store, sent, save } = setup();
   const { id } = save("Shopping");
