@@ -86,7 +86,8 @@ enum WatchSample {
     // The two sentences, and neither the tune nor Fiever's own sound.
     let hearsRight = !canPlay || (sounds.count == 2 && said.count == 2)
     if !canPlay { print("WATCH-SOUND-SKIPPED: this Mac has nothing to play sound on") }
-    let isRight = seesRight && hearsRight && (await quiet?.value ?? true)
+    let isQuietRight = await quiet?.value ?? true
+    let isRight = seesRight && hearsRight && isQuietRight
     print(isRight ? "WATCH-OK" : "WATCH-WRONG")
     return isRight
   }
