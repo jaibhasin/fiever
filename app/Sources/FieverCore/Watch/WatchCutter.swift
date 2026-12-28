@@ -44,7 +44,10 @@ public struct WatchCutter: Sendable {
   public mutating func hear(_ new: [Int16], at time: Double) -> [Piece] {
     var pieces: [Piece] = []
     // The sound stopped coming for a while, so what follows doesn't belong to what came before.
-    if !samples.isEmpty, abs(time - (start + length)) > 1 { pieces += [cut()].compactMap(\.self) }
+    if !samples.isEmpty, abs(time - (start + length)) > 1 {
+      pieces += [cut()].compactMap(\.self)
+      samples = []  // the end of an unfinished step, which would keep the old time
+    }
     if samples.isEmpty { start = time }
     samples += new
     while (loudness.count + 1) * Self.step <= samples.count {

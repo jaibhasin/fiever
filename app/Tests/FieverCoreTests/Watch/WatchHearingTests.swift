@@ -72,6 +72,24 @@ private func isNear(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.11 }
   #expect(isNear(try #require(last).time.from, 50))
 }
 
+/// macOS chooses how much sound comes at once, and it seldom ends on a whole tenth of a second.
+@Test(arguments: [320, 341, 533, 1024]) func speechRightAfterAGapIsKept(size: Int) throws {
+  var cutter = WatchCutter()
+  func play(_ sound: [Int16], from start: Double) -> [WatchCutter.Piece] {
+    stride(from: 0, to: sound.count, by: size).flatMap { at in
+      cutter.hear(Array(sound[at..<min(at + size, sound.count)]), at: start + Double(at) / 16_000)
+    }
+  }
+  let before = play(sound(2.03), from: 0)
+  #expect(before.isEmpty)
+  // Nothing comes for 30 seconds, then somebody talks for 5 seconds.
+  let after = play(sound(5) + sound(2, loud: 0), from: 32.03)
+  try #require(after.count == 2)
+  #expect(isNear(after[0].time.from, 0) && isNear(after[0].time.to, 2))
+  #expect(isNear(after[1].time.from, 32.03) && after[1].time.to > 37 && after[1].time.to < 37.5)
+  #expect(isNear(Double(after[1].samples.count) / 16_000, after[1].time.to - after[1].time.from))
+}
+
 @Test func wordsStayInOrderAndKnowTheirTime() {
   var words = WatchWords()
   words.add("second", at: WatchTime(from: 10, to: 20))
