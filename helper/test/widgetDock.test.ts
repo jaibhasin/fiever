@@ -39,6 +39,16 @@ it("renames persistently, trimming the name and only disambiguating other widget
   expect(new WidgetStore(folder).get(id)?.name).toBe("a".repeat(58) + " 2");
 });
 
+it.each(["🛒", "...?!", "🛒".repeat(30) + "Shopping"])("rejects the name %s when it would not be findable by voice", (name) => {
+  const { store, save } = setup();
+  const { id } = save("Shopping list");
+  expect(store.rename(id, name)).toBeUndefined();
+  expect(store.find("shopping")?.id).toBe(id);
+  expect(store.find("unrelated")).toBeUndefined();
+  expect(store.rename(id, "🛒 Groceries")?.name).toBe("🛒 Groceries");
+  expect(store.find("groceries")?.id).toBe(id);
+});
+
 it("lists pinned widgets first without changing recency when pinning or unpinning", () => {
   const { store, save } = setup();
   const a = save("First");

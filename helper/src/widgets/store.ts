@@ -108,8 +108,9 @@ export class WidgetStore {
 
   rename(id: string, name: string): Widget | undefined {
     const widget = this.get(id);
-    if (!widget || !name.trim()) return undefined;
-    return this.save({ ...widget, name: this.freeName(name, id) });
+    const wanted = name.trim().slice(0, 60);
+    if (!widget || !plain(wanted)) return undefined;
+    return this.save({ ...widget, name: this.freeName(wanted, id) });
   }
 
   setPinned(id: string, pinned: boolean): Widget | undefined {
