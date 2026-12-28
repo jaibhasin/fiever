@@ -124,6 +124,11 @@ export class WidgetKeeper {
     return new WidgetAnswer(this, this.store, told);
   }
 
+  /** Is one of them called exactly this? A part of a name is not enough. */
+  isName(name: string): boolean {
+    return this.store.list().some((widget) => plainName(widget.name) === plainName(name));
+  }
+
   // ---- for WidgetAnswer ----
 
   show(widget: Pick<Widget, "id" | "name" | "program" | "state" | "waiting">, writing = false): void {
@@ -275,7 +280,7 @@ export class WidgetAnswer {
     });
   }
 
-  private async run({ verb, name, text, done }: WidgetBlock): Promise<void> {
+  private async run({ verb, name, text, done, bare }: WidgetBlock): Promise<void> {
     if (verb === "widget") return this.write(plain(name), text, done);
     if (!done) return;
     if (verb === "show") {
@@ -283,6 +288,8 @@ export class WidgetAnswer {
       return widget ? this.keeper.show(this.store.save(widget)) : this.unknown(name);
     }
     if (verb === "do" || verb === "press") throw new Error("Nothing was done, because a block can't do anything in a widget. Call the tool use_widget for it.");
+    // It may have been meant as words. Bringing up or putting away the wrong one does no harm, but this would.
+    if (verb === "delete" && bare) throw new Error(`Nothing was deleted, because the line didn't begin with \`\`\`. If the user wants it gone, write: \`\`\`delete ${plain(name)}`);
     const widget = this.store.find(name);
     if (!widget) return this.unknown(name);
     const { partner } = this.keeper;

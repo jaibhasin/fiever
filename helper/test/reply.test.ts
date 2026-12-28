@@ -257,8 +257,8 @@ add = Button("Add", $n == 0 ? Action([]) : Action([
   @Reset($n)
 ]))`;
   const SIZES = [1, 7, 10_000];
-  const split = (text: string, size: number) => {
-    const splitter = new ReplySplitter();
+  const split = (text: string, size: number, isWidget?: (name: string) => boolean) => {
+    const splitter = new ReplySplitter(isWidget);
     const parts = [];
     for (let i = 0; i < text.length; i += size) parts.push(...splitter.push(text.slice(i, i + size)));
     const { lostCode } = splitter;
@@ -301,6 +301,29 @@ add = Button("Add", $n == 0 ? Action([]) : Action([
       expect(split(`Say a = Box([1]) out loud.\n`, size)).toEqual({ said: [], blocks: [], lost: true });
       expect(split("It is ready. Concern: slider max=100 step 1. Fine. Great.", size).said).toEqual(["It is ready."]); // it thinks aloud
     }
+  });
+
+  describe("show, hide and delete without their marks", () => {
+    const isWidget = (name: string) => name === "Tic-Tac-Toe";
+
+    it.each([
+      ["on its own line", "It was put away.\nshow Tic-Tac-Toe"],
+      ["with a full stop", "It was put away.\nshow Tic-Tac-Toe."],
+      ["in the middle of a line", "It was put away. show Tic-Tac-Toe"],
+      ["in single marks", "It was put away.\n`show Tic-Tac-Toe`"],
+      ["with the marks on a line of their own", "It was put away.\n```\nshow Tic-Tac-Toe\n```"],
+    ])("finds it %s", (_, text) => {
+      for (const size of SIZES) expect(split(text, size, isWidget)).toMatchObject({ said: ["It was put away."], blocks: [{ verb: "show", name: "Tic-Tac-Toe", bare: true }] });
+    });
+
+    it.each(["hide", "delete"])("finds %s too, and goes on talking", (verb) => {
+      const text = `${verb} Tic-Tac-Toe\nThat was fun to play.`;
+      for (const size of SIZES) expect(split(text, size, isWidget)).toMatchObject({ said: ["That was fun to play."], blocks: [{ verb, name: "Tic-Tac-Toe", bare: true }] });
+    });
+
+    it.each(["show me the way.", "hide it behind the door.", "Show Tic-Tac-Toe to a friend.", "show Chess."])("still says %j", (text) => {
+      for (const size of SIZES) expect(split(text, size, isWidget)).toEqual({ said: [text], blocks: [], lost: false });
+    });
   });
 
   it("keeps a block without a name together, so the AI can hear that the name is missing", () => {

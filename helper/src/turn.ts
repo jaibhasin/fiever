@@ -836,6 +836,7 @@ export class TurnRunner {
     /** Can this answer hold blocks? Then code in it was most likely meant for one. */
     const writesWidgets = () => turn.play === undefined && (turn.open.has("make_widget") || (known?.told.size ?? 0) > 0);
 
+    const isWidget = (name: string) => this.deps.widgets?.isName(name) === true;
     const logTime = () => this.logTime(turn, "first_text");
     // The model counts its own sentences from 0. With an opening line in front, they are all one later.
     let before = 0;
@@ -877,7 +878,7 @@ export class TurnRunner {
       turn.penLines.push(line);
     };
     async function* cutIntoLines(): AsyncGenerator<string> {
-      const splitter = new ReplySplitter();
+      const splitter = new ReplySplitter(isWidget);
       const timing = new CardTiming();
       let said = 0;
       let first = true;

@@ -41,6 +41,8 @@ export interface WidgetBlock {
   text: string;
   /** Nothing more will come. */
   done: boolean;
+  /** show, hide or delete stood there without its ```, and was known by the name behind it. */
+  bare?: true;
 }
 
 /** The protocol allows 1 to 4,000 characters in one statement. A longer line is not a statement. */
@@ -58,6 +60,8 @@ const FENCE = /^`{3,}/; //                           ```widget To-do  (decided w
 const BLOCK = new RegExp(`^\`{3,}\\s*(${VERBS.join("|")})\\b[\\s:]*(.*)$`, "i");
 // The same line without its ```: "widget To-do". A spoken sentence begins with a capital or ends with a full stop.
 const BARE_BLOCK = /^(?:([Ww]idget|do|press)\s+)(\S(?:.*[^\s.!?,:;…।])?)$/;
+// "show To-do" could be a sentence as well, so it only counts with the name of a widget that there is.
+const BARE_LINE = /^`*(show|hide|delete)\s+(.*?)[\s.`]*$/;
 const COULD_BE_BARE_BLOCK = /^(?:[Ww]idget|do|press)\s/;
 const LEFTOVER = /^[[\]{})]/; //                      ])  or  {spin: 2}  (from a statement cut in two)
 // While a line is still short, it might yet turn into a drawing line. These are the starts that
@@ -179,6 +183,13 @@ export class ReplySplitter {
   private bare = false;
   /** How many sentences were handed out. A drawing line belongs to the last of them. */
   private said = 0;
+
+  /** Is there a widget with exactly this name? */
+  private readonly isWidget: (name: string) => boolean;
+
+  constructor(isWidget: (name: string) => boolean = () => false) {
+    this.isWidget = isWidget;
+  }
 
   /** Since the last flush there was code that belonged to no block and no drawing. Nobody got it. */
   lostCode = false;
@@ -395,6 +406,11 @@ export class ReplySplitter {
 
   private say(sentences: string[], out: ReplyPart[]): void {
     for (const sentence of sentences) {
+      const [, verb, name] = BARE_LINE.exec(sentence) ?? [];
+      if (name && this.isWidget(name)) {
+        out.push({ block: { verb: verb as WidgetBlock["verb"], name, text: "", done: true, bare: true } });
+        continue;
+      }
       if (this.strict ? !looksLikeSpeech(sentence.trim()) : isCode(sentence)) {
         this.strict = this.lostCode = true;
         continue;

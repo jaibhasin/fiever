@@ -237,6 +237,28 @@ describe("using one", () => {
     expect(last(later.sent)).toMatchObject({ id: t.id, writing: false, state: JSON.stringify({ $items: items("Milk") }) });
   });
 
+  it("brings it back also when the AI forgot the marks, and nobody hears the command", async () => {
+    const t = await made();
+    t.keeper.closed(`kept:${t.id}`);
+    await t.say("I still don't see it", "I'm bringing it back.\nshow Shopping list.", "NO");
+    expect(last(t.sent)).toMatchObject({ id: t.id, writing: false });
+    expect(t.spoken()).toEqual(["I'm bringing it back."]);
+  });
+
+  it("deletes nothing when the marks are missing, but asks for the line again", async () => {
+    const t = await made();
+    let kept = 0;
+    async function* again() {
+      kept = store().list().length; // when it is asked again, the list is still there
+      yield "It's gone.\n```delete Shopping list\n";
+    }
+    await t.say("Delete my shopping list", "Deleted.\ndelete Shopping list", again());
+    expect(kept).toBe(1);
+    expect((t.calls.at(-1)!.messages.at(-1) as { content: string }).content).toContain("```delete Shopping list");
+    expect(store().list()).toEqual([]);
+    expect(t.spoken()).toEqual(["It's gone."]); // and not "Deleted.", which wasn't true yet
+  });
+
   it("acts in one that is put away, without opening it", async () => {
     const t = await made();
     t.keeper.closed(`kept:${t.id}`);
