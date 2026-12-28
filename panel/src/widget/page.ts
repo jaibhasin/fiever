@@ -20,6 +20,7 @@ import { watchGpu } from "../gpu.ts";
 import { keepLabelsInside } from "../labelFit.ts";
 import { hover, listen, makeTouchable, valuesChanged } from "../touch.ts";
 import { watchZoom } from "../zoom.ts";
+import { look, showChanges, type Look } from "./changes.ts";
 
 export type WidgetMessage = "ready" | { state: string } | { asked: string } | { retry: true } | { typing: boolean } | { height: number };
 
@@ -210,8 +211,18 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") (document.activeElement as HTMLElement | null)?.blur();
 });
 
+/** How it looked before Fiever began to change it: other values, or a program that is written anew and still arriving. */
+let before: Look | undefined;
+function lightUp(): void {
+  if (shown?.writing || !before) return;
+  showChanges(stage, before);
+  before = undefined;
+}
+
 const api: WidgetApi = {
   show(program, values, writing, nowWaiting = null, reset = false) {
+    if (reset) before = undefined;
+    else if (shown?.writing === false) before = look(stage);
     shown = { program: String(program), writing: writing === true };
     if (reset) {
       clearTimeout(timer);
@@ -223,7 +234,10 @@ const api: WidgetApi = {
       renderer = null;
     }
     wait(nowWaiting); // first, so a program that asks as soon as it is drawn doesn't ask twice
-    if (values === null) return draw();
+    if (values === null) {
+      draw();
+      return lightUp();
+    }
     const given = JSON.parse(values) as Record<string, unknown>;
     state = { ...state, ...given };
     failedWith = JSON.stringify(state);
@@ -234,6 +248,7 @@ const api: WidgetApi = {
       reportSoon();
     }
     draw(given);
+    lightUp();
   },
   leave: report,
   hover(x, y) {

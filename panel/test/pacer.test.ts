@@ -245,6 +245,53 @@ describe("a second answer", () => {
     expect(t.names()).toEqual(["root", "fig", "a", "b"]);
   });
 
+  it("keeps the old drawing until the new one has a part that can be seen", () => {
+    const t = drawn();
+    t.pacer.draw(0, "root = Stack([c])");
+    t.pacer.draw(1, "c = Box(9)");
+    t.pacer.lineStarted(0, 0);
+    expect([t.names(), t.cleared()]).toEqual([["root", "fig", "a", "b"], 0]);
+    expect(t.pacer.waiting).toEqual(["c = Box(9)"]);
+    t.pacer.lineStarted(1, 0);
+    expect([t.names(), t.cleared()]).toEqual([["root", "c"], 1]);
+  });
+
+  it("sees no part in a frame inside a frame, or in the words of a title", () => {
+    for (const frame of ['root = Stack([Stack([c, d], "row")])', 'root = Stack([Figure("Motor", [c, d])])', 'root = Figure("Plot of Sin(x)", [c, d])']) {
+      const t = drawn();
+      t.pacer.draw(0, frame);
+      t.pacer.draw(1, "c = Box(9)");
+      t.pacer.lineStarted(0, 0);
+      expect([frame, t.names(), t.cleared()]).toEqual([frame, ["root", "fig", "a", "b"], 0]);
+      t.pacer.lineStarted(1, 0);
+      expect([frame, t.names(), t.cleared()]).toEqual([frame, ["root", "c"], 1]);
+    }
+  });
+
+  it("takes a card written inside the frame as something to see", () => {
+    const t = drawn();
+    t.pacer.draw(0, 'root = Stack([News(1, "First")])');
+    t.pacer.lineStarted(0, 0);
+    expect([t.names(), t.cleared()]).toEqual([["root"], 1]);
+  });
+
+  it("keeps the old drawing when a new one never got further than its frame", () => {
+    const t = drawn();
+    t.pacer.draw(0, "root = Stack([c])");
+    t.pacer.lineStarted(0, 0);
+    t.pacer.finish();
+    expect([t.names(), t.cleared()]).toEqual([["root", "fig", "a", "b"], 0]);
+  });
+
+  it("starts from nothing when the old drawing's window was closed", () => {
+    const t = drawn();
+    t.pacer.forget();
+    expect(t.cleared()).toBe(1);
+    t.pacer.draw(0, "c = Box(9)");
+    t.pacer.lineStarted(0, 0);
+    expect(t.names()).toEqual(["c"]);
+  });
+
   it("never blinks a visible part out while its new version waits", () => {
     const t = setup();
     t.pacer.draw(0, "a = Box(1)");

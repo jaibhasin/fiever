@@ -81,16 +81,34 @@ const photos = new Map<number, { url: string; answer: number }>();
 const live = new Map<number, Set<Slot>>(); // cards on the page now, by number
 let answer = 0; // counts the answers; tells photos of the old drawing from photos of the new one
 
+/** Puts a photo on a card that people are already looking at. `load` starts reading it, `show` puts it in. */
+export type LatePhoto = (card: HTMLElement, image: HTMLImageElement, load: () => void, show: () => void) => void;
+let latePhoto: LatePhoto = (_card, _image, load, show) => {
+  load();
+  show();
+};
+
+/** src/main.ts says how a late photo comes in (src/motion.ts). */
+export function onLatePhoto(handler: LatePhoto): void {
+  latePhoto = handler;
+}
+
 /** Show the remembered photo (or none) on one card. Only touches the page when something changed. */
-function applyPhoto(slot: Slot): void {
+function applyPhoto(slot: Slot, isLate = false): void {
   const url = (slot.number === null ? undefined : photos.get(slot.number)?.url) ?? null;
   if (url === slot.url) return;
   slot.url = url;
-  for (const img of [slot.img, slot.glow]) {
-    if (url) img?.setAttribute("src", url);
-    else img?.removeAttribute("src");
-  }
-  slot.root.classList.toggle("has-photo", url !== null);
+  const load = () => {
+    for (const img of [slot.img, slot.glow]) {
+      if (url) img?.setAttribute("src", url);
+      else img?.removeAttribute("src");
+    }
+  };
+  // By the time it is read, the card may have changed: go by what it holds then.
+  const show = () => slot.root.classList.toggle("has-photo", slot.url !== null);
+  if (isLate && url && slot.root.isConnected) return latePhoto(slot.root, slot.img, load, show);
+  load();
+  show();
 }
 
 /** Tell the store which number a card has now (it can change when the card is edited). */
@@ -121,7 +139,7 @@ export function setPhoto(number: number, dataUrl: string): boolean {
   photos.delete(number); // so the newest is last in the map
   photos.set(number, { url: dataUrl, answer });
   while (photos.size > MAX_PHOTOS) photos.delete(photos.keys().next().value!);
-  live.get(number)?.forEach(applyPhoto);
+  live.get(number)?.forEach((slot) => applyPhoto(slot, true));
   return true;
 }
 
@@ -133,7 +151,7 @@ export function startAnswer(): void {
 /** The pacer is about to replace the old drawing: photos of earlier answers must not stay behind. */
 export function forgetOldPhotos(): void {
   for (const [number, p] of photos) if (p.answer < answer) photos.delete(number);
-  live.forEach((slots) => slots.forEach(applyPhoto));
+  live.forEach((slots) => slots.forEach((slot) => applyPhoto(slot)));
 }
 
 /** Forget everything (used by tests). */

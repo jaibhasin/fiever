@@ -127,9 +127,9 @@ export class WidgetKeeper {
 
   /**
    * What the AI should know, for one question. Only the `told` ones can it change, because it can't change lines that
-   * it doesn't know.
+   * it doesn't know. `now` is only what is in those, without their programs.
    */
-  async note(question: string): Promise<{ text: string; told: Told }> {
+  async note(question: string): Promise<{ text: string; told: Told; now?: string }> {
     const all = this.store.list();
     if (all.length === 0) return { text: "", told: new Map() };
     const open = all.filter(({ id }) => this.open.has(id));
@@ -143,12 +143,18 @@ export class WidgetKeeper {
       ...inFull.map((widget) => describe(widget, told.get(widget.id)!.look())),
       ACT_GUIDE,
     ];
-    return { text: `[${parts.join("\n")}]\n\n`, told };
+    const now = inFull.map(({ id, name }) => `"${name}". ${inIt(told.get(id)!.look())}`).join("\n");
+    return { text: `[${parts.join("\n")}]\n\n`, told, now };
   }
 
   /** One answer of the AI, which may hold blocks for widgets. */
   answer(told: Told): WidgetAnswer {
     return new WidgetAnswer(this, this.store, told);
+  }
+
+  /** Is one of them called exactly this? A part of a name is not enough. */
+  isName(name: string): boolean {
+    return this.store.list().some((widget) => plainName(widget.name) === plainName(name));
   }
 
   // ---- for WidgetAnswer ----
@@ -302,7 +308,7 @@ export class WidgetAnswer {
     });
   }
 
-  private async run({ verb, name, text, done }: WidgetBlock): Promise<void> {
+  private async run({ verb, name, text, done, bare }: WidgetBlock): Promise<void> {
     if (verb === "widget") return this.write(plain(name), text, done);
     if (!done) return;
     if (verb === "show") {
@@ -310,6 +316,8 @@ export class WidgetAnswer {
       return widget ? this.keeper.show(this.store.save(widget)) : this.unknown(name);
     }
     if (verb === "do" || verb === "press") throw new Error("Nothing was done, because a block can't do anything in a widget. Call the tool use_widget for it.");
+    // It may have been meant as words. Bringing up or putting away the wrong one does no harm, but this would.
+    if (verb === "delete" && bare) throw new Error(`Nothing was deleted, because the line didn't begin with \`\`\`. If the user wants it gone, write: \`\`\`delete ${plain(name)}`);
     const widget = this.store.find(name);
     if (!widget) return this.unknown(name);
     const { partner } = this.keeper;
@@ -323,21 +331,23 @@ export class WidgetAnswer {
 
   /**
    * The AI calls the tool use_widget. It waits for what was written before, and is all or nothing. `text` is what the AI
-   * hears: what is in the widget then, or why nothing has changed. `onlyAdd`: it may not take anything back.
+   * hears: what is in the widget then, or why nothing has changed. `seen`: the user has it on the screen. `onlyAdd`: it may not take
+   * anything back.
    */
-  use(input: unknown, onlyAdd = false): Promise<{ ok: boolean; text: string }> {
+  use(input: unknown, onlyAdd = false): Promise<{ ok: boolean; text: string; seen: boolean }> {
     const result = this.work.then(async () => {
       try {
-        return { ok: true, text: `Done. ${await this.act(input, onlyAdd)}` };
+        const { id, text } = await this.act(input, onlyAdd);
+        return { ok: true, text: `Done. ${text}`, seen: this.keeper.isOpen(id) };
       } catch (error) {
-        return { ok: false, text: `Not done, and nothing has changed: ${error instanceof Error ? error.message : String(error)}` };
+        return { ok: false, seen: false, text: `Not done, and nothing has changed: ${error instanceof Error ? error.message : String(error)}` };
       }
     });
     this.work = result.then(() => {});
     return result;
   }
 
-  private async act(input: unknown, onlyAdd: boolean): Promise<string> {
+  private async act(input: unknown, onlyAdd: boolean): Promise<{ id: string; text: string }> {
     const { data } = UseInput.safeParse(input);
     if (!data) throw new Error("Wrong input. Give the name of the widget, and steps or change.");
     const widget = this.store.find(data.widget) ?? this.keeper.onlyOpen;
@@ -359,7 +369,7 @@ export class WidgetAnswer {
     }
     // Not waited for: the answer goes on while Fiever thinks about the widget.
     void (asked ? partner?.asked(widget.id, asked) : partner?.check(widget.id));
-    return inIt(live.look());
+    return { id: widget.id, text: inIt(live.look()) };
   }
 
   private unknown(name: string): void {

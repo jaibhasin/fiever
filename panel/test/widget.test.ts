@@ -64,6 +64,38 @@ describe("the page of a widget", () => {
     expect(states().at(-1)).toMatchObject({ $items: [{ text: "Milk" }, { text: "Eggs" }], $draft: "" });
   });
 
+  it("lights up what Fiever changed, and nothing when it is opened or written", async () => {
+    const lit: string[] = [];
+    Element.prototype.animate = function (this: Element) { lit.push(this.textContent!); return {} as Animation; } as typeof Element.prototype.animate;
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    api.show(LIST, '{"$items": [{"text": "Milk"}]}', true);
+    api.show(LIST, '{"$items": [{"text": "Milk"}]}', false);
+    await drawn();
+    expect(lit).toEqual([]);
+    api.show(LIST, '{"$items": [{"text": "Milk"}, {"text": "Oats"}]}', false);
+    await drawn();
+    expect(lit).toEqual(["Oats"]);
+    api.show(LIST, null, false); // it only waits, or not any more
+    await drawn();
+    expect(lit).toEqual(["Oats"]);
+  });
+
+  it("lights up what is new when Fiever wrote the widget anew", async () => {
+    const lit: string[] = [];
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const two = 'root = Card("Trip", [a, b])\na = Text("Tent")\nb = Text("Rope")';
+    const three = `${two.replace("[a, b]", "[a, b, c]")}\nc = Text("Lamp")`;
+    api.show(two, null, false);
+    await drawn();
+    Element.prototype.animate = function (this: Element) { lit.push(this.textContent!); return {} as Animation; } as typeof Element.prototype.animate;
+    api.show(three.slice(0, -3), "{}", true); // still arriving
+    api.show(three, "{}", true);
+    expect(lit).toEqual([]);
+    api.show(three, null, false);
+    await drawn();
+    expect(lit).toEqual(["Lamp"]);
+  });
+
   it("never tells the app what the app has just told it, so opening a widget can't empty it", async () => {
     api.show(LIST, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
     vi.advanceTimersByTime(1000);
@@ -83,13 +115,23 @@ describe("the page of a widget", () => {
   });
 
   it("resets an open widget to program defaults and discards its pending report", async () => {
-    api.show(LIST, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
+    const list = LIST.replace("$items = []", '$items = [{text: "Apples"}]');
+    api.show(list, '{"$items": [{"text": "Milk"}], "$draft": ""}', false);
     await drawn();
     const field = document.querySelector("input")!;
     field.value = "Eggs";
     field.dispatchEvent(new Event("input", { bubbles: true }));
-    api.show(LIST, null, false, null, true);
-    await vi.advanceTimersByTimeAsync(1000);
+    const animate = vi.fn(() => ({} as Animation));
+    const originalAnimate = Element.prototype.animate;
+    Element.prototype.animate = animate;
+    try {
+      api.show(list, null, false, null, true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.animate = originalAnimate;
+    }
+    expect(text()).toContain("Apples");
     expect(text()).not.toContain("Milk");
     expect(document.querySelector("input")?.value).toBe("");
     expect(JSON.stringify(states())).not.toMatch(/Milk|Eggs/);

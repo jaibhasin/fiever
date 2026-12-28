@@ -61,8 +61,9 @@ The renderer was made to draw a reply that is still arriving, so the widget buil
 starts to work when it is complete.
 
 A small model sometimes writes the block wrong. So `helper/src/reply.ts` finds it also in the middle of a line, without
-its ``` or without its end, and never lets code through to the voice. If a program still got lost, or the AI opened the
-guide and wrote no widget, it hears so and writes it again, without a word to you.
+its ``` or without its end, and never lets code through to the voice. "show To-do" without the ``` counts when there
+is a widget with that name. "delete To-do" doesn't: the AI has to write that line again. If a program still got lost,
+or the AI opened the guide and wrote no widget, it hears so and writes it again, without a word to you.
 
 ## How we know it works
 
@@ -102,6 +103,17 @@ tool was there, a very short second request sees only Fiever's own words: do the
 the AI has to do it now, in silence, or say that it can't. Bringing a widget up is no change, so this is asked then, too.
 Because nobody sees this second try, it can only add and tick. What would untick, remove or rename something is refused,
 and if you did want that, you hear that it hasn't happened.
+
+**What you hear and see meanwhile.** The same second, a small request writes a few words about what is being done, such as
+"Adding a hat" (`helper/src/widgets/announce.ts`). It is asked with every question while the AI can use a widget, and
+answers SKIP when nothing is to be changed. If the change is quicker, the words are dropped. They are a promise: if
+nothing was done, the AI has to do it now, or say why it can't.
+
+When the change is there, its part of the widget glows for a moment, and something new slides in
+(`panel/src/widget/changes.ts`). The page compares its parts before and after, so this works for a list and a board
+alike. Only parts of the page can glow, not shapes inside a 3D figure, and when more than eight changed at once, none
+does. After such words, and with the widget on the screen, Fiever doesn't say "done" as well: you saw it. It still speaks
+when it failed, when the widget is hidden, or when you asked for something else too.
 
 The renderer lists what can be used now, and the AI sees each one with the words next to it. When several have the
 same name, it gets an id for each, and picks by those words:

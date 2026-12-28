@@ -50,7 +50,7 @@ import Testing
   ])
   let place = "p1 = Place(1, \"Cafe\", \"Road\")"
   #expect(splitter.ingest(place) == [
-    .openSlot(0, root: "root = Stack([map, p1])", replay: ["map = Map(1)"]),
+    .draw(slot: 0, code: "root = Stack([map, p1])"),
     .draw(slot: 0, code: place),
   ])
   #expect(splitter.activeSlotCount == 1)
@@ -106,9 +106,22 @@ import Testing
   _ = splitter.ingest("root = Stack([a, b])")
   _ = splitter.ingest(#"a = Card("Top", [])"#)
   let updates = splitter.ingest(#"b = Fact("Score", "98", "pts")"#)
-  #expect(updates.first == .openSlot(0, root: "root = Stack([a, b])", replay: [#"a = Card("Top", [])"#]))
+  // The first window has `a` on screen already, so it isn't opened again.
+  #expect(updates.first == .draw(slot: 0, code: "root = Stack([a, b])"))
   #expect(updates.last == .draw(slot: 0, code: #"b = Fact("Score", "98", "pts")"#))
   #expect(splitter.activeSlotCount == 1)
+}
+
+@Test func fallbackReplaysIntoSlotZeroWhenUserClosedIt() {
+  var splitter = WidgetSplitter()
+  _ = splitter.ingest("root = Stack([a, b])")
+  _ = splitter.ingest(#"a = Card("Top", [])"#)
+  splitter.slotClosed(0)
+  let updates = splitter.ingest(#"b = Fact("Score", "98", "pts")"#)
+  #expect(updates == [
+    .openSlot(0, root: "root = Stack([a, b])", replay: [#"a = Card("Top", [])"#]),
+    .draw(slot: 0, code: #"b = Fact("Score", "98", "pts")"#),
+  ])
 }
 
 @Test func newSingleRootClosesPreviousExtraSlots() {

@@ -39,6 +39,19 @@ interface Part extends Statement {
 /** `root = Stack(...)` and `fig = Figure(...)` are scaffolding: they take no time in the pacing. */
 const FREE = /^\$?\w+\s*=\s*(?:Stack|Figure)\(/;
 const NAME = /^(\$?\w+)\s*=/;
+const TEXT = /"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g;
+const PART = /\b[A-Z]\w*\(/g;
+
+/**
+ * Scaffolding with nothing in it yet. `root = Stack([News(1, ...)])` holds its cards, so that is not empty.
+ * `root = Stack([Stack([a, b], "row")])` is: scaffolding inside scaffolding still shows nothing. Words in a
+ * title, as in `Figure("Plot of Sin(x)", [a])`, are not parts.
+ */
+function isEmpty(code: string): boolean {
+  if (!FREE.test(code)) return false;
+  const parts = code.replace(TEXT, '""').match(PART) ?? [];
+  return parts.every((part) => part === "Stack(" || part === "Figure(");
+}
 
 /** Put `changes` into `base`: the same name replaces the old statement, a new name goes at the end. */
 function merge(base: Statement[], changes: Statement[]): Statement[] {
@@ -80,6 +93,12 @@ export class Pacer {
     this.startedUpTo = -1;
     this.active = true;
     this.last = "";
+  }
+
+  /** Nobody can see the old drawing any more, because its window was closed: a new one starts from nothing. */
+  forget(): void {
+    if (this.base.length > 0) this.clear();
+    this.base = [];
   }
 
   /** The AI wrote one more statement for sentence `line`. */
@@ -144,6 +163,7 @@ export class Pacer {
     // Parts of sentences that never started are dropped: the voice never said anything about them.
     this.parts = this.parts.filter((p) => p.line <= this.startedUpTo || p.shown);
     for (const p of this.parts) p.shown = true;
+    if (this.replaces && !this.hasSomethingToSee()) this.parts = []; // it never came to a new drawing
     if (this.parts.length > 0) this.emit(false);
   }
 
@@ -160,6 +180,8 @@ export class Pacer {
   private emit(isStreaming: boolean): void {
     const shown = this.parts.filter((p) => p.shown);
     if (shown.length === 0) return; // nothing of this answer is visible yet: leave the screen alone
+    // The frame of a new drawing alone would only make the old one disappear: wait for its first part.
+    if (this.replaces && this.base.length > 0 && !this.hasSomethingToSee()) return;
     if (this.replaces) {
       this.replaces = false;
       if (this.base.length > 0) this.clear();
@@ -179,5 +201,14 @@ export class Pacer {
 
   private clearTimers(): void {
     this.parts.forEach((p) => this.clearTimer(p));
+  }
+
+  private hasSomethingToSee(): boolean {
+    return this.parts.some((p) => p.shown && !isEmpty(p.code));
+  }
+
+  /** The statements the AI has already written, but whose moment hasn't come. */
+  get waiting(): string[] {
+    return this.parts.filter((p) => !p.shown).map((p) => p.code);
   }
 }
