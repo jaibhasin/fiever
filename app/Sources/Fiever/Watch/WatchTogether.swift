@@ -185,7 +185,7 @@ final class WatchTogether {
   // ---- the sound ----
 
   private func send(_ piece: WatchCutter.Piece) {
-    guard isOn, settings.sharesScreen, settings.hearsWatching else { return }
+    guard isOn, settings.sharesScreen, settings.hearsWatching, ear.leavesOutAll(settings.blockedIDs) else { return }
     pieces += 1
     let id = "s\(pieces)"
     if onSound(id, piece.samples.withUnsafeBytes { Data($0) }) { unheard[id] = piece.time } else { textWorks = false }

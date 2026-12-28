@@ -28,8 +28,7 @@ final class WatchEar {
   /// is left out too, and sound that broke off begins again. `began` is when watching did. False: it can't hear.
   func listen(on display: CGDirectDisplayID, hiding blocked: Set<String>, since began: ContinuousClock.Instant) async -> Bool {
     guard !isOpening else { return true }
-    let hidden = Set(
-      NSWorkspace.shared.runningApplications.filter { ScreenCapturer.hides($0.bundleIdentifier ?? "", blocked) }.map(\.processIdentifier))
+    let hidden = Self.running(blocked)
     if let listener, !listener.isBroken, self.display == display, self.hidden == hidden { return true }
     stop()
     isOpening = true
@@ -50,6 +49,14 @@ final class WatchEar {
     }
     (self.stream, self.display, self.hidden) = (stream, display, hidden)
     return true
+  }
+
+  /// Whether every hidden app that runs now is left out of the sound. One that was just opened is not, until
+  /// the next look.
+  func leavesOutAll(_ blocked: Set<String>) -> Bool { Self.running(blocked).isSubset(of: hidden) }
+
+  private static func running(_ blocked: Set<String>) -> Set<pid_t> {
+    Set(NSWorkspace.shared.runningApplications.filter { ScreenCapturer.hides($0.bundleIdentifier ?? "", blocked) }.map(\.processIdentifier))
   }
 
   /// Hand over what was heard until now. A question is coming, and it may be about the last words.
