@@ -77,7 +77,7 @@ class Widget {
     this.box.className = "window";
     this.close.className = "close";
     this.close.textContent = "✕";
-    this.frame.src = "/widget.html";
+    this.frame.src = "/drawing.html";
     this.box.append(this.frame, this.close);
     this.old.style.display = "none";
     screen.append(this.old, this.box);

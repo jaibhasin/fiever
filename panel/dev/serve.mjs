@@ -43,9 +43,9 @@ const routes = {
   "/widget.js": async () => ["text/javascript", await bundle(`${panel}src/widget/page.ts`)],
   "/desktop.html": async () => ["text/html", await readFile(`${panel}dev/desktop.html`)],
   "/desktop.js": async () => ["text/javascript", await bundle(`${panel}dev/desktop.ts`, "esm")],
-  // One widget window's page as it ships, and the pretend screen that opens such windows. The page's own
+  // One drawing window's page as it ships, and the pretend screen that opens such windows. The page's own
   // policy allows scripts from files only, so it is left out here.
-  "/widget.html": async () => ["text/html", (await readFile(`${panel}index.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
+  "/drawing.html": async () => ["text/html", (await readFile(`${panel}index.html`, "utf8")).replace(/<meta\s+http-equiv[^>]*>/, "")],
   "/buildup.html": async () => ["text/html", await readFile(`${panel}dev/buildup.html`)],
   "/buildup.js": async () => ["text/javascript", await bundle(`${panel}dev/buildup.ts`, "esm")],
   "/screenhelp.jpg": async () => ["image/jpeg", await readFile(`${panel}../helper/dev/screenhelp.jpg`)],
