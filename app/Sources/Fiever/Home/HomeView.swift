@@ -361,6 +361,7 @@ private struct WidgetChip: View {
           }
           .onSubmit { finishRename() }
           .onExitCommand { editing = false }
+          .onDisappear { actions.unfocusHome() }
       }
     } else {
       pill {
