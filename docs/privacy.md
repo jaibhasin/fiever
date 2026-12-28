@@ -26,19 +26,24 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 
 ## While it watches along
 
-- It starts only when you ask, such as "watch this with me". A pill under the notch says **Watching · Stop** all the time.
+- It starts only when you ask, such as "watch this with me". A pill under the notch says **Watching & listening · Stop**
+  all the time.
 - It then takes a screenshot of one display about once a second. Your Mac itself decides which few are worth keeping
   ([watching.md](watching.md)) and throws the rest away. The kept ones, at most 200, stay in memory: never on your disk
   and never in a log.
-- Nothing is sent until you ask something. Then the screen as it is now and at most three kept pictures go to OpenAI or
-  Anthropic with your question. If the question is about something earlier, the AI can ask for more: one picture, or a
-  sheet of up to 12 small ones.
+- No picture is sent until you ask something. Then the screen as it is now and at most three kept pictures go to OpenAI or
+  Anthropic with your question, together with what was said in the last two minutes. If the question is about something earlier, the AI can ask for more: one picture, or a
+  sheet of up to 12 small ones, and what was said then.
 - Everything on that display can be in those pictures, not only the video. The apps under **Never show these apps**,
   Fiever's own windows and the menu bar are left out here too. Only a video that Fiever itself plays is left in.
-- It doesn't look while you type in a password field, or while your Mac is locked or asleep.
-- It can't hear anything yet.
-- It stops when you click the pill or say so, when nothing has moved for 10 minutes, when you switch off **Let Fiever
-  see my screen**, and when Fiever quits. All pictures are gone at that moment.
+- It also hears what your Mac plays. **This does leave your Mac while you watch**: every stretch with a voice in it goes to
+  Sarvam, which turns it into text. Silence and music without words are dropped on your Mac. The text stays in memory.
+- That is everything your Mac plays, not only the video. In a call it includes the other people, so ask them first, or
+  switch it off. Your microphone, Fiever's own voice and the apps under **Never show these apps** are not heard.
+- To watch without sound, switch off **Also hear what my Mac plays** in Settings > Screen.
+- It doesn't look or listen while you type in a password field, or while your Mac is locked or asleep.
+- It stops when you click the pill or say so, when nothing has moved and nobody has talked for 10 minutes, after 5 hours, when you switch off **Let Fiever
+  see my screen**, and when Fiever quits. All pictures and words are gone at that moment.
 
 ## What it sends when it looks things up
 

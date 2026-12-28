@@ -38,14 +38,22 @@ Keep holding the keys, then press and drag on the trackpad to circle something o
 
 ## Watch something together
 
-Open a lecture, a tutorial or a film, then say, "Watch this with me." Fiever sees the screen from then on. It can't hear yet.
+Open a lecture, a tutorial or a film, then say, "Watch this with me." Fiever sees the screen and
+hears the sound from then on.
 
 - "What does that second line mean?"
 - "Go back to the slide with the list. What was the third point?"
+- "Wait, what did he just say? Explain it simply."
+- "When did she talk about eigenvalues? Show me that slide again."
+- "Who is this guy, and why is she angry with him?"
+- "Say that last bit in Hindi."
+- "Quiz me on the last ten minutes."
+- "I went to get tea. What did I miss since 20:00?"
 - "Sum up what we've seen so far."
 
-A pill under the notch shows that it is watching. Click it, or say "Stop watching", and every picture is gone.
-Netflix and Apple TV hide their picture from every screenshot, so there it sees only black.
+A pill under the notch shows that it is watching. Click it, or say "Stop watching", and every picture and word is
+gone. Netflix and Apple TV hide their picture from every screenshot, so there it sees only black. To watch without sound, use
+Settings > Screen.
 
 ## Move things around by voice
 

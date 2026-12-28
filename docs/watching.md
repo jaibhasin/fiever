@@ -2,7 +2,7 @@
 
 Say "watch this with me" and Fiever looks at your screen while a video plays, so you can ask about it at any
 moment. This page explains how it decides which screenshots to keep, and what was measured to get there.
-It only sees for now. Hearing comes next (see [Room for the sound](#room-for-the-sound)).
+It hears what is said too (see [The sound](#the-sound)).
 
 ```
  you: "watch this with me"
@@ -18,7 +18,7 @@ It only sees for now. Hearing comes next (see [Room for the sound](#room-for-the
  you: "what was the first slide?" ─▶ the AI looks back in the album ──────────────▶ and answers
 ```
 
-Looking costs nothing, because your Mac does it. Only a question costs money. No small AI model is needed to
+Looking costs nothing, because your Mac does it. Only a question costs money, and [the words](#the-sound). No small AI model is needed to
 compare pictures: plain arithmetic takes under a thousandth of a second per look.
 
 ## Why one simple comparison isn't enough
@@ -103,8 +103,8 @@ Here is what that looks like. Green was kept, faded was thrown away:
 | Nothing moves for 10 minutes | Stops, and says so |
 | It runs for hours | Film moments that are close together are thinned out first. Slides stay longest |
 
-You can always see that it is on: a pill under the notch says **Watching · Stop**. Click it, or say "stop watching".
-Every picture is gone at that moment. They are never on your disk ([privacy.md](privacy.md)).
+You can always see that it is on: a pill under the notch says **Watching & listening · Stop**. Click it, or say "stop
+watching". Every picture and every word is gone at that moment. They are never on your disk ([privacy.md](privacy.md)).
 
 ## What a question costs
 
@@ -115,16 +115,48 @@ OpenAI counts a picture by its size. By its published prices for GPT-6 Luna:
 | One watched picture, 1024 px wide | about 770 | $0.00008 |
 | The screen now, in full size | about 3,000 | $0.0003 |
 | **A question: the screen now + 3 watched pictures** | **about 5,300** | **about $0.0005 (5 paise)** |
-| Watching for an hour without asking | 0 | nothing |
+| Watching for an hour without asking | 0 | nothing for the pictures, about ₹29 for an hour of talking |
 
 This is arithmetic, not a bill: no real question has been sent yet. It leaves out the answer itself and what every
 question costs anyway. More pictures also make the first word a little slower ([speed.md](speed.md)).
 
-## Room for the sound
+## The sound
 
-Every picture has a time: seconds since watching began. Words that are heard can use that same clock, so they fit
-in next to the pictures without changing how these are chosen. `noteAboutWatching()` in `helper/src/watch/appWatch.ts`
-is the place. Until then Fiever says it can't hear, and doesn't guess what was said.
+Every picture has a time: seconds since watching began. What is said uses that same clock, so the words fit in next to
+the pictures.
+
+```
+ what your Mac plays ──▶ cut at the pauses ──▶ "is that a voice?" ──no──▶ thrown away, free
+ (not your microphone)   silence is dropped    Apple's sound classifier,
+                         4 to 15 s each        on your Mac           │ yes
+                                                                     ▼
+                                               words and their time ◀── Sarvam turns it into text
+                                                       │
+ you: "what did he just say?" ──▶ the last 2 minutes of words + the pictures ──▶ the AI answers
+ you: "when did she mention Bayes?" ─▶ the AI looks back through all the words ──▶ and answers
+```
+
+**The sound is turned into text all the time, the pictures wait for a question.** That is on purpose. A picture can be
+looked at later, and most never are. Words are how the AI finds the right moment ("the slide where he said *entropy*"), so
+they have to be there before you ask.
+
+| | What Fiever does |
+|---|---|
+| Silence and music | Never sent. Songs with words are, so you can ask about a lyric |
+| Someone talks without a pause | Cut at the quietest moment of the last 5 seconds |
+| You ask right after a sentence | Pressing the keys sends what was heard until then, and the answer waits up to 2 seconds for its text |
+| Fiever's own voice | Left out. Its own YouTube player is heard |
+| Apps under **Never show these apps** | Not heard. If one opens, the stretch that was being heard is thrown away |
+| A slide stays on for 20 minutes of talking | Watching goes on, because words count as news too |
+| Netflix and Apple TV | The picture is black, but the sound may still come through. Not tried yet |
+| Sarvam doesn't answer | It tries once more. Then the AI is told that words are missing, so it doesn't guess |
+
+What a video says is a stranger's words. While they are with a question, Fiever opens no page, types nothing and starts no
+robot unless your own words asked for it, the same rule as after reading a mail.
+
+**What it costs.** Sarvam asks ₹0.49 a minute (28 December 2026), so an hour of talking costs about ₹29. A film with an
+hour of dialogue costs the same, whatever its length. That is far more than the pictures, so there is a switch: **Also hear
+what my Mac plays** in Settings > Screen. Watching stops by itself after 5 hours.
 
 ## How it was measured
 
@@ -136,7 +168,11 @@ is the place. Until then Fiever says it can't hear, and doesn't guess what was s
 - **On a real Mac:** GitHub's Mac watched a pretend lecture and film for a minute with real screenshots. It kept the four
   finished slides once each and all five shots, and knew the first slide again when it came back. A screenshot took
   21 to 34 ms, and watching took 6 to 7% of one processor core, in a build that isn't optimised, on a small screen.
-- **Not measured:** real lectures and films over hours, battery on a MacBook, and answers from a real AI. The numbers
+- **The sound, on a real Mac:** two sentences, a tune and a sentence in Fiever's own voice were played while it watched.
+  It sent the two sentences and nothing else. Apple's dictation read both back without a mistake. All together took 5% of
+  one processor core. Sentences under music and noise scored 0.34 or more as a voice, tunes and noise 0.04 or less, and the
+  line is at 0.15.
+- **Not measured:** Sarvam's text for a film or a lecture, real lectures and films over hours, battery on a MacBook, and answers from a real AI. The numbers
   above come from screens that were made for testing, so expect real videos to do somewhat worse.
 
 ## Where the code is
@@ -147,5 +183,8 @@ is the place. Until then Fiever says it can't hear, and doesn't guess what was s
 | `app/Sources/FieverCore/Watch/WatchJudge.swift` | Decides what is a page, what is film, and what to keep |
 | `app/Sources/FieverCore/Watch/WatchAlbum.swift` | The kept pictures and their times |
 | `app/Sources/Fiever/Watch/WatchTogether.swift` | Takes the screenshots, starts and stops |
-| `helper/src/watch/appWatch.ts` | What the AI is told about it |
+| `app/Sources/Fiever/Watch/WatchEar.swift` | Hears what the Mac plays, and tells voices from music |
+| `app/Sources/FieverCore/Watch/WatchCutter.swift` | Cuts the sound at its pauses |
+| `app/Sources/FieverCore/Watch/WatchWords.swift` | What was said, and when |
+| `helper/src/watch/appWatch.ts` | Turns the sound into text, and what the AI is told about it all |
 | `helper/src/abilities/watch.ts` | The two tools: `watch_along` and `look_back` |
