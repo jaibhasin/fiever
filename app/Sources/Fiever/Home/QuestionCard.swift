@@ -12,6 +12,7 @@ import FieverCore
 import SwiftUI
 
 struct QuestionCard: View {
+  static let width: CGFloat = 460
   let question: OpenQuestion
   let model: DockModel
   let actions: DockActions
@@ -35,7 +36,7 @@ struct QuestionCard: View {
     .padding(.top, model.notch.height + 8)
     .padding(.horizontal, 20)
     .padding(.bottom, 16)
-    .frame(width: 460)
+    .frame(width: Self.width)
     .fixedSize(horizontal: false, vertical: true)
   }
 }

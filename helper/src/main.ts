@@ -48,6 +48,7 @@ import { createMacVoice } from "./speech/macVoice.ts";
 import { createVoice } from "./speech/voices.ts";
 import { writeOpening } from "./opening.ts";
 import { mergeKeys, TurnRunner } from "./turn.ts";
+import { AppWatch, turnIntoText } from "./watch/appWatch.ts";
 import { WalkBook } from "./walk/book.ts";
 import { WalkGuide } from "./walk/guide.ts";
 import { walkthroughAbilities } from "./abilities/walkthrough.ts";
@@ -88,6 +89,9 @@ const send = (message: HelperMessage) => void process.stdout.write(encode(messag
 
 /** Places come from the app, because only the app may know where the user is. */
 const places = new AppPlaces(send);
+
+/** Watching along: the app watches and keeps the pictures and the words, the helper only asks for them. */
+const watched = new AppWatch(send);
 
 /** Typing and controlling apps: the app decides what may run, the helper only asks. */
 const actions = new AppActions(send);
@@ -314,6 +318,7 @@ const runner = new TurnRunner({
         return claudeReady();
       },
       actions,
+      watched,
       memory,
     }),
     // The runner is made in this same statement, so it is looked up only when a turn runs.
@@ -477,6 +482,13 @@ function handle(message: AppMessage): void {
       break;
     case "app.did":
       actions.answer(message);
+      break;
+    case "watch.looked":
+      watched.answer(message);
+      break;
+    case "watch.sound":
+      // Not awaited, like turn.end. It never rejects.
+      void turnIntoText(createSarvam({ key: keys.sarvam }), { id: message.id, pcm: Buffer.from(message.pcm, "base64") }, send);
       break;
     case "app.outcome":
       actions.outcome(message);

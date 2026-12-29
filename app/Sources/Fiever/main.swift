@@ -20,6 +20,20 @@ if let folder = ProcessInfo.processInfo.environment["FIEVER_CLIP"] {
   NSApplication.shared.run()
 }
 
+// FIEVER_WATCH=folder watches a made-up lecture on this screen and shows what it kept, then quits.
+if let folder = ProcessInfo.processInfo.environment["FIEVER_WATCH"] {
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in exit(await WatchSample.run(to: URL(filePath: folder)) ? 0 : 1) }
+  NSApplication.shared.run()
+}
+
+// FIEVER_EYES=folder films the eyes in the notch and measures what they cost, then quits.
+if let folder = ProcessInfo.processInfo.environment["FIEVER_EYES"] {
+  NSApplication.shared.setActivationPolicy(.accessory)
+  Task { @MainActor in exit(await EyesSample.run(to: URL(filePath: folder)) ? 0 : 1) }
+  NSApplication.shared.run()
+}
+
 // FIEVER_WIDGET=folder runs a kept widget in its real window, then quits. Only for the GitHub build too.
 if let folder = ProcessInfo.processInfo.environment["FIEVER_WIDGET"] {
   NSApplication.shared.setActivationPolicy(.accessory)

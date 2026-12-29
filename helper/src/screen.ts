@@ -7,6 +7,7 @@
  */
 import type { ChatImage } from "./models/types.ts";
 import type { AppMessage } from "./protocol.ts";
+import { noteAboutWatching, watchedImages } from "./watch/appWatch.ts";
 
 /** A turn.screen message without its address: only what it says about the screen. */
 export type ScreenInfo = Omit<Extract<AppMessage, { type: "turn.screen" }>, "type" | "turnId">;
@@ -22,20 +23,21 @@ export function describeScreen(
   const shots = screen?.status === "shown" ? screen.images : [];
   return {
     content: note ? `[From the app: ${note}]\n\n${spoken}` : spoken,
-    images: shots.map(({ jpeg, markedAt }, i) => ({
+    // Oldest first, so what was on before comes in front of the screen as it is now.
+    images: [...(shots.length && screen?.watch ? watchedImages(screen.watch) : []), ...shots.map(({ jpeg, markedAt }, i) => ({
       jpeg,
       caption: `Snapshot ${i + 1} of ${shots.length}. ${
         markedAt === undefined
           ? "The screen when the user finished speaking."
           : `The user drew the red mark ${markedAt.toFixed(1)} seconds after they started speaking.`
       }`,
-    })),
+    }))],
   };
 }
 
 /** What the model should know besides the pictures. Undefined means there is nothing to add. */
 function noteAbout(screen: ScreenInfo | undefined): string | undefined {
-  const parts = [screenNote(screen), windowsNote(screen), widgetsNote(screen?.widgets), textBoxNote(screen?.textBox)].filter(Boolean);
+  const parts = [screenNote(screen), screen?.watch && noteAboutWatching(screen.watch), windowsNote(screen), widgetsNote(screen?.widgets), textBoxNote(screen?.textBox)].filter(Boolean);
   return parts.length > 0 ? parts.join(" ") : undefined;
 }
 

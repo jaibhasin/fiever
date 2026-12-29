@@ -23,6 +23,14 @@ export interface ToolCalls {
   replay: unknown;
 }
 
+/** What a tool answered: words, and sometimes a picture for the model to look at. */
+export interface ToolResult {
+  /** The call it answers. */
+  id: string;
+  text: string;
+  images?: ChatImage[];
+}
+
 export type ChatMessage =
   | {
       role: "user" | "assistant";
@@ -31,7 +39,7 @@ export type ChatMessage =
       images?: ChatImage[];
     }
   // One round of tool use: what the model asked for, and what each tool answered.
-  | { role: "tools"; asked: ToolCalls; results: { id: string; text: string }[] }
+  | { role: "tools"; asked: ToolCalls; results: ToolResult[] }
   // Tools the model can use from here on, besides the ones in `tools`. It comes right after a user
   // message or a round of tool use. `tools` itself must stay the same, or the saved prompt is lost.
   | { role: "opened"; tools: Tool[] };

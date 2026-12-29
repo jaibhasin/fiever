@@ -344,7 +344,7 @@ final class ScreenWatcher {
 
 extension NSScreen {
   /// The number macOS's capture functions use for this display.
-  fileprivate var displayID: CGDirectDisplayID? {
+  var displayID: CGDirectDisplayID? {
     deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
   }
 }

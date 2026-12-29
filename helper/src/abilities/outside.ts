@@ -18,6 +18,7 @@ export const READS_OUTSIDE = new Set([
   "search_mail", "read_mail", "github_list", "github_read", "search_web", "check_jobs",
   // Invites, page titles, video and place names, and gh output are written by other people too.
   "read_calendar", "read_reminders", "browser_tabs", "find_videos", "find_places", "run_command", "watch_builds",
+  "look_back",
 ]);
 
 /** What the user's own words must ask for before each step may go ahead after such a read. */
@@ -26,6 +27,7 @@ const ASKED: Record<string, RegExp> = {
   open: /\b(open|go to|visit|take me|link|website)\b/i,
   // Speech to text may write "sub agent". Robot and minion are what subagents were called before.
   job: /\b(sub[- ]?agents?|minions?|robots?|jobs?|background|fix|build|research|look into|tidy|clean up|sort|work on)\b/i,
+  watch: /\b(watch|listen)/i,
   remember: /\b(remember|note (?:it|that|this) ?down|save|keep in mind|don't forget|from now on)\b/i,
 };
 
@@ -64,6 +66,9 @@ export function guardAfterReading(name: string, input: unknown, question: string
     case "control_app":
       // Even a front page can carry words out in its name (my-secret.evil.example).
       return value.do === "open_site" ? needs(ASKED.open!) : undefined;
+    case "watch_along":
+      // From then on the screen is looked at and its sound leaves the Mac. Stopping is always fine.
+      return value.on === true ? needs(ASKED.watch!) : undefined;
     case "start_job":
       return needs(ASKED.job!);
     case "answer_subagent":

@@ -6,7 +6,8 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 
 - Fiever takes a snapshot as you finish each mark, and one when you let go of the keys.
   During a guided walkthrough it also looks once after each step. To place the circle, your Mac
-  itself reads the screen for the button's words. That picture is never sent or saved. At no other time.
+  itself reads the screen for the button's words. That picture is never sent or saved.
+  While you watch something together it looks once a second, see below. At no other time.
 - Your question goes to OpenAI or Anthropic with at most five snapshots. They are never saved on your Mac.
 - Fiever's own windows are left out too, except its widgets: drawings, your own widgets, the video and build cards. So you can ask
   about them. A short list of the open ones (a video's title, a repository's name, where they are) goes with each
@@ -22,6 +23,31 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - The menu bar is never in a snapshot, because it names the app in front. While an app on that list
   is running, the Dock and notifications are left out too.
 - To stop all snapshots, switch off **Let Fiever see my screen** in Settings > Screen.
+
+## While it watches along
+
+- It starts only when you ask, such as "watch this with me". A pill under the notch says **Watching & listening · Stop**
+  all the time, or what else is true: **Watching**, **Only listening** or **Paused**. While the home is open, it is in there.
+- It then takes a screenshot of one display about once a second. Your Mac itself decides which few are worth keeping
+  ([watching.md](watching.md)) and throws the rest away. The kept ones, at most 200, stay in memory: never on your disk
+  and never in a log.
+- No picture is sent until you ask something. Then the screen as it is now and at most three kept pictures go to OpenAI or
+  Anthropic with your question, together with what was said in the last two minutes. If the question is about something earlier, the AI can ask for more: one picture, or a
+  sheet of up to 12 small ones, and what was said then.
+- Everything on that display can be in those pictures, not only the video. The apps under **Never show these apps**,
+  Fiever's own windows and the menu bar are left out here too. Only a video that Fiever itself plays is left in.
+- It also hears what your Mac plays. **This does leave your Mac while you watch**: every stretch with a voice in it goes to
+  Sarvam, which turns it into text. Silence and music without words are dropped on your Mac. The text stays in memory.
+- That is everything your Mac plays, not only the video. In a call it includes the other people, so ask them first, or
+  switch it off. Your microphone, Fiever's own voice and the apps under **Never show these apps** are not heard.
+- While you hold the keys to ask something, your Mac's sound is off, so your microphone hears you and not the video.
+  Fiever writes down what the volume was before it changes it, so even a crash can't leave your Mac silent for longer than
+  until Fiever starts again.
+- The bars in the notch follow how loud your Mac is. That is one number, used at once and never kept or sent.
+- To watch without sound, switch off **Also hear what my Mac plays** in Settings > Screen.
+- It doesn't look or listen while you type in a password field, or while your Mac is locked or asleep.
+- It stops when you click Stop or say so, when nothing has moved and nobody has talked for 10 minutes, after 5 hours, when you switch off **Let Fiever
+  see my screen**, and when Fiever quits. All pictures and words are gone at that moment.
 
 ## What it sends when it looks things up
 

@@ -37,7 +37,14 @@ struct HomeView: View {
     VStack(alignment: .leading, spacing: 0) {
       topRow
       VStack(alignment: .leading, spacing: 18) {
-        hello
+        HStack(alignment: .top, spacing: 12) {
+          hello
+          Spacer(minLength: 0)
+          // The card covers the pill under the notch, so its Stop is here.
+          if let label = model.watching {
+            StopPillView(label: label, name: "watching", stop: { actions.stopWatching() }).transition(.opacity)
+          }
+        }
         if let question = model.question { ask(question) }
         robots
         if !model.widgets.isEmpty { widgets }
@@ -51,6 +58,7 @@ struct HomeView: View {
     .fixedSize(horizontal: false, vertical: true)
     .animation(.spring(response: 0.35, dampingFraction: 0.86), value: model.openEntry)
     .animation(.spring(response: 0.4, dampingFraction: 0.86), value: model.jobs)
+    .animation(.easeOut(duration: 0.18), value: model.watching == nil)
   }
 
   // ---- the top ----

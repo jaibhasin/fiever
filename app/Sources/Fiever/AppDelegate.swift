@@ -5,11 +5,12 @@ import ApplicationServices
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
   private let settings = SettingsStore()
   private lazy var controller = AppController(settings: settings)
   private var notch: NotchPanel?
   private var statusItem: NSStatusItem?
+  private let stopWatchingItem = NSMenuItem(title: "Stop Watching", action: #selector(stopWatching), keyEquivalent: "")
   private lazy var settingsWindow = SettingsWindow(model: controller.settingsModel)
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -45,9 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     let hint = NSMenuItem(title: "Hold ⌃⌥ to talk", action: nil, keyEquivalent: "")
     hint.isEnabled = false
     menu.addItem(hint)
+    stopWatchingItem.target = self
+    stopWatchingItem.isHidden = true
+    menu.addItem(stopWatchingItem)
     menu.addItem(.separator())
     menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
     menu.addItem(withTitle: "Quit Fiever", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    menu.delegate = self
     item.menu = menu
     statusItem = item
 
@@ -72,5 +77,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     NSApp.mainMenu = main
   }
 
+  func menuNeedsUpdate(_ menu: NSMenu) { stopWatchingItem.isHidden = !controller.isWatching }
+
   @objc private func openSettings() { settingsWindow.show() }
+  @objc private func stopWatching() { controller.stopWatching() }
 }

@@ -49,7 +49,7 @@ import { fillInCards } from "./abilities/show.ts";
 import type { Ability } from "./abilities/types.ts";
 import { messageFor, ServiceError } from "./errors.ts";
 import type { Service } from "./errors.ts";
-import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./models/types.ts";
+import type { ChatImage, ChatMessage, ChatModel, Tool, ToolCalls, ToolResult } from "./models/types.ts";
 import { DrawingMemory } from "./drawing/memory.ts";
 import { effortFor } from "./effort.ts";
 import { closingQuestion, isChoices, readChoices } from "./drawing/choices.ts";
@@ -490,6 +490,8 @@ export class TurnRunner {
     const turn = this.live;
     if (turn?.id !== turnId) return;
     turn.screen = screen;
+    // A stranger's words from a video come with the question.
+    if (screen.watch?.said.length) turn.readOutside = true;
     turn.screenArrived();
   }
 
@@ -738,7 +740,7 @@ export class TurnRunner {
     const onPanel = drawing.length > 0 ? `[Your drawing on the panel now:\n${drawing.join("\n")}]\n\n` : "";
     // The groups that come with this question, and what the model should know of the user's widgets.
     const { abilities } = this.deps;
-    const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets);
+    const ready = turn.card || turn.walk || turn.play !== undefined ? new Set<GroupName>() : alreadyOpen(abilities, turn.question, this.lastUsed, turn.screen?.widgets, turn.screen?.watch !== undefined);
     const known = turn.card || turn.walk ? undefined : await this.deps.widgets?.note(turn.question);
     turn.stop.signal.throwIfAborted();
     const told: Told = known?.told ?? new Map();
@@ -847,7 +849,7 @@ export class TurnRunner {
       const announced = announcement();
       const seen = ok && announced !== undefined && uses(asked) && results.every(({ seen }) => seen !== false);
       const last = asked.calls.findLastIndex(({ name }) => name === USE_TOOL.name);
-      messages.push({ role: "tools", asked, results: results.map(({ id, text }, i) => ({ id, text: i === last ? `${text}\n${seen ? AFTER_SEEN(announced) : AFTER_USE(ok, wrote)}` : text })) });
+      messages.push({ role: "tools", asked, results: results.map(({ id, text, images }, i) => ({ id, ...(images ? { images } : {}), text: i === last ? `${text}\n${seen ? AFTER_SEEN(announced) : AFTER_USE(ok, wrote)}` : text })) });
       open(opened);
       if (ok && last >= 0) turn.wroteBlock = turn.acted = true;
       justUsed = ok && asked.calls.every(({ name }) => name === USE_TOOL.name);
@@ -1076,7 +1078,7 @@ export class TurnRunner {
    * Run everything the model asked for, at the same time. Every call gets an answer, in order. Tool
    * groups it wants open are added to `opened`.
    */
-  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[], onlyAdd: boolean): Promise<{ id: string; text: string; failed?: boolean; seen?: boolean }[]> {
+  private runCalls(turn: Turn, { calls }: ToolCalls, opened: GroupName[], onlyAdd: boolean): Promise<(ToolResult & { failed?: boolean; seen?: boolean })[]> {
     const context = { signal: turn.stop.signal, turnId: turn.id, results: this.results, question: turn.question, widgets: turn.screen?.widgets };
     return Promise.all(
       calls.map(async ({ id, name, input }, i) => {
@@ -1108,12 +1110,13 @@ export class TurnRunner {
           return { id, text: held };
         }
         const startedAt = performance.now();
-        const text = await runAbility(this.deps.abilities, { name, input }, context);
+        const images: ChatImage[] = [];
+        const text = await runAbility(this.deps.abilities, { name, input }, { ...context, images });
         if (READS_OUTSIDE.has(name)) turn.readOutside = true;
         // The model makes up the name, so it is only logged if it is one of ours.
         const known = this.deps.abilities.some((ability) => ability.name === name);
         this.deps.log(`ability ${known ? name : "unknown"} took`, performance.now() - startedAt);
-        return { id, text };
+        return { id, text, ...(images.length ? { images } : {}) };
       }),
     );
   }

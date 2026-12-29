@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import OpenAI from "openai";
 import { ServiceError, problemForStatus } from "../errors.ts";
 import type { Problem } from "../errors.ts";
-import type { ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
+import type { ChatImage, ChatMessage, ChatModel, Tool, ToolCalls } from "./types.ts";
 
 /** Same error mapping for every failure; kept local so each vendor file stands alone. */
 function toServiceError(error: unknown): ServiceError {
@@ -43,10 +43,10 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
     if (message.role === "tools") {
       return [
         ...(message.asked.replay as OpenAI.Responses.ResponseInputItem[]),
-        ...message.results.map(({ id, text }) => ({
+        ...message.results.map(({ id, text, images }) => ({
           type: "function_call_output" as const,
           call_id: id,
-          output: text,
+          output: images?.length ? [{ type: "input_text" as const, text }, ...images.flatMap(toImageParts)] : text,
         })),
       ];
     }
@@ -59,20 +59,25 @@ function toInput(messages: ChatMessage[]): OpenAI.Responses.ResponseInputItem[] 
       {
         role,
         content: [
-          ...images.flatMap(({ jpeg, caption }) => [
-            { type: "input_text" as const, text: caption },
-            {
-              type: "input_image" as const,
-              // A data: URL holds the picture itself. "high" keeps small text on the screen readable.
-              image_url: `data:image/jpeg;base64,${jpeg}`,
-              detail: "high" as const,
-            },
-          ]),
+          ...images.flatMap(toImageParts),
           { type: "input_text" as const, text: content },
         ],
       },
     ];
   });
+}
+
+/** A picture with its caption in front. */
+function toImageParts({ jpeg, caption }: ChatImage) {
+  return [
+    { type: "input_text" as const, text: caption },
+    {
+      type: "input_image" as const,
+      // A data: URL holds the picture itself. "high" keeps small text on the screen readable.
+      image_url: `data:image/jpeg;base64,${jpeg}`,
+      detail: "high" as const,
+    },
+  ];
 }
 
 /** A tool in OpenAI's format. */

@@ -26,14 +26,18 @@ final class NotchPanel: NSPanel {
   /// "✕ Clear" under the notch while widgets or pen marks are on screen.
   private let clearPill: ClearPill
   /// "Step 2 · Stop" under the notch while a walkthrough is on.
-  private let walkPill: WalkPill
+  private let walkPill: StopPill
+  /// "Watching & listening · Stop" the whole time that Fiever watches along.
+  private let watchPill: StopPill
   /// The notch of the display in use, in screen coordinates.
   private var notchRect: CGRect = .zero
+  private var display: CGDirectDisplayID?
 
   init(controller: AppController) {
     self.controller = controller
     clearPill = ClearPill(clear: { [weak controller] in controller?.clearScreen() })
-    walkPill = WalkPill(stop: { [weak controller] in controller?.stopWalk(.button) })
+    walkPill = StopPill("walkthrough", stop: { [weak controller] in controller?.stopWalk(.button) })
+    watchPill = StopPill("watching", stop: { [weak controller] in controller?.stopWatching() })
     super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
     level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
     collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
@@ -48,6 +52,11 @@ final class NotchPanel: NSPanel {
     controller.onTurnStarted = { [weak self] in self?.moveToCurrentDisplay() }
     moveToCurrentDisplay()
     watch()
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.displaysChanged() }
+    }
   }
 
   /// macOS normally pushes windows below the menu bar. This one belongs on top of it.
@@ -57,6 +66,18 @@ final class NotchPanel: NSPanel {
     let mouse = NSEvent.mouseLocation
     guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main
     else { return }
+    move(to: screen)
+  }
+
+  /// Plugged in, unplugged or rearranged. When its own display is gone, it goes to the main one, like the watching.
+  private func displaysChanged() {
+    guard let screen = NSScreen.screens.first(where: { $0.displayID == display }) ?? NSScreen.screens.first else { return }
+    move(to: screen)
+    refresh()
+  }
+
+  private func move(to screen: NSScreen) {
+    display = screen.displayID
     let place = notchPlace(
       frame: screen.frame, safeTop: screen.safeAreaInsets.top,
       left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea)
@@ -82,6 +103,9 @@ final class NotchPanel: NSPanel {
       _ = controller.canClear
       _ = controller.stage
       _ = controller.walk
+      _ = controller.watchLabel
+      _ = controller.showsEyes
+      _ = controller.watchFace
     } onChange: { [weak self] in
       DispatchQueue.main.async { self?.watch() }
     }
@@ -91,23 +115,25 @@ final class NotchPanel: NSPanel {
   private func refresh() {
     hiding?.cancel()
     let quiet = controller.state == .idle && controller.message == nil && controller.waitingRobot == nil
-    let open = !quiet || !controller.busyRobots.isEmpty
-    controller.islandOpened(open)
+    let showsEyes = controller.showsEyes
+    let open = !quiet || !controller.busyRobots.isEmpty || showsEyes
+    controller.islandOpened(open, eyesWidth: showsEyes ? GlowView.eyesSize(layout, hasBars: controller.watchFace?.bars != nil).width : nil)
     // A walkthrough's pill stays the whole way, under the island when it is open, so the user always
     // sees the step and the Stop. Its Stop also clears the circles, so the Clear pill steps aside.
     // Only a card hanging from the notch covers that spot: then the pill waits, and Esc still stops.
     if let walk = controller.walk, controller.stage == .hidden {
       clearPill.hide()
-      walkPill.show(step: walk.step, below: notchRect, gap: quiet ? (controller.busyRobots.isEmpty ? 8 : 12) : 40)
+      walkPill.show("Step \(walk.step)", below: notchRect, gap: gapUnderNotch(quiet))
     } else {
       walkPill.hide()
     }
     // The pill sits under the island only while it has no text row, so the two never overlap.
     if controller.walk == nil && quiet && controller.canClear && controller.stage == .hidden {
-      clearPill.show(below: notchRect, gap: controller.busyRobots.isEmpty ? 8 : 12)
+      clearPill.show(below: notchRect, gap: gapUnderNotch(quiet))
     } else {
       clearPill.hide()
     }
+    showWatching(quiet: quiet)
     if open {
       layout.isShowing = true
       orderFrontRegardless()
@@ -120,6 +146,20 @@ final class NotchPanel: NSPanel {
       self?.layout.isShowing = false
       self?.orderOut(nil)
     }
+  }
+
+  /// Just under the quiet notch, under the island with robots or the eyes, or under the text row of the open one.
+  private func gapUnderNotch(_ quiet: Bool) -> CGFloat {
+    quiet ? (controller.busyRobots.isEmpty && !controller.showsEyes ? 8 : 12) : 40
+  }
+
+  /// Fiever looks and listens all the time now, so its Stop is always in sight. Under the other pill if there is
+  /// one, beside a card that hangs from the notch, and inside the home, which shows it itself.
+  private func showWatching(quiet: Bool) {
+    guard let label = controller.watchLabel, controller.stage != .home else { return watchPill.hide() }
+    guard controller.stage == .hidden else { return watchPill.show(label, besideCardUnder: notchRect) }
+    let hasPillAbove = controller.walk != nil || (quiet && controller.canClear)
+    watchPill.show(label, below: notchRect, gap: gapUnderNotch(quiet) + (hasPillAbove ? StopPill.height + 6 : 0))
   }
 }
 

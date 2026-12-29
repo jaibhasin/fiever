@@ -132,6 +132,10 @@ final class SettingsStore {
   var sharesScreen: Bool {
     didSet { defaults.set(sharesScreen, forKey: "sharesScreen") }
   }
+  /// Whether Fiever also hears what the Mac plays while it watches along. On until the user turns it off.
+  var hearsWatching: Bool {
+    didSet { defaults.set(hearsWatching, forKey: "hearsWatching") }
+  }
   /// Apps left out of snapshots. Kept as JSON; if nothing valid is saved, the default list is used.
   var blockedApps: [BlockedApp] {
     didSet { defaults.set(try? JSONEncoder().encode(blockedApps), forKey: "blockedApps") }
@@ -148,6 +152,7 @@ final class SettingsStore {
     city = cleanCity(defaults.string(forKey: "city") ?? "")
     learnsAboutMe = defaults.object(forKey: "learnsAboutMe") as? Bool ?? true
     sharesScreen = defaults.object(forKey: "sharesScreen") as? Bool ?? true
+    hearsWatching = defaults.object(forKey: "hearsWatching") as? Bool ?? true
     blockedApps =
       defaults.data(forKey: "blockedApps").flatMap { try? JSONDecoder().decode([BlockedApp].self, from: $0) }
       ?? BlockedApp.defaults
