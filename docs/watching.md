@@ -114,13 +114,14 @@ Fiever's logo is in the notch the whole time, and what it shows is always true:
 | Open eyes that glance around and blink | It looks at the screen |
 | Four small bars | It hears the sound. They follow how loud your Mac really is, and rest as four dots when it is quiet |
 | No bars | It doesn't hear: that is off in Settings, or it isn't working |
-| Closed eyes | It has paused, because you type in a password field or the screen can't be seen |
+| Closed eyes and **Paused** | It neither looks nor hears, because you type in a password field or your Mac is locked |
+| Closed eyes and **Only listening** | The screen can't be captured right now, but the sound still is |
 | The eyes grow a little for a moment | It just kept a picture. At most every 10 seconds, so it stays calm |
 
 When you hold the keys, or a subagent needs you, the notch shows that instead, and then the eyes come back. Point at the
-notch or the eyes to open the home as always. The pill under it says **Watching & listening · Stop**. Click it, or say
-"stop watching". Every picture and every word is gone at that moment. They are never on your disk
-([privacy.md](privacy.md)).
+notch or the eyes to open the home as always. The pill under it says **Watching & listening · Stop**. Click
+Stop there, in the home or in the menu of Fiever's menu bar icon, or say "stop watching". Every picture and every word
+is gone at that moment. They are never on your disk ([privacy.md](privacy.md)).
 
 It may be on for a whole film, so it draws only when an eye or a bar moves, at most 30 times a second. With Reduce Motion
 the eyes don't wander and the bars stay dots.

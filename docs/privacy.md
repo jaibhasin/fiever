@@ -27,7 +27,7 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 ## While it watches along
 
 - It starts only when you ask, such as "watch this with me". A pill under the notch says **Watching & listening · Stop**
-  all the time.
+  all the time, or what else is true: **Watching**, **Only listening** or **Paused**. While the home is open, it is in there.
 - It then takes a screenshot of one display about once a second. Your Mac itself decides which few are worth keeping
   ([watching.md](watching.md)) and throws the rest away. The kept ones, at most 200, stay in memory: never on your disk
   and never in a log.
@@ -46,7 +46,7 @@ What Fiever sees, what it sends and to whom, and what it keeps on your Mac.
 - The bars in the notch follow how loud your Mac is. That is one number, used at once and never kept or sent.
 - To watch without sound, switch off **Also hear what my Mac plays** in Settings > Screen.
 - It doesn't look or listen while you type in a password field, or while your Mac is locked or asleep.
-- It stops when you click the pill or say so, when nothing has moved and nobody has talked for 10 minutes, after 5 hours, when you switch off **Let Fiever
+- It stops when you click Stop or say so, when nothing has moved and nobody has talked for 10 minutes, after 5 hours, when you switch off **Let Fiever
   see my screen**, and when Fiever quits. All pictures and words are gone at that moment.
 
 ## What it sends when it looks things up
