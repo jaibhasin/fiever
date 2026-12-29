@@ -87,6 +87,7 @@ final class NotchPanel: NSPanel {
       _ = controller.walk
       _ = controller.watchLabel
       _ = controller.showsEyes
+      _ = controller.watchFace
     } onChange: { [weak self] in
       DispatchQueue.main.async { self?.watch() }
     }
@@ -98,7 +99,7 @@ final class NotchPanel: NSPanel {
     let quiet = controller.state == .idle && controller.message == nil && controller.waitingRobot == nil
     let showsEyes = controller.showsEyes
     let open = !quiet || !controller.busyRobots.isEmpty || showsEyes
-    controller.islandOpened(open, eyesWidth: showsEyes ? GlowView.eyesSize(layout).width : nil)
+    controller.islandOpened(open, eyesWidth: showsEyes ? GlowView.eyesSize(layout, hasBars: controller.watchFace?.bars != nil).width : nil)
     // A walkthrough's pill stays the whole way, under the island when it is open, so the user always
     // sees the step and the Stop. Its Stop also clears the circles, so the Clear pill steps aside.
     // Only a card hanging from the notch covers that spot: then the pill waits, and Esc still stops.

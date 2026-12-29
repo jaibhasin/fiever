@@ -107,14 +107,15 @@ struct GlowView: View {
 
   private var islandSize: CGSize {
     guard isOpen else { return layout.size }
-    if face != nil { return Self.eyesSize(layout) }
+    if let face { return Self.eyesSize(layout, hasBars: face.bars != nil) }
     let width = layout.size.width + Self.side * 2 + (controller.message != nil ? 60 : 0)
     return CGSize(width: width, height: layout.size.height + (text == nil ? 4 : Self.textRow))
   }
 
-  /// Beside a real notch on both sides. A screen without one needs no gap in the middle, so it is much smaller.
-  static func eyesSize(_ layout: NotchLayout) -> CGSize {
-    CGSize(width: layout.hasNotch ? layout.size.width + eyesSide * 2 : 112, height: layout.size.height + 4)
+  /// Beside a real notch on both sides. A screen without one needs no gap in the middle, so it is much smaller, and
+  /// without bars it closes around the eyes.
+  static func eyesSize(_ layout: NotchLayout, hasBars: Bool) -> CGSize {
+    CGSize(width: layout.hasNotch ? layout.size.width + eyesSide * 2 : hasBars ? 112 : 48, height: layout.size.height + 4)
   }
 
   var body: some View {
@@ -132,6 +133,7 @@ struct GlowView: View {
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.message)
     .animation(.spring(response: 0.42, dampingFraction: 0.82), value: controller.waitingRobot)
     .animation(.spring(response: 0.42, dampingFraction: 0.86), value: face == nil)
+    .animation(.spring(response: 0.42, dampingFraction: 0.86), value: face?.bars == nil)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(face?.spoken ?? text ?? (busy.isEmpty ? "Fiever" : "Subagents at work: \(busy.count)"))
   }
