@@ -28,6 +28,8 @@ final class DockModel {
   /// The size of the notch on the display in use, so the card can grow out of it.
   var notch = CGSize(width: 180, height: 32)
 
+  /// What Fiever takes in while it watches along, beside a Stop in the home. Nil: it doesn't watch.
+  var watching: String?
   var jobs: [JobView] = []
   var selected: String?
   /// True once the user closes the open row, so no row opens by itself until the home reopens.
@@ -69,6 +71,7 @@ final class DockActions {
   /// The ✕ on a question.
   var closeQuestion: () -> Void = {}
   var openSettings: () -> Void = {}
+  var stopWatching: () -> Void = {}
   var clearHistory: () -> Void = {}
   var newSession: () -> Void = {}
   /// Show this one of the user's widgets again.

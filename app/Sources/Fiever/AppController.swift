@@ -262,6 +262,7 @@ final class AppController {
     dock.actions.newSession = { [weak self] in
       _ = self?.helper.send(.sessionReset)
     }
+    dock.actions.stopWatching = { [weak self] in self?.stopWatching() }
     dock.actions.openSettings = { [weak self] in
       self?.dock.closeHome()
       self?.onSettings()
@@ -445,6 +446,7 @@ final class AppController {
   private func watchingChanged(_ ended: WatchTogether.StopReason?) {
     isWatching = ended == nil
     if ended == nil { openEyes() } else { closeEyes() }
+    dock.model.watching = watchLabel
     if ended != nil { speakers.putBack() }
     switch ended {
     case nil, .asked, .quitting: break
@@ -471,6 +473,7 @@ final class AppController {
     eyes.open(face.eyesAreOpen, at: Date.timeIntervalSinceReferenceDate)
     if face.bars != .moving { watchSound.stop() }
     if watchFace != face { watchFace = face }
+    if dock.model.watching != watchLabel { dock.model.watching = watchLabel }
   }
 
   /// The eyes close, and then the island shrinks back into the notch.

@@ -134,11 +134,11 @@ final class NotchPanel: NSPanel {
     quiet ? (controller.busyRobots.isEmpty && !controller.showsEyes ? 8 : 12) : 40
   }
 
-  /// Fiever looks and listens all the time now, so this never hides while it does. Under the other
-  /// pill if there is one, and beside the notch while a card hangs from it.
+  /// Fiever looks and listens all the time now, so its Stop is always in sight. Under the other pill if there is
+  /// one, beside a card that hangs from the notch, and inside the home, which shows it itself.
   private func showWatching(quiet: Bool) {
-    guard let label = controller.watchLabel else { return watchPill.hide() }
-    guard controller.stage == .hidden else { return watchPill.show(label, beside: notchRect) }
+    guard let label = controller.watchLabel, controller.stage != .home else { return watchPill.hide() }
+    guard controller.stage == .hidden else { return watchPill.show(label, besideCardUnder: notchRect) }
     let hasPillAbove = controller.walk != nil || (quiet && controller.canClear)
     watchPill.show(label, below: notchRect, gap: gapUnderNotch(quiet) + (hasPillAbove ? StopPill.height + 6 : 0))
   }

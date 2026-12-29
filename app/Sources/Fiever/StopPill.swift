@@ -47,16 +47,19 @@ final class StopPill: NSPanel {
     show(label, at: CGPoint(x: notch.midX - Self.size(for: label).width / 2, y: notch.minY - gap - Self.height), notch)
   }
 
-  /// To the right of the notch, while a card hangs under it.
-  func show(_ label: String, beside notch: CGRect) {
-    show(label, at: CGPoint(x: notch.maxX + 10, y: notch.midY - Self.height / 2), notch)
+  /// To the right of a question or a robot's card, below the menu bar so it covers no menus.
+  func show(_ label: String, besideCardUnder notch: CGRect) {
+    show(label, at: CGPoint(x: notch.midX + QuestionCard.width / 2 + 10, y: notch.minY - 8 - Self.height), notch)
   }
 
   private func show(_ label: String, at origin: CGPoint, _ notch: CGRect) {
     guard notch.width > 0 else { return }
     hosting.rootView = StopPillView(label: label, name: name, stop: stop)
-    setFrame(CGRect(origin: origin, size: Self.size(for: label)), display: true)
-    guard !isVisible else { return }
+    let new = CGRect(origin: origin, size: Self.size(for: label))
+    // Far away it fades in anew instead of jumping there.
+    let isNew = !isVisible || alphaValue == 0 || !frame.intersects(new.insetBy(dx: 0, dy: -40))
+    setFrame(new, display: true)
+    guard isNew else { return }
     alphaValue = 0
     orderFrontRegardless()
     NSAnimationContext.runAnimationGroup { context in
