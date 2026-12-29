@@ -57,20 +57,20 @@ enum Snapshots {
     var closed = open
     closed.open(false, at: now - 30)
     controller.watchSound.heard(0.75)
-    let faces: [(String, String, WatchFace, EyesMotion, Bool)] = [
-      ("notch-watching", "Watching & listening", .pick(looks: true, hears: true), open, true),
-      ("notch-watching-only", "Watching", .pick(looks: true, hears: false), open, true),
-      ("notch-watching-paused", "Watching & listening", .pick(looks: false, hears: true), closed, true),
-      ("notch-watching-no-notch", "Watching & listening", .pick(looks: true, hears: true), open, false),
+    let faces: [(String, WatchFace, EyesMotion, Bool)] = [
+      ("notch-watching", .pick(looks: true, hears: true), open, true),
+      ("notch-watching-only", .pick(looks: true, hears: false), open, true),
+      ("notch-watching-paused", .paused(hears: true), closed, true),
+      ("notch-watching-no-notch", .pick(looks: true, hears: true), open, false),
     ]
-    for (name, label, face, eyes, hasNotch) in faces {
+    for (name, face, eyes, hasNotch) in faces {
       controller.showForSnapshot(state: .idle, watching: face, eyes: eyes)
       layout.hasNotch = hasNotch
       save(
         Desktop {
           ZStack(alignment: .top) {
             GlowView(controller: controller, layout: layout)
-            StopPillView(label: label, stop: {}).padding(.top, layout.size.height + 12)
+            StopPillView(label: face.label, stop: {}).padding(.top, layout.size.height + 12)
           }
         }.frame(width: notchSize.width, height: notchSize.height), name, in: folder)
     }

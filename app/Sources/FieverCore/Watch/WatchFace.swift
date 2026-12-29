@@ -3,7 +3,8 @@
 //        ╭────────▐█ notch █▌────────╮
 //        │  (••)                ▍▌▍▎ │     looking and hearing
 //        │  (••)                     │     looking, but not hearing: no bars at all
-//        │  (––)                .... │     not looking, such as at a password field
+//        │  (––)                .... │     paused, such as at a password field: neither looking nor hearing
+//        │  (––)                ▍▌▍▎ │     the screen can't be captured, but the sound still can
 //        ╰───────────────────────────╯
 //
 // It has to be true at every moment, because this is how the user knows what Fiever takes in. Anything else the
@@ -23,16 +24,27 @@ public struct WatchFace: Equatable, Sendable {
     self.bars = bars
   }
 
-  /// `looks`: false while it is paused or the screen can't be captured. `hears`: false when the user switched
-  /// that off or when it fails.
+  /// `looks`: false while the screen can't be captured. `hears`: false when the user switched that off or when it
+  /// fails.
   public static func pick(looks: Bool, hears: Bool) -> WatchFace {
-    WatchFace(eyesAreOpen: looks, bars: hears ? (looks ? .moving : .resting) : nil)
+    WatchFace(eyesAreOpen: looks, bars: hears ? .moving : nil)
+  }
+
+  /// Nothing is looked at or heard. `hears`: it will hear again afterwards.
+  public static func paused(hears: Bool) -> WatchFace {
+    WatchFace(eyesAreOpen: false, bars: hears ? .resting : nil)
+  }
+
+  /// On the pill with the Stop.
+  public var label: String {
+    if bars == .moving { return eyesAreOpen ? "Watching & listening" : "Only listening" }
+    return eyesAreOpen ? "Watching" : "Paused"
   }
 
   /// For VoiceOver.
   public var spoken: String {
-    guard eyesAreOpen else { return "Fiever has paused watching" }
-    return bars == nil ? "Fiever is watching" : "Fiever is watching and listening"
+    if bars == .moving { return eyesAreOpen ? "Fiever is watching and listening" : "Fiever is listening, but can't see the screen" }
+    return eyesAreOpen ? "Fiever is watching" : "Fiever has paused watching"
   }
 
   /// The eyes give way to everything else in the notch, and to a card that hangs from it.

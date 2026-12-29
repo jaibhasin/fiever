@@ -144,7 +144,7 @@ final class WatchTogether {
     // macOS says when a password field has the keyboard. Nothing is looked at or heard until that is over.
     if IsSecureEventInputEnabled() || Self.screenIsLocked {
       ear.stop()
-      return show(looks: false, hears: settings.hearsWatching)
+      return show(.paused(hears: settings.hearsWatching))
     }
     // An unplugged display: carry on with the main one.
     if let current = display, CGDisplayIsOnline(current) == 0 { display = CGMainDisplayID() }
@@ -168,10 +168,10 @@ final class WatchTogether {
       failures += 1
       if failures >= Self.mostFailures { return stop(.lostScreen) }
       // One that fails is soon followed by one that works.
-      if failures > 1 { show(looks: false, hears: hears) }
+      if failures > 1 { show(.pick(looks: false, hears: hears)) }
     case .success(let (image, look)):
       failures = 0
-      show(looks: true, hears: hears)
+      show(.pick(looks: true, hears: hears))
       blackSince = look.blackShare >= 0.5 ? blackSince ?? at : nil
       let before = newest?.at ?? at
       let verdict = judge.see(look, at: at)
@@ -196,8 +196,7 @@ final class WatchTogether {
     onKept()
   }
 
-  private func show(looks: Bool, hears: Bool) {
-    let new = WatchFace.pick(looks: looks, hears: hears)
+  private func show(_ new: WatchFace) {
     guard new != face else { return }
     face = new
     onFace(new)

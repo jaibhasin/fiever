@@ -34,7 +34,7 @@ enum EyesSample {
   }
 
   private static let looking = WatchFace.pick(looks: true, hears: true)
-  private static let paused = WatchFace.pick(looks: false, hears: true)
+  private static let paused = WatchFace.paused(hears: true)
 
   private static func newEyes() -> EyesMotion { EyesMotion(began: Date.timeIntervalSinceReferenceDate + 0.2, seed: 7) }
 

@@ -8,9 +8,13 @@ import Testing
   #expect(both.eyesAreOpen && both.bars == .moving && both.spoken == "Fiever is watching and listening")
   let deaf = WatchFace.pick(looks: true, hears: false)
   #expect(deaf.eyesAreOpen && deaf.bars == nil && deaf.spoken == "Fiever is watching")
-  let paused = WatchFace.pick(looks: false, hears: true)
+  let paused = WatchFace.paused(hears: true)
   #expect(!paused.eyesAreOpen && paused.bars == .resting && paused.spoken == "Fiever has paused watching")
-  #expect(WatchFace.pick(looks: false, hears: false).bars == nil)
+  #expect(WatchFace.paused(hears: false).bars == nil && WatchFace.pick(looks: false, hears: false).label == "Paused")
+  #expect([both, deaf, paused].map(\.label) == ["Watching & listening", "Watching", "Paused"])
+  // The sound still goes out here, so "paused" would be a lie.
+  let blind = WatchFace.pick(looks: false, hears: true)
+  #expect(blind.bars == .moving && blind.label == "Only listening" && blind.spoken.contains("listening"))
 }
 
 @Test func theEyesGiveWayToEverythingElse() {

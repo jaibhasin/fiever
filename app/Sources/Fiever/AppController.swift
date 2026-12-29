@@ -39,7 +39,7 @@ final class AppController {
       && WatchFace.isShown(
         state: state, hasMessage: message != nil, robotWaits: waitingRobot != nil, robotsWork: !busyRobots.isEmpty, stage: stage)
   }
-  var watchLabel: String? { isWatching ? (settings.hearsWatching ? "Watching & listening" : "Watching") : nil }
+  var watchLabel: String? { isWatching ? watchFace?.label : nil }
 
   /// What hangs from the notch as a card: the home, a question, a robot (Robots/DockPanel.swift).
   private(set) var stage: NotchStage = .hidden
