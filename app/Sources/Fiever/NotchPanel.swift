@@ -31,6 +31,7 @@ final class NotchPanel: NSPanel {
   private let watchPill: StopPill
   /// The notch of the display in use, in screen coordinates.
   private var notchRect: CGRect = .zero
+  private var display: CGDirectDisplayID?
 
   init(controller: AppController) {
     self.controller = controller
@@ -51,6 +52,11 @@ final class NotchPanel: NSPanel {
     controller.onTurnStarted = { [weak self] in self?.moveToCurrentDisplay() }
     moveToCurrentDisplay()
     watch()
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.displaysChanged() }
+    }
   }
 
   /// macOS normally pushes windows below the menu bar. This one belongs on top of it.
@@ -60,6 +66,18 @@ final class NotchPanel: NSPanel {
     let mouse = NSEvent.mouseLocation
     guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main
     else { return }
+    move(to: screen)
+  }
+
+  /// Plugged in, unplugged or rearranged. When its own display is gone, it goes to the main one, like the watching.
+  private func displaysChanged() {
+    guard let screen = NSScreen.screens.first(where: { $0.displayID == display }) ?? NSScreen.screens.first else { return }
+    move(to: screen)
+    refresh()
+  }
+
+  private func move(to screen: NSScreen) {
+    display = screen.displayID
     let place = notchPlace(
       frame: screen.frame, safeTop: screen.safeAreaInsets.top,
       left: screen.auxiliaryTopLeftArea, right: screen.auxiliaryTopRightArea)

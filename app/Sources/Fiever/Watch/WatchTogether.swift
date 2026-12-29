@@ -146,8 +146,8 @@ final class WatchTogether {
       ear.stop()
       return show(.paused(hears: settings.hearsWatching))
     }
-    // An unplugged display: carry on with the main one.
-    if let current = display, CGDisplayIsOnline(current) == 0 { display = CGMainDisplayID() }
+    // An unplugged display: carry on with the main one. macOS says -1 for one it no longer knows.
+    if let current = display, CGDisplayIsOnline(current) != 1 { display = CGMainDisplayID() }
     guard let display else { return }
     var hears = false
     if settings.hearsWatching {
