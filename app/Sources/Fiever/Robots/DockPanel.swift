@@ -380,19 +380,20 @@ private final class NotchHotspot: NSPanel {
     if heads.hidden != hidden { heads.hidden = hidden }
   }
 
-  /// Always there, so the home opens any time. It covers the menu bar only where there are faces.
+  /// Always there, so the home opens any time. It goes where Fiever's eyes are while they are open. It covers the menu bar only where there are faces.
   func place(heads jobs: [JobView]) {
     if heads.jobs != jobs { heads.jobs = jobs }
-    guard let screen = Self.home() else { return orderOut(nil) }
+    guard let screen = eyes?.screen ?? Self.home() else { return orderOut(nil) }
     let notch = Self.notch(of: screen)
     var spot = notch.rect
     // Without a real notch, that spot belongs to the menu bar: only its very top edge opens the home.
     if !notch.hasNotch, jobs.isEmpty { spot = CGRect(x: spot.minX, y: spot.maxY - 4, width: spot.width, height: 4) }
     let strip = jobs.isEmpty ? 0 : Self.strip
     var spotFrame = CGRect(x: spot.minX - strip, y: spot.minY, width: spot.width + strip, height: spot.height)
-    if let eyes, eyes.screen == screen {
+    if let eyes {
       let island = CGRect(x: notch.rect.midX - eyes.width / 2, y: notch.rect.minY, width: eyes.width, height: notch.rect.height)
-      spotFrame = spotFrame.union(island)
+      // Beside a smaller island are the menus, which must stay clickable.
+      spotFrame = notch.hasNotch ? spotFrame.union(island) : island
     }
     if frame != spotFrame { setFrame(spotFrame, display: true) }
     contentView?.setAccessibilityLabel(jobs.isEmpty ? "Open Fiever" : "Open Fiever. Subagents: \(jobs.count)")
