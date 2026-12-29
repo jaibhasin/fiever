@@ -64,17 +64,18 @@ public struct SpeakerQuiet {
     return loud.keys.reduce(true) { speaker.setVolume(0, of: $1) && $0 }
   }
 
-  /// An output that was unplugged meanwhile stays on the list, and is put back the next time.
+  /// An output that was unplugged meanwhile, or that refuses, stays on the list and is put back the next time.
   public mutating func putBack() {
     for item in silenced {
       guard let speaker = speakers.find(item.id) else { continue }
+      var worked = true
       if let before = item.volumes {
         let now = speaker.volumes
-        for (channel, volume) in before where now[channel] == 0 { _ = speaker.setVolume(volume, of: channel) }
+        for (channel, volume) in before where now[channel] == 0 { worked = speaker.setVolume(volume, of: channel) && worked }
       } else if speaker.isMuted == true {
-        _ = speaker.mute(false)
+        worked = speaker.mute(false)
       }
-      forget(item.id)
+      if worked { forget(item.id) }
     }
   }
 

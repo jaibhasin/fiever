@@ -6,19 +6,20 @@ private final class Pretend: Speaker {
   let id: String
   var isMuted: Bool?
   var volumes: [UInt32: Float]
+  var refuses = false
 
   init(_ id: String, isMuted: Bool? = false, volumes: [UInt32: Float] = [0: 0.6]) {
     (self.id, self.isMuted, self.volumes) = (id, isMuted, volumes)
   }
 
   func mute(_ on: Bool) -> Bool {
-    isMuted = on
-    return true
+    if !refuses { isMuted = on }
+    return !refuses
   }
 
   func setVolume(_ volume: Float, of channel: UInt32) -> Bool {
-    volumes[channel] = volume
-    return true
+    if !refuses { volumes[channel] = volume }
+    return !refuses
   }
 }
 
@@ -102,4 +103,16 @@ private final class Room: Speakers {
   quiet.silence()
   quiet.putBack()
   #expect(headphones.isMuted == false && quiet.silenced.isEmpty)
+}
+
+@Test(arguments: [false, nil]) func anOutputThatRefusesIsPutBackTheNextTime(isMuted: Bool?) {
+  let speaker = Pretend("bluetooth", isMuted: isMuted)
+  var quiet = SpeakerQuiet(Room([speaker])) { _ in }
+  quiet.silence()
+  speaker.refuses = true
+  quiet.putBack()
+  #expect(quiet.silenced.map(\.id) == ["bluetooth"])
+  speaker.refuses = false
+  quiet.putBack()
+  #expect(quiet.silenced.isEmpty && speaker.isMuted == isMuted && speaker.volumes == [0: 0.6])
 }
