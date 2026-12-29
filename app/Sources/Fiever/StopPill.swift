@@ -112,7 +112,8 @@ struct StopPillView: View {
     }
     .frame(width: StopPill.size(for: label).width, height: StopPill.height)
     .background(.black, in: Capsule())
-    .overlay(Capsule().strokeBorder(.white.opacity(hovering ? 0.22 : 0.12), lineWidth: 1))
+    // The outline would catch the clicks along the middle of the pill, right where people aim.
+    .overlay(Capsule().strokeBorder(.white.opacity(hovering ? 0.22 : 0.12), lineWidth: 1).allowsHitTesting(false))
     .animation(.easeOut(duration: 0.15), value: hovering)
     .animation(.spring(response: 0.35, dampingFraction: 0.8), value: label)
   }
