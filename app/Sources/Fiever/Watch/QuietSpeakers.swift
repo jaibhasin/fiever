@@ -72,14 +72,15 @@ private final class Worker: @unchecked Sendable {
 
   func finish() { queue.sync {} }
 
-  /// Headphones plugged in or out while the user talks: the new output must be silent too.
+  /// Headphones plugged in or out while the user talks: the new output must be silent too. Later: one that was
+  /// unplugged while silent gets its sound back.
   private func followOutput() {
     guard !listens else { return }
     listens = true
     var address = MacSpeakers.currentAddress
     AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue) { [weak self] _, _ in
-      guard let self, self.isOn else { return }
-      self.quiet.silence()
+      guard let self else { return }
+      if self.isOn { self.quiet.silence() } else { self.quiet.putBack() }
     }
   }
 }
