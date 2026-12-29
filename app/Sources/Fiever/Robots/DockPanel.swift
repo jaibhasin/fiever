@@ -380,9 +380,12 @@ private final class NotchHotspot: NSPanel {
     if heads.hidden != hidden { heads.hidden = hidden }
   }
 
-  /// Always there, so the home opens any time. It goes where Fiever's eyes are while they are open. It covers the menu bar only where there are faces.
+  /// Always there, so the home opens any time. It covers the menu bar only where there are faces or Fiever's eyes,
+  /// and goes to the display the eyes are on.
   func place(heads jobs: [JobView]) {
     if heads.jobs != jobs { heads.jobs = jobs }
+    // The display with the eyes may just have been unplugged.
+    let eyes = eyes.flatMap { NSScreen.screens.contains($0.screen) ? $0 : nil }
     guard let screen = eyes?.screen ?? Self.home() else { return orderOut(nil) }
     let notch = Self.notch(of: screen)
     var spot = notch.rect
